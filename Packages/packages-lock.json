@@ -300,7 +300,7 @@
       }
     },
     "com.unity.render-pipelines.universal": {
-      "version": "17.0.1",
+      "version": "14.0.12",
       "depth": 0,
       "source": "builtin",
       "dependencies": {
@@ -415,7 +415,7 @@
       "url": "https://packages.unity.com"
     },
     "com.unity.ugui": {
-      "version": "2.0.0",
+      "version": "1.0.0",
       "depth": 0,
       "source": "builtin",
       "dependencies": {
@@ -442,6 +442,20 @@
         "com.unity.modules.xr": "1.0.0"
       },
       "url": "https://packages.unity.com"
+    },
+    "jp.hadashikick.vcontainer": {
+      "version": "https://github.com/hadashiA/VContainer.git?path=VContainer/Assets/VContainer",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "4fc1ed47dff1314e73fbf2a85ab88f53601414f6"
+    },
+    "jp.hadashikick.vitalrouter.unity": {
+      "version": "https://github.com/hadashiA/VitalRouter.git?path=/src/VitalRouter.Unity/Assets/VitalRouter#2.8.0",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "dd8327b80814bc53e9baf603e2d3463a7d21ed52"
     },
     "com.unity.modules.ai": {
       "version": "1.0.0",
