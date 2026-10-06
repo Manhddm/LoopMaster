@@ -12,6 +12,7 @@ namespace LoopMaster.DI
 {
     public class GameLifeTimeScope : LifetimeScope
     {
+        [SerializeField] private Camera mainCamera;
         [SerializeField] private LevelDatabase levelDatabase;
         [SerializeField] private GameAssetConfig gameAssetConfig;
         [SerializeField] private MapBuilder mapBuilder;
@@ -19,6 +20,8 @@ namespace LoopMaster.DI
         [SerializeField] private CubeInstaller cubeInstaller;
         protected override void Configure(IContainerBuilder builder)
         {
+            builder.RegisterInstance(mainCamera);
+            
             builder.RegisterModuleInstallerAsset(cubeInstaller);
             
             builder.RegisterInstance(levelDatabase);

@@ -807,7 +807,7 @@ Camera:
   far clip plane: 33
   field of view: 60
   orthographic: 1
-  orthographic size: 10
+  orthographic size: 8
   m_Depth: -1
   m_CullingMask:
     serializedVersion: 2
@@ -1737,7 +1737,9 @@ MonoBehaviour:
   parentReference:
     TypeName: 
   autoRun: 1
-  autoInjectGameObjects: []
+  autoInjectGameObjects:
+  - {fileID: 4}
+  mainCamera: {fileID: 46}
   levelDatabase: {fileID: 11400000, guid: 5f89a95128b4c2c439ec18b4cb660d51, type: 2}
   gameAssetConfig: {fileID: 11400000, guid: 0664c179788539c419408d2a2a6e6cdc, type: 2}
   mapBuilder: {fileID: 100804332}

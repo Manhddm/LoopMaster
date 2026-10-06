@@ -26,6 +26,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
 
         private LevelDatabase _levelDatabase;
         private ICubeFactory _cubeFactory;
+        private Camera _mainCamera;
         private bool isBuilding;
         private readonly List<Box> builtBoxes = new List<Box>();
         private readonly List<Cube> builtCubes = new List<Cube>();
@@ -38,10 +39,11 @@ namespace LoopMaster.Development.Scripts.Game.Map
         public LevelGameData LevelData { get; private set; }
 
         [Inject]
-        private void Construct(LevelDatabase levelDatabase, ICubeFactory cubeFactory)
+        private void Construct(LevelDatabase levelDatabase, ICubeFactory cubeFactory, Camera mainCamera)
         {
             _levelDatabase = levelDatabase;
             _cubeFactory = cubeFactory;
+            _mainCamera = mainCamera;
         }
         
         [Button]
@@ -58,8 +60,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
             try
             {
                 var levelData = await _levelDatabase.GetLevelAsync(level);
-                if (this != null)
-                    BuildFromData(levelData);
+                BuildFromData(levelData);
             }
             finally
             {
@@ -71,6 +72,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
 
         public void BuildFromData(LevelGameData levelData)
         {
+            _mainCamera.orthographicSize = levelData.Size;
             int cubeCount = ValidateLevel(levelData);
             EnsureCapacity(builtBoxes, levelData.Boxes.Count);
             EnsureCapacity(builtCubes, cubeCount);
