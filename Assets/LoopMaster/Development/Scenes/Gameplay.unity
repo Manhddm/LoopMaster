@@ -1606,18 +1606,10 @@ MonoBehaviour:
   boxPrefab: {fileID: 114372920208702427, guid: b40dcd6d51e174a4d9604a8cba27614d, type: 3}
   parentTransform: {fileID: 28}
   subdivision: 100
-  pathSectionPrefab: {fileID: 4730242686860875, guid: 54eb04d5f332eeb4e9c0966410a3c87b, type: 3}
-  roadPrefab: {fileID: 114724804207875695, guid: 54eb04d5f332eeb4e9c0966410a3c87b, type: 3}
-  levelAsset: {fileID: 0}
-  initialLevel: 1
-  buildOnStart: 1
-  cubePrefab: {fileID: 114709867586078768, guid: cd1a01668048ecd47854ff0f66439c05, type: 3}
-  boxMaterial: {fileID: 0}
-  cubeMaterials: []
-  secretMaterial: {fileID: 0}
   firstCubePosition: {x: 0, y: 0.4, z: -1.17}
   cubeStep: {x: 0, y: 0, z: 0.78}
-  previewCubeScale: {x: 0.7, y: 0.7, z: 0.7}
+  pathSectionPrefab: {fileID: 4730242686860875, guid: 54eb04d5f332eeb4e9c0966410a3c87b, type: 3}
+  roadPrefab: {fileID: 114724804207875695, guid: 54eb04d5f332eeb4e9c0966410a3c87b, type: 3}
   generatedRoot: {fileID: 0}
 --- !u!114 &322043258
 MonoBehaviour:
@@ -1749,6 +1741,7 @@ MonoBehaviour:
   levelDatabase: {fileID: 11400000, guid: 5f89a95128b4c2c439ec18b4cb660d51, type: 2}
   gameAssetConfig: {fileID: 11400000, guid: 0664c179788539c419408d2a2a6e6cdc, type: 2}
   mapBuilder: {fileID: 100804332}
+  cubeInstaller: {fileID: 11400000, guid: 5ca18fb12b65bfa4f8d436913ac0e111, type: 2}
 --- !u!114 &1994442477
 MonoBehaviour:
   m_ObjectHideFlags: 0

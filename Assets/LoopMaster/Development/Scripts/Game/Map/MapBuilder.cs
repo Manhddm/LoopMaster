@@ -1,98 +1,104 @@
 using System;
 using System.Collections.Generic;
+using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Actor.Box;
-using LoopMaster.Core.Actor.Cube;
+using LoopMaster.Core.Actor.Path;
 using LoopMaster.Core.Data;
-using LoopMaster.Scripts.Gameplay;
+using LoopMaster.Development.Scripts.Game.Factory.Cube;
 using LoopMaster.Scripts.Level;
-using LoopMaster.Scripts.Util;
+using LoopMaster.Scripts.Map;
 using Sirenix.OdinInspector;
 using UnityEngine;
 using VContainer;
 
-namespace LoopMaster.Scripts.Map
+namespace LoopMaster.Development.Scripts.Game.Map
 {
     public class MapBuilder : MonoBehaviour
     {
         [SerializeField] private Box boxPrefab;
         [SerializeField] private Transform parentTransform;
         [SerializeField, Min(1)] private int subdivision = 100;
+        [SerializeField] private Vector3 firstCubePosition = new Vector3(0, 0, 0.792f);
+        [SerializeField] private Vector3 cubeStep = new Vector3(0, 0, .792f);
         [SerializeField] private Transform pathSectionPrefab;
         [SerializeField] private GameRoad roadPrefab;
-        [SerializeField] private TextAsset levelAsset;
-        [SerializeField, Min(1)] private int initialLevel = 1;
-        [SerializeField] private bool buildOnStart = true;
-        [SerializeField] private Cube cubePrefab;
-        [SerializeField] private Material boxMaterial;
-        [SerializeField] private Material[] cubeMaterials;
-        [SerializeField] private Material secretMaterial;
-        [SerializeField] private Vector3 firstCubePosition = new Vector3(0, .4f, -1.17f);
-        [SerializeField] private Vector3 cubeStep = new Vector3(0, 0, .78f);
-        [SerializeField] private Vector3 previewCubeScale = new Vector3(.7f, .7f, .7f);
         [SerializeField, HideInInspector] private Transform generatedRoot;
-        [Inject] private LevelDatabase _levelDatabase;
-        [Inject] private GameAssetConfig _gameAssetConfig;
+
+        private LevelDatabase _levelDatabase;
+        private ICubeFactory _cubeFactory;
+        private bool isBuilding;
         private readonly List<Box> builtBoxes = new List<Box>();
+        private readonly List<Cube> builtCubes = new List<Cube>();
         private readonly List<Vector3[]> builtPaths = new List<Vector3[]>();
+        private readonly List<Vector3[]> sampledPaths = new List<Vector3[]>();
+        private static readonly Vector3 PreviewSectionScale = new Vector3(.5f, .08f, .12f);
 
         public IReadOnlyList<Box> Boxes => builtBoxes;
         public IReadOnlyList<Vector3[]> Paths => builtPaths;
         public LevelGameData LevelData { get; private set; }
 
-        private readonly List<Renderer> rendererBuffer = new List<Renderer>();
-        private MaterialPropertyBlock previewColors;
-        private static readonly int ColorId = Shader.PropertyToID("_Color");
-        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
-
-        private void Start()
+        [Inject]
+        private void Construct(LevelDatabase levelDatabase, ICubeFactory cubeFactory)
         {
-            if (buildOnStart)
-                Build(initialLevel);
+            _levelDatabase = levelDatabase;
+            _cubeFactory = cubeFactory;
         }
         
         [Button]
-        public void Build(int level = 1)
+        public void Build(int level = 1) => BuildAsync(level).Forget();
+
+        public async UniTask BuildAsync(int level = 1)
         {
-            BuildFromJson(_levelDatabase.GetLevel(level));
+            if (isBuilding)
+                return;
+            if (_levelDatabase == null)
+                throw new InvalidOperationException("MapBuilder requires an injected LevelDatabase.");
+
+            isBuilding = true;
+            try
+            {
+                var levelData = await _levelDatabase.GetLevelAsync(level);
+                if (this != null)
+                    BuildFromData(levelData);
+            }
+            finally
+            {
+                isBuilding = false;
+            }
         }
 
-        public void BuildFromJson(LevelGameData levelGameData)
+        public void BuildFromJson(LevelGameData levelGameData) => BuildFromData(levelGameData);
+
+        public void BuildFromData(LevelGameData levelData)
         {
-            var levelData = levelGameData;
-            var paths = new List<Vector3[]>(levelData.Paths?.Count ?? 0);
-            if (levelData.Paths != null)
+            int cubeCount = ValidateLevel(levelData);
+            EnsureCapacity(builtBoxes, levelData.Boxes.Count);
+            EnsureCapacity(builtCubes, cubeCount);
+            int pathCount = levelData.Paths != null ? levelData.Paths.Count : 0;
+            EnsureCapacity(builtPaths, pathCount);
+            EnsureCapacity(sampledPaths, pathCount);
+
+            // Sample and validate first so malformed input does not erase the current map.
+            sampledPaths.Clear();
+            try
             {
-                foreach (var path in levelData.Paths)
-                    paths.Add(GamePathSampler.Sample(path, levelData.PathSectionDistance, subdivision));
+                for (var i = 0; i < pathCount; i++)
+                    sampledPaths.Add(GamePathSampler.Sample(levelData.Paths[i], levelData.PathSectionDistance, subdivision));
             }
-            foreach (var boxData in levelData.Boxes)
+            catch
             {
-                if (boxData == null || !IsFinite(boxData.Position) || !IsFinite(boxData.Rotation))
-                    throw new FormatException("Level contains an invalid box pose.");
-                if (boxData.Cubes == null) continue;
-                foreach (var cube in boxData.Cubes)
-                    if (cube == null)
-                        throw new FormatException("Level contains a null cube.");
+                sampledPaths.Clear();
+                throw;
             }
 
             Clear();
-            generatedRoot = new GameObject("Generated Map").transform;
-            generatedRoot.SetParent(parentTransform != null ? parentTransform : transform, false);
             try
             {
+                generatedRoot = new GameObject("Generated Map").transform;
+                generatedRoot.SetParent(parentTransform != null ? parentTransform : transform, false);
+
                 BuildBoxes(levelData.Boxes);
-                builtPaths.AddRange(paths);
-                for (int pathIndex = 0; pathIndex < paths.Count; pathIndex++)
-                {
-                    bool closed = levelData.Paths[pathIndex].IsCircle == 1;
-                    if (roadPrefab != null)
-                    {
-                        var road = Instantiate(roadPrefab, generatedRoot);
-                        road.name = "GameRoad " + pathIndex;
-                        road.InitSampledPoints(paths[pathIndex], closed);
-                    }
-                    BuildSections(paths[pathIndex], closed);
-                }
+                BuildPaths(levelData.Paths);
                 LevelData = levelData;
             }
             catch
@@ -100,141 +106,214 @@ namespace LoopMaster.Scripts.Map
                 Clear();
                 throw;
             }
+            finally
+            {
+                sampledPaths.Clear();
+            }
+        }
+
+        private int ValidateLevel(LevelGameData levelData)
+        {
+            if (levelData == null)
+                throw new ArgumentNullException(nameof(levelData));
+            if (levelData.Boxes == null)
+                throw new FormatException("Level contains no box list.");
+            if (levelData.Boxes.Count > 0 && boxPrefab == null)
+                throw new InvalidOperationException("Assign a box prefab to MapBuilder.");
+
+            int cubeCount = 0;
+            for (var i = 0; i < levelData.Boxes.Count; i++)
+            {
+                var box = levelData.Boxes[i];
+                if (box == null || !GamePathSampler.IsFinite(box.Position) || !GamePathSampler.IsFinite(box.Rotation))
+                    throw new FormatException("Level contains an invalid box pose.");
+                var cubes = box.Cubes;
+                if (cubes == null)
+                    continue;
+
+                cubeCount = checked(cubeCount + cubes.Count);
+                for (var j = 0; j < cubes.Count; j++)
+                    if (cubes[j] == null)
+                        throw new FormatException("Level contains a null cube.");
+            }
+
+            if (cubeCount > 0)
+            {
+                if (_cubeFactory == null)
+                    throw new InvalidOperationException("MapBuilder requires an injected ICubeFactory.");
+                if (!GamePathSampler.IsFinite(firstCubePosition) || !GamePathSampler.IsFinite(cubeStep))
+                    throw new InvalidOperationException("Cube layout must be finite.");
+            }
+            return cubeCount;
+        }
+
+        private void BuildPaths(List<GamePath> paths)
+        {
+            for (var i = 0; i < sampledPaths.Count; i++)
+            {
+                var points = sampledPaths[i];
+                bool closed = paths[i].IsCircle == 1;
+                builtPaths.Add(points);
+                if (roadPrefab != null)
+                {
+                    var road = Instantiate(roadPrefab, generatedRoot);
+                    road.InitSampledPoints(points, closed);
+                }
+                else
+                {
+                    // Sections are a fallback, not additional copies of a complete road mesh.
+                    BuildSections(points, closed);
+                }
+            }
         }
 
         private void BuildBoxes(List<BoxData> boxes)
         {
-            if (builtBoxes.Capacity < boxes.Count)
-                builtBoxes.Capacity = boxes.Count;
-            foreach (var boxData in boxes)
+            for (var i = 0; i < boxes.Count; i++)
             {
+                var boxData = boxes[i];
                 var box = Instantiate(boxPrefab, generatedRoot);
-                box.transform.localPosition = boxData.Position;
-                box.transform.localRotation = Quaternion.Euler(boxData.Rotation);
-                if (boxMaterial != null)
-                    ApplyMaterial(box.gameObject, boxMaterial);
-                BuildCubes(box, boxData);
                 builtBoxes.Add(box);
+                box.transform.SetLocalPositionAndRotation(boxData.Position, Quaternion.Euler(boxData.Rotation));
+                BuildCubes(box, boxData);
             }
         }
 
         private void BuildCubes(Box box, BoxData data)
         {
-            int count = data.Cubes?.Count ?? 0;
-            if (box.Cubes == null) box.Cubes = new List<Cube>(count);
-            // Reuse authored slots when the prefab already contains cubes.
-            for (int i = 0; i < count; i++)
+            int cubeCount = data.Cubes != null ? data.Cubes.Count : 0;
+            if (box.Cubes == null)
+                box.Cubes = new List<Cube>(cubeCount);
+            else
             {
-                Cube cube = i < box.Cubes.Count ? box.Cubes[i] : null;
-                if (cube == null)
-                {
-                    cube = cubePrefab != null
-                        ? Instantiate(cubePrefab, box.transform)
-                        : CreatePreview("Cube", box.transform, previewCubeScale).AddComponent<Cube>();
-                    cube.transform.localPosition = firstCubePosition + cubeStep * i;
-                    if (i < box.Cubes.Count) box.Cubes[i] = cube;
-                    else box.Cubes.Add(cube);
-                }
-                cube.gameObject.SetActive(true);
-                CubeData cubeData = data.Cubes[i];
-                cube.name = "Cube " + i + " (type " + cubeData.Type + ")";
-                _gameAssetConfig.TryGetCubeMaterial(cubeData.Type, cubeData.IsSecret == 1, out var material);
-                if (material == null && cubeMaterials != null && cubeData.Type > 0 && cubeData.Type <= cubeMaterials.Length)
-                    material = cubeMaterials[cubeData.Type - 1];
-                if (material != null) ApplyMaterial(cube.gameObject, material);
-                else if (cubePrefab == null)
-                    ApplyPreviewColor(cube.gameObject, cubeData.IsSecret != 0
-                        ? Color.gray : Color.HSVToRGB(Mathf.Repeat((cubeData.Type - 1) * .618034f, 1), .65f, .95f));
+                box.Cubes.Clear();
+                EnsureCapacity(box.Cubes, cubeCount);
             }
-            for (int i = count; i < box.Cubes.Count; i++)
-                if (box.Cubes[i] != null) box.Cubes[i].gameObject.SetActive(false);
+
+            var boxTransform = box.transform;
+            for (var i = 0; i < cubeCount; i++)
+            {
+                var cube = _cubeFactory.Create(data.Cubes[i]);
+                if (cube == null)
+                    continue;
+
+                builtCubes.Add(cube);
+                cube.Box = box;
+                var cubeTransform = cube.transform;
+                cubeTransform.SetParent(boxTransform, false);
+                cubeTransform.SetLocalPositionAndRotation(firstCubePosition + cubeStep * i, Quaternion.identity);
+                box.Cubes.Add(cube);
+            }
         }
 
-        private GameObject CreatePreview(string objectName, Transform parent, Vector3 scale)
+        private Transform CreatePreviewSection()
         {
             var instance = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            instance.name = objectName;
-            instance.transform.SetParent(parent, false);
-            instance.transform.localScale = scale;
+            instance.name = "Path Section";
+            var section = instance.transform;
+            section.SetParent(generatedRoot, false);
+            section.localScale = PreviewSectionScale;
             var collider = instance.GetComponent<Collider>();
             collider.enabled = false;
-            if (Application.isPlaying) Destroy(collider);
-            else DestroyImmediate(collider);
-            return instance;
-        }
-
-        private void ApplyMaterial(GameObject target, Material material)
-        {
-            target.GetComponentsInChildren(true, rendererBuffer);
-            foreach (var renderer in rendererBuffer) renderer.sharedMaterial = material;
-            rendererBuffer.Clear();
-        }
-
-        private void ApplyPreviewColor(GameObject target, Color color)
-        {
-            if (previewColors == null) previewColors = new MaterialPropertyBlock();
-            previewColors.SetColor(ColorId, color);
-            previewColors.SetColor(BaseColorId, color);
-            target.GetComponentsInChildren(true, rendererBuffer);
-            foreach (var renderer in rendererBuffer) renderer.SetPropertyBlock(previewColors);
-            rendererBuffer.Clear();
+            DestroyGeneratedObject(collider);
+            return section;
         }
 
         private void BuildSections(Vector3[] points, bool isClosed)
         {
-            for (int pointIndex = 0; pointIndex < points.Length; pointIndex++)
+            for (var i = 0; i < points.Length; i++)
             {
-                Vector3 direction = !isClosed && pointIndex == points.Length - 1
-                    ? points[pointIndex] - points[pointIndex - 1]
-                    : points[(pointIndex + 1) % points.Length] - points[pointIndex];
+                int nextIndex = i + 1;
+                Vector3 direction = nextIndex < points.Length
+                    ? points[nextIndex] - points[i]
+                    : isClosed ? points[0] - points[i] : points[i] - points[i - 1];
                 var section = pathSectionPrefab != null
                     ? Instantiate(pathSectionPrefab, generatedRoot)
-                    : CreatePreview("Path Section", generatedRoot, new Vector3(.5f, .08f, .12f)).transform;
-                section.localPosition = points[pointIndex];
-                if (direction.sqrMagnitude > .0000000001f)
+                    : CreatePreviewSection();
+                Quaternion rotation = Quaternion.identity;
+                if (direction.sqrMagnitude > 1e-10f)
                 {
-                    Vector3 up = Mathf.Abs(Vector3.Dot(direction.normalized, Vector3.up)) > .999f
+                    Vector3 up = Mathf.Abs(direction.y) > .999f * direction.magnitude
                         ? Vector3.forward : Vector3.up;
-                    section.localRotation = Quaternion.LookRotation(direction, up);
+                    rotation = Quaternion.LookRotation(direction, up);
                 }
+                section.SetLocalPositionAndRotation(points[i], rotation);
             }
         }
 
         [ContextMenu("Clear")]
         public void Clear()
         {
+            if (generatedRoot != null)
+                generatedRoot.gameObject.SetActive(false);
+
+            // Detach pooled cubes before destroying their temporary box parents.
+            for (var i = builtCubes.Count - 1; i >= 0; i--)
+            {
+                var cube = builtCubes[i];
+                if (cube == null)
+                    continue;
+
+                cube.Box = null;
+                if (cube.ReturnAction == null)
+                {
+                    DestroyGeneratedObject(cube.gameObject);
+                    continue;
+                }
+
+                try
+                {
+                    cube.ReturnToPool();
+                }
+                catch (ObjectDisposedException)
+                {
+                    // The DI scope can dispose the pool before this component is destroyed.
+                    DestroyGeneratedObject(cube.gameObject);
+                }
+            }
+            builtCubes.Clear();
             builtBoxes.Clear();
             builtPaths.Clear();
             LevelData = null;
             if (generatedRoot == null)
                 return;
-            generatedRoot.gameObject.SetActive(false);
-            if (Application.isPlaying)
-                Destroy(generatedRoot.gameObject);
-            else
-                DestroyImmediate(generatedRoot.gameObject);
+
+            DestroyGeneratedObject(generatedRoot.gameObject);
             generatedRoot = null;
         }
 
-        private static bool IsFinite(Vector3 value)
+        private static void DestroyGeneratedObject(UnityEngine.Object target)
         {
-            return !float.IsNaN(value.x) && !float.IsInfinity(value.x)
-                && !float.IsNaN(value.y) && !float.IsInfinity(value.y)
-                && !float.IsNaN(value.z) && !float.IsInfinity(value.z);
+            if (Application.isPlaying)
+                Destroy(target);
+            else
+                DestroyImmediate(target);
         }
+
+        private static void EnsureCapacity<T>(List<T> list, int count)
+        {
+            if (list.Capacity < count)
+                list.Capacity = count;
+        }
+
+        private void OnDestroy() => Clear();
 
         private void OnDrawGizmosSelected()
         {
             if (generatedRoot == null || LevelData?.Paths == null)
                 return;
+
             Gizmos.color = Color.cyan;
-            for (int pathIndex = 0; pathIndex < builtPaths.Count; pathIndex++)
+            var localToWorld = generatedRoot.localToWorldMatrix;
+            for (var pathIndex = 0; pathIndex < builtPaths.Count; pathIndex++)
             {
                 var points = builtPaths[pathIndex];
-                int segmentCount = LevelData.Paths[pathIndex].IsCircle == 1 ? points.Length : points.Length - 1;
-                for (int pointIndex = 0; pointIndex < segmentCount; pointIndex++)
-                    Gizmos.DrawLine(generatedRoot.TransformPoint(points[pointIndex]),
-                        generatedRoot.TransformPoint(points[(pointIndex + 1) % points.Length]));
+                for (var i = 1; i < points.Length; i++)
+                    Gizmos.DrawLine(localToWorld.MultiplyPoint3x4(points[i - 1]),
+                        localToWorld.MultiplyPoint3x4(points[i]));
+                if (LevelData.Paths[pathIndex].IsCircle == 1 && points.Length > 1)
+                    Gizmos.DrawLine(localToWorld.MultiplyPoint3x4(points[points.Length - 1]),
+                        localToWorld.MultiplyPoint3x4(points[0]));
             }
         }
     }

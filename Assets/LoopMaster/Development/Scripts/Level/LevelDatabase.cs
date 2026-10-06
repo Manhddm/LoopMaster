@@ -1,10 +1,10 @@
+using System;
 using System.Collections.Generic;
+using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Data;
-using LoopMaster.Scripts.Gameplay;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 #if UNITY_EDITOR
-using System;
 using System.Globalization;
 using System.IO;
 using UnityEditor;
@@ -16,13 +16,31 @@ namespace LoopMaster.Scripts.Level
     public class LevelDatabase : ScriptableObject
     {
         [SerializeField] private List<AssetReference> levelReferences = new List<AssetReference>();
-        public LevelGameData GetLevel(int index)
+        public async UniTask<LevelGameData> GetLevelAsync(int index)
         {
-            if (index >= 0 && index < levelReferences.Count)
+            if (index < 0 || index >= levelReferences.Count)
+                throw new ArgumentOutOfRangeException(nameof(index), index, "Level index is outside the database.");
+
+            var reference = levelReferences[index];
+            if (reference == null || !reference.RuntimeKeyIsValid())
+                throw new InvalidOperationException($"Level {index} has no valid asset reference.");
+
+            // Own the handle locally so concurrent loads do not share AssetReference state.
+            var handle = Addressables.LoadAssetAsync<TextAsset>(reference.RuntimeKey);
+            try
             {
-                return LevelGameData.Parse(levelReferences[index].AssetGUID);
+                var asset = await handle;
+                if (asset == null)
+                    throw new InvalidOperationException($"Level {index} did not load a TextAsset.");
+
+                return LevelGameData.Parse(asset.text);
             }
-            return null;
+            finally
+            {
+                // Parsed data no longer depends on the source TextAsset.
+                if (handle.IsValid())
+                    Addressables.Release(handle);
+            }
         }
 #if UNITY_EDITOR
         [ContextMenu("Add Level File")]

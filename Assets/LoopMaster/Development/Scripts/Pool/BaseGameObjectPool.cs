@@ -14,7 +14,7 @@ namespace LoopMaster.Scripts.Pools
         public Transform PoolParent => _poolParent;
         public BaseGameObjectPool(IObjectResolver resolver, T prefab)
         {
-            if (_prefab == null)
+            if (prefab == null)
                 throw new MissingReferenceException($"Prefab of type {typeof(T).Name} is null. Please provide a valid prefab.");
             
             _resolver = resolver;

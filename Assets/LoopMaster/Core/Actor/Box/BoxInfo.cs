@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using LoopMaster.Core.Actor.Cube;
-using LoopMaster.Scripts.Gameplay;
 using UnityEngine;
 
 namespace LoopMaster.Core.Actor.Box
