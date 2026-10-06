@@ -15,6 +15,13 @@ namespace LoopMaster.Development.Scripts.Game.Map
 {
     public class MapBuilder : MonoBehaviour
     {
+        [Serializable]
+        private struct MapPrefabEntry
+        {
+            public string Name;
+            public GameObject Prefab;
+        }
+
         [SerializeField] private Box boxPrefab;
         [SerializeField] private Transform parentTransform;
         [SerializeField, Min(1)] private int subdivision = 100;
@@ -22,6 +29,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
         [SerializeField] private Vector3 cubeStep = new Vector3(0, 0, .792f);
         [SerializeField] private Transform pathSectionPrefab;
         [SerializeField] private GameRoad roadPrefab;
+        [SerializeField] private List<MapPrefabEntry> mapPrefabs = new List<MapPrefabEntry>();
         [SerializeField, HideInInspector] private Transform generatedRoot;
 
         private LevelDatabase _levelDatabase;
@@ -30,11 +38,13 @@ namespace LoopMaster.Development.Scripts.Game.Map
         private bool isBuilding;
         private readonly List<Box> builtBoxes = new List<Box>();
         private readonly List<Cube> builtCubes = new List<Cube>();
+        private readonly List<GameObject> builtMapItems = new List<GameObject>();
         private readonly List<Vector3[]> builtPaths = new List<Vector3[]>();
         private readonly List<Vector3[]> sampledPaths = new List<Vector3[]>();
         private static readonly Vector3 PreviewSectionScale = new Vector3(.5f, .08f, .12f);
 
         public IReadOnlyList<Box> Boxes => builtBoxes;
+        public IReadOnlyList<GameObject> MapItems => builtMapItems;
         public IReadOnlyList<Vector3[]> Paths => builtPaths;
         public LevelGameData LevelData { get; private set; }
 
@@ -76,6 +86,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
             int cubeCount = ValidateLevel(levelData);
             EnsureCapacity(builtBoxes, levelData.Boxes.Count);
             EnsureCapacity(builtCubes, cubeCount);
+            EnsureCapacity(builtMapItems, levelData.MapData != null ? levelData.MapData.Count : 0);
             int pathCount = levelData.Paths != null ? levelData.Paths.Count : 0;
             EnsureCapacity(builtPaths, pathCount);
             EnsureCapacity(sampledPaths, pathCount);
@@ -101,6 +112,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
 
                 BuildBoxes(levelData.Boxes);
                 BuildPaths(levelData.Paths);
+                BuildMapItems(levelData.MapData);
                 LevelData = levelData;
             }
             catch
@@ -122,6 +134,8 @@ namespace LoopMaster.Development.Scripts.Game.Map
                 throw new FormatException("Level contains no box list.");
             if (levelData.Boxes.Count > 0 && boxPrefab == null)
                 throw new InvalidOperationException("Assign a box prefab to MapBuilder.");
+
+            ValidateMapItems(levelData.MapData);
 
             int cubeCount = 0;
             for (var i = 0; i < levelData.Boxes.Count; i++)
@@ -147,6 +161,54 @@ namespace LoopMaster.Development.Scripts.Game.Map
                     throw new InvalidOperationException("Cube layout must be finite.");
             }
             return cubeCount;
+        }
+
+        private GameObject GetMapPrefab(string itemName)
+        {
+            if (mapPrefabs != null)
+                for (var i = 0; i < mapPrefabs.Count; i++)
+                {
+                    var entry = mapPrefabs[i];
+                    if (string.Equals(entry.Name, itemName, StringComparison.Ordinal))
+                        return entry.Prefab;
+                }
+            return null;
+        }
+
+        private void ValidateMapItems(List<MapComponent> items)
+        {
+            if (items == null)
+                return;
+
+            for (var i = 0; i < items.Count; i++)
+            {
+                var item = items[i];
+                if (item == null || string.IsNullOrWhiteSpace(item.Name) ||
+                    !GamePathSampler.IsFinite(item.Position) ||
+                    !GamePathSampler.IsFinite(item.Rotation) ||
+                    !GamePathSampler.IsFinite(item.Scale))
+                    throw new FormatException($"MapData[{i}] has an invalid name or transform.");
+
+                if (GetMapPrefab(item.Name) == null)
+                    throw new InvalidOperationException($"Assign a map prefab named '{item.Name}' to MapBuilder.");
+            }
+        }
+
+        private void BuildMapItems(List<MapComponent> items)
+        {
+            if (items == null)
+                return;
+
+            for (var i = 0; i < items.Count; i++)
+            {
+                var item = items[i];
+                var instance = Instantiate(GetMapPrefab(item.Name), generatedRoot, false);
+                builtMapItems.Add(instance);
+                instance.name = item.Name;
+                var itemTransform = instance.transform;
+                itemTransform.SetLocalPositionAndRotation(item.Position, Quaternion.Euler(item.Rotation));
+                itemTransform.localScale = item.Scale;
+            }
         }
 
         private void BuildPaths(List<GamePath> paths)
@@ -275,6 +337,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
             }
             builtCubes.Clear();
             builtBoxes.Clear();
+            builtMapItems.Clear();
             builtPaths.Clear();
             LevelData = null;
             if (generatedRoot == null)

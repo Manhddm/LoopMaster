@@ -1610,6 +1610,11 @@ MonoBehaviour:
   cubeStep: {x: 0, y: 0, z: 0.78}
   pathSectionPrefab: {fileID: 4730242686860875, guid: 54eb04d5f332eeb4e9c0966410a3c87b, type: 3}
   roadPrefab: {fileID: 114724804207875695, guid: 54eb04d5f332eeb4e9c0966410a3c87b, type: 3}
+  mapPrefabs:
+  - Name: Enter
+    Prefab: {fileID: 1709254077376921, guid: 5879c4709d44e6841a3c6355275e324e, type: 3}
+  - Name: Exit
+    Prefab: {fileID: 1709254077376921, guid: 011dd3edce1dc12498b449da0751cf45, type: 3}
   generatedRoot: {fileID: 0}
 --- !u!114 &322043258
 MonoBehaviour:
