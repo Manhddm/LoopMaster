@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using LoopMaster.Development.Scripts.Input;
 using R3;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -10,10 +11,12 @@ namespace LoopMaster.Scripts.Input
 {
     public class InputController : ITouch, ITickable, IDisposable
     {
-        public bool IsActive { get; set; }
-        public ReactiveCommand<Vector3> OnTouch { get; } = new ReactiveCommand<Vector3>();
+        public bool IsActive { get; set; } = true;
+        public ReactiveCommand<Vector2> OnTouch { get; } = new ReactiveCommand<Vector2>();
         private Pointer _activePointer;
-        private List<RaycastResult> _raycastResults = new();
+        private readonly List<RaycastResult> _raycastResults = new(16);
+        private PointerEventData _eventData;
+        private EventSystem _eventSystem;
         public void Tick()
         {
             if (!IsActive) return;
@@ -21,26 +24,9 @@ namespace LoopMaster.Scripts.Input
         }
          private void HandleInput()
         {
-            if (_activePointer == null)
-            {
-                _activePointer = ResolveNewPointer();
-                if (_activePointer == null) return;
-
-                if (PointerOverUI(_activePointer))
-                {
-                    _activePointer = null;
-                    return;
-                }
-                
-                OnTouch.Execute(_activePointer.position.ReadValue());
-                return;
-            }
-            
-            if (!_activePointer.added)
-            {
-                _activePointer = null;
-            }
-            
+            _activePointer = ResolveNewPointer();
+            if (_activePointer == null || PointerOverUI(_activePointer)) return;
+            OnTouch.Execute(_activePointer.position.ReadValue());
         }
 
         private Pointer ResolveNewPointer()
@@ -57,13 +43,18 @@ namespace LoopMaster.Scripts.Input
             if (EventSystem.current == null || pointer == null)
                 return false;
 
-            var eventData = new PointerEventData(EventSystem.current)
+            if (_eventSystem != EventSystem.current)
             {
-                position = pointer.position.ReadValue()
-            };
+                _eventSystem = EventSystem.current;
+                _eventData = new PointerEventData(_eventSystem);
+            }
+            _eventData.Reset();
+            _eventData.position = pointer.position.ReadValue();
             _raycastResults.Clear();
-            EventSystem.current.RaycastAll(eventData, _raycastResults);
-            return _raycastResults.Count > 0;
+            EventSystem.current.RaycastAll(_eventData, _raycastResults);
+            for (int i = 0; i < _raycastResults.Count; i++)
+                if (_raycastResults[i].module is UnityEngine.UI.GraphicRaycaster) return true;
+            return false;
         }
 
         public void Dispose()

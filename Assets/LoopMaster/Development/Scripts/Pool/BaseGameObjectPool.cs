@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using uPools;
 using VContainer;
@@ -5,7 +6,7 @@ using VContainer.Unity;
 
 namespace LoopMaster.Scripts.Pools
 {
-    public class BaseGameObjectPool<T> : ObjectPoolBase<T> where T : Component, IReturnable<T>
+    public class BaseGameObjectPool<T> : ObjectPoolBase<T>, IDisposable where T : Component, IReturnable<T>
     {
         private readonly IObjectResolver _resolver;
         private readonly T _prefab;
@@ -29,6 +30,9 @@ namespace LoopMaster.Scripts.Pools
             var instance = _resolver.Instantiate(_prefab);
             instance.ReturnAction = ReturnToPool;
             instance.transform.SetParent(null);
+            // uPools skips OnRent for its empty-stack path.
+            OnRent(instance);
+            if (instance is IPoolCallbackReceiver receiver) receiver.OnRent();
             return instance;
         }
 
@@ -41,19 +45,27 @@ namespace LoopMaster.Scripts.Pools
         {
             if (instance != null)
             {
-                Object.Destroy(instance.gameObject);
+                UnityEngine.Object.Destroy(instance.gameObject);
             }
         }
 
         protected override void OnRent(T instance)
         {
-            instance.gameObject.SetActive(true);
             instance.transform.SetParent(null);
+            instance.gameObject.SetActive(true);
         }
 
         protected override void OnReturn(T instance)
         {
             instance.transform.SetParent(_poolParent);
+            instance.gameObject.SetActive(false);
+        }
+
+        public new void Dispose()
+        {
+            if (IsDisposed) return;
+            base.Dispose();
+            if (_poolParent != null) UnityEngine.Object.Destroy(_poolParent.gameObject);
         }
     }
 }

@@ -63,12 +63,14 @@ namespace LoopMaster.Scripts.Util
         {
             materialById = null;
             spriteById = null;
+            materialEntryById = null;
         }
 
         private void OnValidate()
         {
             materialById = null;
             spriteById = null;
+            materialEntryById = null;
         }
 
         private void RebuildSpriteLookup()
