@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace LoopMaster.Scripts.Gameplay
+namespace LoopMaster.Development.Scripts.Game
 {
     public class Slice : MonoBehaviour
     {

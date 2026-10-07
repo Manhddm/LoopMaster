@@ -1,6 +1,5 @@
 using System;
 using LoopMaster.Core.Data;
-using LoopMaster.Scripts.Gameplay;
 using UnityEngine;
 
 namespace LoopMaster.Scripts.Map

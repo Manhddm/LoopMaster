@@ -4,28 +4,37 @@ using UnityEngine;
 
 namespace LoopMaster.Scripts.Util
 {
+    [Serializable]
+    public struct MaterialEntry
+    {
+        public int Id;
+        public Material Material;
+        public Sprite Sprite;
+    }
     [CreateAssetMenu(fileName = "GameAssetConfig", menuName = "LoopMaster/Asset Config")]
     public class GameAssetConfig : ScriptableObject
     {
-        [Serializable]
-        private struct ColorMaterialEntry
-        {
-            public int Id;
-            public Material Material;
-            public Sprite Sprite;
-        }
-        
-        [SerializeField] private List<ColorMaterialEntry> colorMaterials = new List<ColorMaterialEntry>();
+        [SerializeField] private List<MaterialEntry> colorMaterials = new List<MaterialEntry>();
         [SerializeField] private Material secretMaterial;
         [SerializeField] private Sprite secretSprite;
-        [NonSerialized] private Dictionary<int, Material> materialById;
-        [NonSerialized] private Dictionary<int, Sprite> spriteById;
+        private Dictionary<int, Material> materialById;
+        private Dictionary<int, Sprite> spriteById;
+        private Dictionary<int, MaterialEntry> materialEntryById;
 
-        public bool TryGetCubeMaterial(int type, bool isSecret, out Material material)
+        private void Awake()
         {
-            if (!isSecret)
-                return TryGetMaterial(type, out material);
+            RebuildLookup();
+        }
 
+        public MaterialEntry GetMaterialEntry(int id)
+        {
+            if (materialEntryById == null)
+                RebuildLookup();
+            return materialEntryById.GetValueOrDefault(id);
+        }
+
+        public bool TryGetCubeSecretMaterial(int type, out Material material)
+        {
             material = secretMaterial;
             return material != null;
         }
@@ -33,9 +42,9 @@ namespace LoopMaster.Scripts.Util
         public bool TryGetMaterial(int id, out Material material)
         {
             if (materialById == null)
-                RebuildLookup();
+                RebuildMaterialLookup();
 
-            return materialById.TryGetValue(id, out material) && material != null;
+            return materialById!.TryGetValue(id, out material) && material != null;
         }
 
         public bool TryGetSprite(int id, out Sprite sprite)
@@ -43,7 +52,11 @@ namespace LoopMaster.Scripts.Util
             if (spriteById == null)
                 RebuildSpriteLookup();
 
-            return spriteById.TryGetValue(id, out sprite) && sprite != null;
+            return spriteById!.TryGetValue(id, out sprite) && sprite != null;
+        }
+        public Sprite GetSpriteSecret()
+        {
+            return secretSprite;
         }
 
         private void OnEnable()
@@ -60,7 +73,7 @@ namespace LoopMaster.Scripts.Util
 
         private void RebuildSpriteLookup()
         {
-            var count = colorMaterials != null ? colorMaterials.Count : 0;
+            var count = colorMaterials?.Count ?? 0;
             spriteById = new Dictionary<int, Sprite>(count);
             for (var i = 0; i < count; i++)
             {
@@ -79,24 +92,42 @@ namespace LoopMaster.Scripts.Util
             }
         }
 
-        private void RebuildLookup()
+        private void RebuildMaterialLookup()
         {
-            var count = colorMaterials != null ? colorMaterials.Count : 0;
+            var count = colorMaterials?.Count ?? 0;
             materialById = new Dictionary<int, Material>(count);
             for (var i = 0; i < count; i++)
             {
-                var entry = colorMaterials[i];
-                if (entry.Material == null)
-                    continue;
-
-                // Keep the first valid entry when an ID is accidentally duplicated.
-                if (materialById.ContainsKey(entry.Id))
+                if (colorMaterials != null)
                 {
-                    Debug.LogWarning($"Duplicate material ID {entry.Id} in {name}; keeping the first entry.", this);
-                    continue;
+                    var entry = colorMaterials[i];
+                    if (entry.Material == null)
+                        continue;
+                    if (!materialById.TryAdd(entry.Id, entry.Material))
+                    {
+                        Debug.LogWarning($"Duplicate material ID {entry.Id} in {name}; keeping the first entry.", this);
+                        continue;
+                    }
                 }
-
-                materialById.Add(entry.Id, entry.Material);
+            }
+        }
+        private void RebuildLookup()
+        {
+            var count = colorMaterials != null ? colorMaterials.Count : 0;
+            materialEntryById = new Dictionary<int, MaterialEntry>(count);
+            for (var i = 0; i < count; i++)
+            {
+                if (colorMaterials != null)
+                {
+                    var entry = colorMaterials[i];
+                    if (entry.Material == null)
+                        continue;
+                    if (!materialEntryById.TryAdd(entry.Id, entry))
+                    {
+                        Debug.LogWarning($"Duplicate material ID {entry.Id} in {name}; keeping the first entry.", this);
+                        continue;
+                    }
+                }
             }
         }
     }

@@ -2,12 +2,14 @@ using System.Collections.Generic;
 using LoopMaster.Core.Actor.Box;
 using UnityEngine;
 
-namespace LoopMaster.Scripts.Gameplay
+namespace LoopMaster.Development.Scripts.Game
 {
     public class Box : MonoBehaviour
     {
+        [SerializeField] private Transform cubeParent;
+        public Transform CubeParent => cubeParent;
         private BoxInfo _info;
-        public List<Cube> Cubes;
+        [HideInInspector]public List<Cube> Cubes;
         private Cube _finishCube;
 
 
