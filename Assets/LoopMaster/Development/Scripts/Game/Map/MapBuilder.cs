@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Actor.Box;
 using LoopMaster.Core.Actor.Path;
@@ -47,6 +48,25 @@ namespace LoopMaster.Development.Scripts.Game.Map
         public IReadOnlyList<GameObject> MapItems => builtMapItems;
         public IReadOnlyList<Vector3[]> Paths => builtPaths;
         public LevelGameData LevelData { get; private set; }
+        public IReadOnlyList<Cube> Cubes => builtCubes;
+        public Transform GeneratedRoot => generatedRoot;
+        public event Action Built;
+        public event Action Cleared;
+
+        public Vector3 GetCubeLocalPosition(int slot, int size = 1) =>
+            firstCubePosition + cubeStep * (slot + (size - 1) * .5f);
+
+        public Vector3 GetCubeWorldPosition(Box box, int slot, int size = 1) =>
+            box.transform.TransformPoint(GetCubeLocalPosition(slot, size));
+
+        public Cube CreateFragmentView(int type)
+        {
+            var cube = _cubeFactory.Create(new LoopMaster.Core.Actor.Cube.CubeData { Type = type });
+            builtCubes.Add(cube);
+            cube.transform.SetParent(generatedRoot, false);
+            cube.gameObject.SetActive(false);
+            return cube;
+        }
 
         [Inject]
         private void Construct(LevelDatabase levelDatabase, ICubeFactory cubeFactory, Camera mainCamera)
@@ -58,8 +78,9 @@ namespace LoopMaster.Development.Scripts.Game.Map
         
         [Button]
         public void Build(int level = 1) => BuildAsync(level).Forget();
+        
 
-        public async UniTask BuildAsync(int level = 1)
+        public async UniTask BuildAsync(int level = 1, CancellationToken cancellationToken = default)
         {
             if (isBuilding)
                 return;
@@ -70,6 +91,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
             try
             {
                 var levelData = await _levelDatabase.GetLevelAsync(level);
+                cancellationToken.ThrowIfCancellationRequested();
                 BuildFromData(levelData);
             }
             finally
@@ -82,8 +104,8 @@ namespace LoopMaster.Development.Scripts.Game.Map
 
         public void BuildFromData(LevelGameData levelData)
         {
-            _mainCamera.orthographicSize = levelData.Size;
             int cubeCount = ValidateLevel(levelData);
+            if (_mainCamera != null) _mainCamera.orthographicSize = levelData.Size;
             EnsureCapacity(builtBoxes, levelData.Boxes.Count);
             EnsureCapacity(builtCubes, cubeCount);
             EnsureCapacity(builtMapItems, levelData.MapData != null ? levelData.MapData.Count : 0);
@@ -114,6 +136,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
                 BuildPaths(levelData.Paths);
                 BuildMapItems(levelData.MapData);
                 LevelData = levelData;
+                Built?.Invoke();
             }
             catch
             {
@@ -264,8 +287,8 @@ namespace LoopMaster.Development.Scripts.Game.Map
                 builtCubes.Add(cube);
                 cube.Box = box;
                 var cubeTransform = cube.transform;
-                cubeTransform.SetParent(boxTransform, false);
-                cubeTransform.SetLocalPositionAndRotation(firstCubePosition + cubeStep * i, Quaternion.identity);
+                cubeTransform.SetParent(box.CubeParent != null ? box.CubeParent : boxTransform, false);
+                cubeTransform.SetPositionAndRotation(boxTransform.TransformPoint(GetCubeLocalPosition(i)), boxTransform.rotation);
                 box.Cubes.Add(cube);
             }
         }
@@ -308,6 +331,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
         [ContextMenu("Clear")]
         public void Clear()
         {
+            Cleared?.Invoke();
             if (generatedRoot != null)
                 generatedRoot.gameObject.SetActive(false);
 

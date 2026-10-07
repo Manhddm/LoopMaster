@@ -8,14 +8,8 @@ namespace LoopMaster.Development.Scripts.Game
     {
         [SerializeField] private Transform cubeParent;
         public Transform CubeParent => cubeParent;
-        private BoxInfo _info;
+        public BoxRuntime Runtime { get; private set; }
         [HideInInspector]public List<Cube> Cubes;
-        private Cube _finishCube;
-
-
-        public Cube CreateCube()
-        {
-            return null;
-        }
+        public void Bind(BoxRuntime runtime) => Runtime = runtime;
     }
 }

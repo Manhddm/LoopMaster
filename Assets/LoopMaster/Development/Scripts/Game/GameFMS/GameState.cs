@@ -2,7 +2,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS
 {
     public enum GameState
     {
-        LoadingShow,
+        LoadingShown,
         Loaded,
         Started,
         Paused,

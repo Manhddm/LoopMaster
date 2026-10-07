@@ -1,3 +1,4 @@
+using LoopMaster.Core.Data;
 using UnityEngine;
 
 namespace LoopMaster.Development.Scripts.Game.GameFMS
@@ -15,19 +16,18 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS
             _gameContext = gameContext;
         }
 
-        // public void LoadMap(GameMap map)
-        // {
-        //     _stateMachine.OnUnhandledTrigger((state, command) =>
-        //     {
-        //         Debug.LogError($"Unhandled command {command} in state {state}");
-        //     });
-        //     _stateMachine.OnTransitioned(transition =>
-        //     {
-        //         Debug.Log($"{transition.Source} + {transition.Trigger} => {transition.Destination}");
-        //     });
-        //     map.Initialize();
-        //     Context.GameMap = map;
-        //     _stateMachine.Activate();
-        // }
+        public void LoadMap(LevelGameData map)
+        {
+            _stateMachine.OnUnhandledTrigger((state, command) =>
+            {
+                Debug.LogError($"Unhandled command {command} in state {state}");
+            });
+            _stateMachine.OnTransitioned(transition =>
+            {
+                Debug.Log($"{transition.Source} + {transition.Trigger} => {transition.Destination}");
+            });
+            Context.LevelGameData = map;
+            _stateMachine.Activate();
+        }
     }
 }
