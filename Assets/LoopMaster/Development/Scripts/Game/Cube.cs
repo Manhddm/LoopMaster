@@ -2,6 +2,7 @@ using System;
 using LoopMaster.Core.Actor.Cube;
 using LoopMaster.Scripts.Pools;
 using R3;
+using Sirenix.OdinInspector;
 using UnityEngine;
 using uPools;
 
@@ -11,6 +12,7 @@ namespace LoopMaster.Development.Scripts.Game
     {
         [SerializeField] private SkinnedMeshRenderer meshRenderer;
         [SerializeField] private SpriteRenderer spriteRenderer;
+        [SerializeField] private UnityEngine.Animation _animation; 
         public Box Box { get; set; }
         private Material _realMaterial;
         private Sprite _realSprite;
@@ -51,7 +53,7 @@ namespace LoopMaster.Development.Scripts.Game
             if (spriteRenderer != null) spriteRenderer.sprite = secret ? _secretSprite : _realSprite;
         }
 
-        public void SetSize(int size) => CachedTransform.localScale =
+        public void SetSize(float size) => CachedTransform.localScale =
             new Vector3(_initialScale.x, _initialScale.y, _initialScale.z * size);
 
         public void OnRent() { }
@@ -78,5 +80,13 @@ namespace LoopMaster.Development.Scripts.Game
         public void SetRealSprite(Sprite sprite) => _realSprite = sprite;
 
         public Action<Cube> ReturnAction { get; set; }
+
+
+        [Button]
+        public void TestAnimation(string clipName)
+        {
+            _animation.clip = _animation.GetClip(clipName);
+            _animation.Play();
+        }
     }
 }

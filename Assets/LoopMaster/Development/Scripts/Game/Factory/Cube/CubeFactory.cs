@@ -41,7 +41,7 @@ namespace LoopMaster.Development.Scripts.Game.Factory.Cube
             _gameAssetConfig.TryGetCubeSecretMaterial(runtime.Type, out var secretMaterial);
             cube.Configure(entry.Material, entry.Sprite, secretMaterial, _gameAssetConfig.GetSpriteSecret(), runtime.IsSecret);
             cube.CubeRunTime = runtime;
-            cube.SetSize(runtime.Size);
+            cube.SetSize(runtime.Size * runtime.FillRatio);
         }
 
         private Game.Cube Create(int type, bool isSecret)

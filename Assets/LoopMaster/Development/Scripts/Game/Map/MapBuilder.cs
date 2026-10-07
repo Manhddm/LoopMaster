@@ -4,6 +4,8 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Actor.Box;
 using LoopMaster.Core.Actor.Path;
+using LoopMaster.Core.Actor.Cube;
+using LoopMaster.Core.Actor.Slice;
 using LoopMaster.Core.Data;
 using LoopMaster.Development.Scripts.Game.Factory.Cube;
 using LoopMaster.Scripts.Level;
@@ -59,13 +61,26 @@ namespace LoopMaster.Development.Scripts.Game.Map
         public Vector3 GetCubeWorldPosition(Box box, int slot, int size = 1) =>
             box.transform.TransformPoint(GetCubeLocalPosition(slot, size));
 
-        public Cube CreateFragmentView(int type)
+        public Vector3 GetFilledCubeWorldPosition(Box box, CubeRunTime cube) =>
+            box.transform.TransformPoint(GetCubeLocalPosition(cube.SlotIndex) - cubeStep * ((1 - cube.FillRatio) * .5f));
+
+        public Vector3 GetSliceWorldPosition(Box box, int sliceSlot) =>
+            box.transform.TransformPoint(GetCubeLocalPosition(sliceSlot / SliceRuntime.PerCube) +
+                cubeStep * ((sliceSlot % SliceRuntime.PerCube + .5f) / SliceRuntime.PerCube - .5f));
+
+        public Cube CreateCubeView(CubeRunTime runtime)
         {
-            var cube = _cubeFactory.Create(new LoopMaster.Core.Actor.Cube.CubeData { Type = type });
+            var cube = _cubeFactory.Create(runtime);
             builtCubes.Add(cube);
             cube.transform.SetParent(generatedRoot, false);
-            cube.gameObject.SetActive(false);
             return cube;
+        }
+
+        public void ReleaseCubeView(Cube cube)
+        {
+            if (cube == null || !builtCubes.Remove(cube)) return;
+            try { cube.ReturnToPool(); }
+            catch (ObjectDisposedException) { DestroyGeneratedObject(cube.gameObject); }
         }
 
         [Inject]

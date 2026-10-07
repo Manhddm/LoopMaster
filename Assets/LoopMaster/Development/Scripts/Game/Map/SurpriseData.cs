@@ -7,9 +7,9 @@ namespace LoopMaster.Scripts.Map
 {
     public class SurpriseData
     {
-        [JsonProperty("s")]
+        [JsonProperty]
         public int SurpriseType;
-        [JsonProperty("c")]
+        [JsonProperty]
         public List<CubeData> NormalCubes;
 
         public SurpriseData()

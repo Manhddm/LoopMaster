@@ -1,4 +1,5 @@
 using LoopMaster.Core.Actor.Cube;
+using LoopMaster.Core.Actor.Slice;
 
 namespace LoopMaster.Core.Actor.Box
 {
@@ -9,17 +10,26 @@ namespace LoopMaster.Core.Actor.Box
         public int Capacity { get; }
         public int Count { get; internal set; }
         public int Occupied { get; internal set; }
-        public int Reserved { get; internal set; }
+        public int StoredSlices { get; internal set; }
+        public int BufferedSlices => StoredSlices % SliceRuntime.PerCube;
+        public int ReservedSlices { get; internal set; }
         public int ReservedColor { get; internal set; }
-        public int Available => Capacity - Occupied - Reserved;
+        public int PendingEmission { get; internal set; }
+        public int EmittingSlices { get; internal set; }
+        internal long EmissionOrder;
+        internal float EmissionCooldown;
+        public bool IsEmitting => PendingEmission > 0 || EmittingSlices > 0;
+        public int AvailableSlices => Capacity * SliceRuntime.PerCube - StoredSlices - ReservedSlices;
+        public int Available => AvailableSlices / SliceRuntime.PerCube;
         public int PathId { get; }
         public float PortDistance { get; }
         public bool IsEnterOnly { get; }
         public bool HasUnsupportedRules { get; }
         public bool IsCompleted { get; internal set; }
-        public BoxState State => IsCompleted ? BoxState.Completed : Reserved > 0 ? BoxState.OnPush : BoxState.Free;
-        public bool CanSend => !IsCompleted && !HasUnsupportedRules && !IsEnterOnly && Reserved == 0 && Count > 0;
-        public bool CanReceive => !IsCompleted && !HasUnsupportedRules && Available > 0;
+        public BoxState State => IsCompleted ? BoxState.Completed : IsEmitting ? BoxState.OnPopup :
+            ReservedSlices > 0 ? BoxState.OnPush : BoxState.Free;
+        public bool CanSend => !IsCompleted && !HasUnsupportedRules && !IsEnterOnly && !IsEmitting && ReservedSlices == 0 && Count > 0;
+        public bool CanReceive => !IsCompleted && !HasUnsupportedRules && !IsEmitting && AvailableSlices > 0;
         public int GetCubeId(int index) => index >= 0 && index < Count ? CubeIds[index] : -1;
 
         internal BoxRuntime(int id, BoxData data, int capacity, BoxRoute route, bool groupBlocked)
@@ -40,7 +50,7 @@ namespace LoopMaster.Core.Actor.Box
                         HasUnsupportedRules = true;
         }
 
-        internal int ReceiveColor(CubeRunTime[] cubes) => Reserved > 0 ? ReservedColor :
+        internal int ReceiveColor(CubeRunTime[] cubes) => ReservedSlices > 0 ? ReservedColor :
             Count > 0 ? cubes[CubeIds[Count - 1]].ColorId : 0;
     }
 

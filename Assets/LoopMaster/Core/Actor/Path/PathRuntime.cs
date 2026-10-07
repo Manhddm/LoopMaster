@@ -9,7 +9,9 @@ namespace LoopMaster.Core.Actor.Path
         private readonly float[] _distances;
         public int Capacity { get; }
         public int Occupied { get; internal set; }
-        public int Available => Capacity - Occupied;
+        public int Reserved { get; internal set; }
+        internal int EmittingBoxId = -1;
+        public int Available => Capacity - Occupied - Reserved;
         public float Length { get; }
         public bool IsClosed { get; }
 

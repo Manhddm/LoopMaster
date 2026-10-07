@@ -368,6 +368,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   meshRenderer: {fileID: 137470112387431263}
   spriteRenderer: {fileID: 212161607090078389}
+  _animation: {fileID: 111589667821646929}
 --- !u!1 &1724804207875695
 GameObject:
   m_ObjectHideFlags: 0
@@ -443,17 +444,17 @@ Animation:
   m_GameObject: {fileID: 1730242686860875}
   m_Enabled: 1
   serializedVersion: 3
-  m_Animation: {fileID: 7400000, guid: e9b5784884ad20243a0717ae910a5c4f, type: 2}
+  m_Animation: {fileID: 0}
   m_Animations:
-  - {fileID: 7400000, guid: e9b5784884ad20243a0717ae910a5c4f, type: 2}
-  - {fileID: 7400000, guid: 5f0248217f92b534490461c96f6faac7, type: 2}
-  - {fileID: 7400000, guid: 458138e4f9d4bea44adc48f0c1212006, type: 2}
-  - {fileID: 7400000, guid: 9accc71d399963043982fe70f6fa727d, type: 2}
-  - {fileID: 7400000, guid: 9a817b8e4870663449f3ff30a9a5d0c5, type: 2}
-  - {fileID: 7400000, guid: ec68bc8997e4fae4f9487f79c115f03b, type: 2}
-  - {fileID: 7400000, guid: 5b98e3339b10de7478d9f294ea586712, type: 2}
-  - {fileID: 7400000, guid: 80fe6fd56aa41dd4e8f27cee9458d72a, type: 2}
-  - {fileID: 7400000, guid: 776b0871487e6d844b5989ef8ad11507, type: 2}
+  - {fileID: 7400000, guid: bb5f77f04681d2642bec9b2fd4a55d2c, type: 2}
+  - {fileID: 7400000, guid: 531cc011fbab5d04a919d6cfe44394d9, type: 2}
+  - {fileID: 7400000, guid: c430f613b826b0247add66ae9a26d5f3, type: 2}
+  - {fileID: 7400000, guid: b42b6a1e05a70f54fb4808959e6f7080, type: 2}
+  - {fileID: 7400000, guid: 5f4fc8283261a4e4b8d906cb24ab9d40, type: 2}
+  - {fileID: 7400000, guid: f895aa5bd63144e46b3fdb3df00b606e, type: 2}
+  - {fileID: 7400000, guid: 764c5586dcdec7d4991faf339401ab03, type: 2}
+  - {fileID: 7400000, guid: b92ae5ac39c1e20428b724071e321beb, type: 2}
+  - {fileID: 7400000, guid: 146e5b0d6e6c1d441a67deace0a743cb, type: 2}
   m_WrapMode: 0
   m_PlayAutomatically: 0
   m_AnimatePhysics: 0

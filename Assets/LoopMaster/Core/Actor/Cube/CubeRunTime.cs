@@ -1,3 +1,5 @@
+using LoopMaster.Core.Actor.Slice;
+
 namespace LoopMaster.Core.Actor.Cube
 {
     public class CubeRunTime
@@ -7,6 +9,8 @@ namespace LoopMaster.Core.Actor.Cube
         public int ColorId => Type > 200 && Type < 300 ? Type - 200 :
             Type > 100 && Type < 200 ? Type - 100 : Type;
         public int Size { get; internal set; }
+        public int SliceCount { get; internal set; }
+        public float FillRatio => SliceCount / (float)SliceRuntime.PerCube;
         public bool IsSecret { get; set; }
         public int NumLock { get; set; }
         public bool IsFixed { get; private set; }
@@ -38,6 +42,7 @@ namespace LoopMaster.Core.Actor.Cube
             BoxId = boxId;
             Type = type;
             Size = size;
+            SliceCount = SliceRuntime.PerCube;
             IsSecret = false;
             NumLock = 0;
             IsFixed = false;
