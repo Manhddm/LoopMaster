@@ -54,6 +54,10 @@ namespace LoopMaster.Scripts.Util
 
             return spriteById!.TryGetValue(id, out sprite) && sprite != null;
         }
+        public Sprite GetSpriteSecret()
+        {
+            return secretSprite;
+        }
 
         private void OnEnable()
         {

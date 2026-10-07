@@ -29,16 +29,19 @@ namespace LoopMaster.Development.Scripts.Game.Factory.Cube
             var materialEntry = _gameAssetConfig.GetMaterialEntry(cubeData.Type);
             if (cubeData.IsSecret == 1)
             {
+                cube.IsSecret.Value = true;
                 _gameAssetConfig.TryGetCubeSecretMaterial(cubeData.Type, out var secretMaterial);
                 cube.Material = secretMaterial;
+                cube.SetIcon(_gameAssetConfig.GetSpriteSecret());
             }
             else
             {
+                cube.IsSecret.Value = false;
                 cube.Material = materialEntry.Material;
+                cube.SetIcon(materialEntry.Sprite);
             }
-
             cube.SetRealMaterial(materialEntry.Material);
-            cube.SetIcon(materialEntry.Sprite);
+            cube.SetRealSprite(materialEntry.Sprite);
             return cube;
         }
 
