@@ -4,16 +4,20 @@ using LoopMaster.Core.Actor.Cube;
 using LoopMaster.Core.Actor.Path;
 using LoopMaster.Core.Actor.Slice;
 using LoopMaster.Core.Domain;
+using LoopMaster.Development.Scripts.Game.Command;
+using LoopMaster.Development.Scripts.Game.Cubes;
 using LoopMaster.Development.Scripts.Game.Factory.Cube;
 using LoopMaster.Development.Scripts.Game.Factory.Slice;
 using LoopMaster.Development.Scripts.Input;
 using R3;
 using UnityEngine;
 using VContainer.Unity;
+using VitalRouter;
 
 namespace LoopMaster.Development.Scripts.Game.Map
 {
-    public sealed class BoardController : IStartable, ITickable, IDisposable
+    [Routes]
+    public partial class BoardController : IStartable, ITickable, IDisposable
     {
         private const int UnassignedBoxId = -2;
         private const float PathDirectionSampleOffset = .05f;
@@ -139,7 +143,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
                 }
                 return;
             }
-            var boxView = hit.collider.GetComponentInParent<Box>();
+            var boxView = hit.collider.GetComponentInParent<Boxs.Box>();
             if (boxView?.Runtime != null) TrySend(boxView.Runtime.Id);
         }
 
@@ -319,8 +323,35 @@ namespace LoopMaster.Development.Scripts.Game.Map
             _session.Clear();
         }
 
+        [Route]
+        private void OnCommand(DoneBoxCommand command)
+        {
+            var box = command.BoxRuntime;
+            var lockColor = _session.Cubes[box.GetCubeId(0)].ColorId;
+            _session.UnlockColorLock(lockColor);
+            foreach (var boxLock in _mapBuilder.BoxLocks)
+            {
+                if (boxLock.ColorId == lockColor)
+                {
+                    boxLock.UnlockBox();
+                }
+            }
+
+            for (int i = 0; i < box.Count; i++)
+            {
+                var cubeId = box.GetCubeId(i);
+                var cubeRunTime = _session.Cubes[cubeId];
+                var cubeView = _cubeViews[cubeId];
+                cubeView.ReturnToPool();
+            }
+            // var cubeFinish = _cubeFactory.Cre
+            
+            
+        }
+
         public void Dispose()
         {
+            UnmapRoutes();
             _touchSubscription?.Dispose();
             _mapBuilder.Built -= BindMap;
             _mapBuilder.Cleared -= ClearBindings;

@@ -7,6 +7,9 @@ using LoopMaster.Core.Actor.Path;
 using LoopMaster.Core.Actor.Cube;
 using LoopMaster.Core.Actor.Slice;
 using LoopMaster.Core.Data;
+using LoopMaster.Development.Scripts.Game.Boxs;
+using LoopMaster.Development.Scripts.Game.Cubes;
+using LoopMaster.Development.Scripts.Game.Factory.Box;
 using LoopMaster.Development.Scripts.Game.Factory.Cube;
 using LoopMaster.Scripts.Level;
 using LoopMaster.Scripts.Map;
@@ -25,7 +28,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
             public GameObject Prefab;
         }
 
-        [SerializeField] private Box boxPrefab;
+        [SerializeField] private Boxs.Box boxPrefab;
         [SerializeField] private Transform parentTransform;
         [SerializeField, Min(1)] private int subdivision = 100;
         [SerializeField] private Vector3 firstCubePosition = new Vector3(0, 0, 0.792f);
@@ -37,20 +40,23 @@ namespace LoopMaster.Development.Scripts.Game.Map
 
         private LevelDatabase _levelDatabase;
         private ICubeFactory _cubeFactory;
+        private IBoxLockFactory _boxLockFactory;
         private Camera _mainCamera;
-        private bool isBuilding;
-        private readonly List<Box> builtBoxes = new List<Box>();
-        private readonly List<Cube> builtCubes = new List<Cube>();
-        private readonly List<GameObject> builtMapItems = new List<GameObject>();
-        private readonly List<Vector3[]> builtPaths = new List<Vector3[]>();
-        private readonly List<Vector3[]> sampledPaths = new List<Vector3[]>();
+        private bool _isBuilding;
+        private readonly List<Boxs.Box> _builtBoxes = new List<Boxs.Box>();
+        private readonly List<BoxLock> _builtBoxLocks = new List<BoxLock>();
+        private readonly List<Cube> _builtCubes = new List<Cube>();
+        private readonly List<GameObject> _builtMapItems = new List<GameObject>();
+        private readonly List<Vector3[]> _builtPaths = new List<Vector3[]>();
+        private readonly List<Vector3[]> _sampledPaths = new List<Vector3[]>();
         private static readonly Vector3 PreviewSectionScale = new Vector3(.5f, .08f, .12f);
 
-        public IReadOnlyList<Box> Boxes => builtBoxes;
-        public IReadOnlyList<GameObject> MapItems => builtMapItems;
-        public IReadOnlyList<Vector3[]> Paths => builtPaths;
+        public IReadOnlyList<Boxs.Box> Boxes => _builtBoxes;
+        public IReadOnlyList<GameObject> MapItems => _builtMapItems;
+        public IReadOnlyList<Vector3[]> Paths => _builtPaths;
+        public IReadOnlyList<BoxLock> BoxLocks => _builtBoxLocks;
         public LevelGameData LevelData { get; private set; }
-        public IReadOnlyList<Cube> Cubes => builtCubes;
+        public IReadOnlyList<Cube> Cubes => _builtCubes;
         public Transform GeneratedRoot => generatedRoot;
         public event Action Built;
         public event Action Cleared;
@@ -58,37 +64,38 @@ namespace LoopMaster.Development.Scripts.Game.Map
         public Vector3 GetCubeLocalPosition(int slot, int size = 1) =>
             firstCubePosition + cubeStep * (slot + (size - 1) * .5f);
 
-        public Vector3 GetCubeWorldPosition(Box box, int slot, int size = 1) =>
+        public Vector3 GetCubeWorldPosition(Boxs.Box box, int slot, int size = 1) =>
             box.transform.TransformPoint(GetCubeLocalPosition(slot, size));
 
-        public Vector3 GetFilledCubeWorldPosition(Box box, CubeRunTime cube) =>
+        public Vector3 GetFilledCubeWorldPosition(Boxs.Box box, CubeRunTime cube) =>
             box.transform.TransformPoint(GetCubeLocalPosition(cube.SlotIndex) - cubeStep * ((1 - cube.FillRatio) * .5f));
 
-        public Vector3 GetSliceWorldPosition(Box box, int sliceSlot) =>
+        public Vector3 GetSliceWorldPosition(Boxs.Box box, int sliceSlot) =>
             box.transform.TransformPoint(GetCubeLocalPosition(sliceSlot / SliceRuntime.PerCube) +
                 cubeStep * ((sliceSlot % SliceRuntime.PerCube + .5f) / SliceRuntime.PerCube - .5f));
 
         public Cube CreateCubeView(CubeRunTime runtime)
         {
             var cube = _cubeFactory.Create(runtime);
-            builtCubes.Add(cube);
+            _builtCubes.Add(cube);
             cube.transform.SetParent(generatedRoot, false);
             return cube;
         }
 
         public void ReleaseCubeView(Cube cube)
         {
-            if (cube == null || !builtCubes.Remove(cube)) return;
+            if (cube == null || !_builtCubes.Remove(cube)) return;
             try { cube.ReturnToPool(); }
             catch (ObjectDisposedException) { DestroyGeneratedObject(cube.gameObject); }
         }
 
         [Inject]
-        private void Construct(LevelDatabase levelDatabase, ICubeFactory cubeFactory, Camera mainCamera)
+        private void Construct(LevelDatabase levelDatabase, ICubeFactory cubeFactory, Camera mainCamera, IBoxLockFactory boxLockFactory)
         {
             _levelDatabase = levelDatabase;
             _cubeFactory = cubeFactory;
             _mainCamera = mainCamera;
+            _boxLockFactory = boxLockFactory;
         }
         
         [Button]
@@ -97,12 +104,12 @@ namespace LoopMaster.Development.Scripts.Game.Map
 
         public async UniTask BuildAsync(int level = 1, CancellationToken cancellationToken = default)
         {
-            if (isBuilding)
+            if (_isBuilding)
                 return;
             if (_levelDatabase == null)
                 throw new InvalidOperationException("MapBuilder requires an injected LevelDatabase.");
 
-            isBuilding = true;
+            _isBuilding = true;
             try
             {
                 var levelData = await _levelDatabase.GetLevelAsync(level);
@@ -111,7 +118,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
             }
             finally
             {
-                isBuilding = false;
+                _isBuilding = false;
             }
         }
 
@@ -121,23 +128,23 @@ namespace LoopMaster.Development.Scripts.Game.Map
         {
             int cubeCount = ValidateLevel(levelData);
             if (_mainCamera != null) _mainCamera.orthographicSize = levelData.Size;
-            EnsureCapacity(builtBoxes, levelData.Boxes.Count);
-            EnsureCapacity(builtCubes, cubeCount);
-            EnsureCapacity(builtMapItems, levelData.MapData != null ? levelData.MapData.Count : 0);
+            EnsureCapacity(_builtBoxes, levelData.Boxes.Count);
+            EnsureCapacity(_builtCubes, cubeCount);
+            EnsureCapacity(_builtMapItems, levelData.MapData != null ? levelData.MapData.Count : 0);
             int pathCount = levelData.Paths != null ? levelData.Paths.Count : 0;
-            EnsureCapacity(builtPaths, pathCount);
-            EnsureCapacity(sampledPaths, pathCount);
+            EnsureCapacity(_builtPaths, pathCount);
+            EnsureCapacity(_sampledPaths, pathCount);
 
             // Sample and validate first so malformed input does not erase the current map.
-            sampledPaths.Clear();
+            _sampledPaths.Clear();
             try
             {
                 for (var i = 0; i < pathCount; i++)
-                    sampledPaths.Add(GamePathSampler.Sample(levelData.Paths[i], levelData.PathSectionDistance, subdivision));
+                    _sampledPaths.Add(GamePathSampler.Sample(levelData.Paths[i], levelData.PathSectionDistance, subdivision));
             }
             catch
             {
-                sampledPaths.Clear();
+                _sampledPaths.Clear();
                 throw;
             }
 
@@ -160,7 +167,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
             }
             finally
             {
-                sampledPaths.Clear();
+                _sampledPaths.Clear();
             }
         }
 
@@ -241,7 +248,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
             {
                 var item = items[i];
                 var instance = Instantiate(GetMapPrefab(item.Name), generatedRoot, false);
-                builtMapItems.Add(instance);
+                _builtMapItems.Add(instance);
                 instance.name = item.Name;
                 var itemTransform = instance.transform;
                 itemTransform.SetLocalPositionAndRotation(item.Position, Quaternion.Euler(item.Rotation));
@@ -251,11 +258,11 @@ namespace LoopMaster.Development.Scripts.Game.Map
 
         private void BuildPaths(List<GamePath> paths)
         {
-            for (var i = 0; i < sampledPaths.Count; i++)
+            for (var i = 0; i < _sampledPaths.Count; i++)
             {
-                var points = sampledPaths[i];
+                var points = _sampledPaths[i];
                 bool closed = paths[i].IsCircle == 1;
-                builtPaths.Add(points);
+                _builtPaths.Add(points);
                 if (roadPrefab != null)
                 {
                     var road = Instantiate(roadPrefab, generatedRoot);
@@ -274,14 +281,19 @@ namespace LoopMaster.Development.Scripts.Game.Map
             for (var i = 0; i < boxes.Count; i++)
             {
                 var boxData = boxes[i];
+                if (boxData.LockColor != 0)
+                {
+                    var boxLock = _boxLockFactory.Create(boxData.Position, boxData.Rotation, boxData.LockColor);
+                    _builtBoxLocks.Add(boxLock);
+                }
                 var box = Instantiate(boxPrefab, generatedRoot);
-                builtBoxes.Add(box);
+                _builtBoxes.Add(box);
                 box.transform.SetLocalPositionAndRotation(boxData.Position, Quaternion.Euler(boxData.Rotation));
                 BuildCubes(box, boxData);
             }
         }
 
-        private void BuildCubes(Box box, BoxData data)
+        private void BuildCubes(Boxs.Box box, BoxData data)
         {
             int cubeCount = data.Cubes != null ? data.Cubes.Count : 0;
             if (box.Cubes == null)
@@ -299,7 +311,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
                 if (cube == null)
                     continue;
 
-                builtCubes.Add(cube);
+                _builtCubes.Add(cube);
                 cube.Box = box;
                 var cubeTransform = cube.transform;
                 cubeTransform.SetParent(box.CubeParent != null ? box.CubeParent : boxTransform, false);
@@ -351,9 +363,9 @@ namespace LoopMaster.Development.Scripts.Game.Map
                 generatedRoot.gameObject.SetActive(false);
 
             // Detach pooled cubes before destroying their temporary box parents.
-            for (var i = builtCubes.Count - 1; i >= 0; i--)
+            for (var i = _builtCubes.Count - 1; i >= 0; i--)
             {
-                var cube = builtCubes[i];
+                var cube = _builtCubes[i];
                 if (cube == null)
                     continue;
 
@@ -374,10 +386,10 @@ namespace LoopMaster.Development.Scripts.Game.Map
                     DestroyGeneratedObject(cube.gameObject);
                 }
             }
-            builtCubes.Clear();
-            builtBoxes.Clear();
-            builtMapItems.Clear();
-            builtPaths.Clear();
+            _builtCubes.Clear();
+            _builtBoxes.Clear();
+            _builtMapItems.Clear();
+            _builtPaths.Clear();
             LevelData = null;
             if (generatedRoot == null)
                 return;
@@ -409,9 +421,9 @@ namespace LoopMaster.Development.Scripts.Game.Map
 
             Gizmos.color = Color.cyan;
             var localToWorld = generatedRoot.localToWorldMatrix;
-            for (var pathIndex = 0; pathIndex < builtPaths.Count; pathIndex++)
+            for (var pathIndex = 0; pathIndex < _builtPaths.Count; pathIndex++)
             {
-                var points = builtPaths[pathIndex];
+                var points = _builtPaths[pathIndex];
                 for (var i = 1; i < points.Length; i++)
                     Gizmos.DrawLine(localToWorld.MultiplyPoint3x4(points[i - 1]),
                         localToWorld.MultiplyPoint3x4(points[i]));

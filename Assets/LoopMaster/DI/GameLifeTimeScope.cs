@@ -3,10 +3,10 @@ using LoopMaster.Core.Domain;
 using LoopMaster.Development.Scripts.Command;
 using LoopMaster.Development.Scripts.Game;
 using LoopMaster.Development.Scripts.Input;
+using LoopMaster.Development.Scripts.Util;
 using LoopMaster.DI.ModuleInstaller;
 using LoopMaster.Scripts.Input;
 using LoopMaster.Scripts.Level;
-using LoopMaster.Scripts.Util;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using VContainer;
@@ -24,6 +24,7 @@ namespace LoopMaster.DI
         [SerializeField] private MapBuilder mapBuilder;
 
         [SerializeField] private CubeInstaller cubeInstaller;
+        [SerializeField] private BoxInstaller boxInstaller;
         [SerializeField] private GameplayEntryPoint entryPoint;
         private bool _playTest;
         protected override void Awake()
@@ -44,10 +45,12 @@ namespace LoopMaster.DI
         protected override void Configure(IContainerBuilder builder)
         {
             builder.RegisterInstance(mainCamera);
+            builder.RegisterModuleInstallerAsset(boxInstaller);
             builder.RegisterModuleInstallerAsset(cubeInstaller);
             builder.RegisterInstance(levelDatabase);
             builder.RegisterInstance(gameAssetConfig);
             builder.RegisterComponent(mapBuilder);
+            builder.RegisterSelfAsEntryPoint<BoardController>(Lifetime.Scoped);
            
             builder.RegisterVitalRouter(routing =>
             {
@@ -57,7 +60,12 @@ namespace LoopMaster.DI
             
             builder.RegisterModuleInstaller<GameInstaller>();
             builder.RegisterSelfAsEntryPoint<InputController>(Lifetime.Scoped).As<ITouch>();
-            builder.RegisterSelfAsEntryPoint<BoardController>(Lifetime.Scoped);
+            builder.RegisterBuildCallback(resolver =>
+            {
+                var board = resolver.Resolve<BoardController>();
+                var router = resolver.Resolve<Router>();
+                board.MapTo(router);
+            });
             builder.RegisterBuildCallback(OnBuild);
         }
         private void OnBuild(IObjectResolver resolver)

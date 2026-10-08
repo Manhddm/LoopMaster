@@ -1,7 +1,7 @@
 using System;
 using LoopMaster.Core.Actor.Slice;
 using LoopMaster.Development.Scripts.Game.Pool;
-using LoopMaster.Scripts.Util;
+using LoopMaster.Development.Scripts.Util;
 
 namespace LoopMaster.Development.Scripts.Game.Factory.Slice
 {

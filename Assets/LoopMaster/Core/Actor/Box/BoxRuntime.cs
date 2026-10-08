@@ -23,12 +23,19 @@ namespace LoopMaster.Core.Actor.Box
         public int Available => AvailableSlices / SliceRuntime.PerCube;
         public int PathId { get; }
         public float PortDistance { get; }
+        public int LockColor { get; set; }
         public bool IsEnterOnly { get; }
         public bool HasUnsupportedRules { get; }
         public bool IsCompleted { get; internal set; }
-        public BoxState State => IsCompleted ? BoxState.Completed : IsEmitting ? BoxState.OnPopup :
+        public bool IsLocked => LockColor != 0;
+
+        public BoxState State => IsCompleted ? BoxState.Completed :
+            IsEmitting ? BoxState.OnPopup :
             ReservedSlices > 0 ? BoxState.OnPush : BoxState.Free;
-        public bool CanSend => !IsCompleted && !HasUnsupportedRules && !IsEnterOnly && !IsEmitting && ReservedSlices == 0 && Count > 0;
+
+        public bool CanSend => !IsLocked && !IsLocked && !IsCompleted && !HasUnsupportedRules && !IsEnterOnly && !IsEmitting &&
+                               ReservedSlices == 0 && Count > 0;
+
         public bool CanReceive => !IsCompleted && !HasUnsupportedRules && !IsEmitting && AvailableSlices > 0;
         public int GetCubeId(int index) => index >= 0 && index < Count ? CubeIds[index] : -1;
 
@@ -40,10 +47,12 @@ namespace LoopMaster.Core.Actor.Box
             PathId = route.PathId;
             PortDistance = route.Distance;
             IsEnterOnly = data.IsEnterOnly != 0;
+            LockColor = data.LockColor;
             HasUnsupportedRules = groupBlocked || data.BoxType == BoxType.Single ||
-                data.LockColor != 0 || data.NumLock != 0 || data.LimitedColor != 0 ||
-                data.IsAdjacentLocked != 0 || (data.MultiColorLock != null && data.MultiColorLock.Count > 0) ||
-                (data.LinkedCubes != null && data.LinkedCubes.Count > 0);
+                                  data.NumLock != 0 || data.LimitedColor != 0 ||
+                                  data.IsAdjacentLocked != 0 ||
+                                  (data.MultiColorLock != null && data.MultiColorLock.Count > 0) ||
+                                  (data.LinkedCubes != null && data.LinkedCubes.Count > 0);
             if (data.Cubes != null)
                 for (int i = 0; i < data.Cubes.Count; i++)
                     if (data.Cubes[i].NumLock != 0 || data.Cubes[i].GroupKeyId != 0 || data.Cubes[i].Type > 200)
@@ -58,8 +67,20 @@ namespace LoopMaster.Core.Actor.Box
     {
         public readonly int PathId;
         public readonly float Distance;
-        public BoxRoute(int pathId, float distance) { PathId = pathId; Distance = distance; }
+
+        public BoxRoute(int pathId, float distance)
+        {
+            PathId = pathId;
+            Distance = distance;
+        }
     }
 
-    public enum BoxState { Free, OnPopup, OnPush, OnUnlocking, Completed }
+    public enum BoxState
+    {
+        Free,
+        OnPopup,
+        OnPush,
+        OnUnlocking,
+        Completed
+    }
 }

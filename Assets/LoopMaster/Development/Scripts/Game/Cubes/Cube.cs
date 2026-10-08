@@ -6,14 +6,14 @@ using Sirenix.OdinInspector;
 using UnityEngine;
 using uPools;
 
-namespace LoopMaster.Development.Scripts.Game
+namespace LoopMaster.Development.Scripts.Game.Cubes
 {
     public class Cube : MonoBehaviour, IReturnable<Cube>, IPoolCallbackReceiver
     {
         [SerializeField] private SkinnedMeshRenderer meshRenderer;
         [SerializeField] private SpriteRenderer spriteRenderer;
         [SerializeField] private UnityEngine.Animation _animation; 
-        public Box Box { get; set; }
+        public Boxs.Box Box { get; set; }
         private Material _realMaterial;
         private Sprite _realSprite;
         private Material _secretMaterial;

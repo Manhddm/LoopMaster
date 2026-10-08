@@ -3,10 +3,10 @@ using LoopMaster.Core.Domain.Factory;
 
 namespace LoopMaster.Development.Scripts.Game.Factory.Cube
 {
-    public interface ICubeFactory : IFactory<CubeData, Game.Cube>
+    public interface ICubeFactory : IFactory<CubeData, Cubes.Cube>
     {
-        Game.Cube Create(CubeRunTime runtime);
+        Cubes.Cube Create(CubeRunTime runtime);
         void Prewarm(int count);
-        void Configure(Game.Cube cube, CubeRunTime runtime);
+        void Configure(Cubes.Cube cube, CubeRunTime runtime);
     }
 }

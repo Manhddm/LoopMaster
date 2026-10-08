@@ -444,7 +444,7 @@ Animation:
   m_GameObject: {fileID: 1730242686860875}
   m_Enabled: 1
   serializedVersion: 3
-  m_Animation: {fileID: 0}
+  m_Animation: {fileID: 7400000, guid: bb5f77f04681d2642bec9b2fd4a55d2c, type: 2}
   m_Animations:
   - {fileID: 7400000, guid: bb5f77f04681d2642bec9b2fd4a55d2c, type: 2}
   - {fileID: 7400000, guid: 531cc011fbab5d04a919d6cfe44394d9, type: 2}

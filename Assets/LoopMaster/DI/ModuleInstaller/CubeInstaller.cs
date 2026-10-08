@@ -1,4 +1,5 @@
 using LoopMaster.Development.Scripts.Game;
+using LoopMaster.Development.Scripts.Game.Cubes;
 using LoopMaster.Development.Scripts.Game.Factory.Cube;
 using LoopMaster.Development.Scripts.Game.Factory.Slice;
 using LoopMaster.Development.Scripts.Game.Pool;
@@ -11,10 +12,12 @@ namespace LoopMaster.DI.ModuleInstaller
     public class CubeInstaller : ScriptableObject, IModuleInstaller
     {
         [SerializeField] private Cube cubePrefab;
+        [SerializeField] private CubeFinish cubeFinishPrefab;
         [SerializeField] private Slice slicePrefab;
         public void Register(IContainerBuilder builder)
         {
             builder.Register<CubePool>(Lifetime.Scoped).WithParameter(cubePrefab);
+            builder.Register<CubeFinishPool>(Lifetime.Scoped).WithParameter(cubeFinishPrefab);
             builder.Register<CubeFactory>(Lifetime.Scoped).AsImplementedInterfaces();
 
             builder.Register<SlicePool>(Lifetime.Scoped).WithParameter(slicePrefab);

@@ -4,6 +4,9 @@ using LoopMaster.Core.Actor.Cube;
 using LoopMaster.Core.Actor.Path;
 using LoopMaster.Core.Actor.Slice;
 using LoopMaster.Core.Data;
+using LoopMaster.Development.Scripts.Game.Command;
+using VContainer;
+using VitalRouter;
 
 namespace LoopMaster.Core.Domain
 {
@@ -27,6 +30,7 @@ namespace LoopMaster.Core.Domain
         private float[] _pathTravel = Array.Empty<float>();
         private float[] _leaderGap = Array.Empty<float>();
         private int[] _leaders = Array.Empty<int>();
+        [Inject] private readonly ICommandPublisher _publisher;
         public ReadOnlySpan<CubeRunTime> Cubes => _cubes;
         public ReadOnlySpan<SliceRuntime> Slices => _slices;
         public ReadOnlySpan<BoxRuntime> Boxes => _boxes;
@@ -163,6 +167,19 @@ namespace LoopMaster.Core.Domain
                 TickStep(step);
                 deltaTime -= step;
             }
+        }
+
+        public void UnlockColorLock(int colorId)
+        {
+            if (colorId <= 0) return;
+            for (int i = 0; i < _boxes.Length; i++)
+            {
+                var box = _boxes[i];
+                if (box.LockColor == colorId)
+                    box.LockColor = 0;
+            }
+            for (int i = 0; i < _boxes.Length; i++) 
+                CheckCompletion(_boxes[i]);
         }
 
         private void TickStep(float deltaTime)
@@ -454,7 +471,7 @@ namespace LoopMaster.Core.Domain
 
         private void CheckCompletion(BoxRuntime box)
         {
-            if (box.IsCompleted || box.HasUnsupportedRules || box.ReservedSlices > 0 ||
+            if (box.IsLocked || box.IsCompleted || box.HasUnsupportedRules || box.ReservedSlices > 0 ||
                 box.StoredSlices != box.Capacity * SliceRuntime.PerCube || box.Count == 0) return;
             int color = _cubes[box.CubeIds[0]].ColorId;
             for (int i = 0; i < box.Count; i++)
@@ -466,7 +483,7 @@ namespace LoopMaster.Core.Domain
             CompletedBoxes++;
             CompletedUnits += box.StoredSlices;
             for (int i = 0; i < box.Count; i++) _cubes[box.CubeIds[i]].Location = CubeLocation.Completed;
-            BoxCompleted?.Invoke(box.Id);
+            _publisher.Publish(new DoneBoxCommand{BoxRuntime = box});
         }
 
         private void CheckOutcome()

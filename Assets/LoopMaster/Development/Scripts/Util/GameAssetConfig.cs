@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace LoopMaster.Scripts.Util
+namespace LoopMaster.Development.Scripts.Util
 {
     [Serializable]
     public struct MaterialEntry
