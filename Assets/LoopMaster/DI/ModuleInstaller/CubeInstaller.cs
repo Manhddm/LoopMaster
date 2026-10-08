@@ -17,8 +17,10 @@ namespace LoopMaster.DI.ModuleInstaller
         public void Register(IContainerBuilder builder)
         {
             builder.Register<CubePool>(Lifetime.Scoped).WithParameter(cubePrefab);
-            builder.Register<CubeFinishPool>(Lifetime.Scoped).WithParameter(cubeFinishPrefab);
             builder.Register<CubeFactory>(Lifetime.Scoped).AsImplementedInterfaces();
+            
+            builder.Register<CubeFinishPool>(Lifetime.Scoped).WithParameter(cubeFinishPrefab);
+            builder.Register<CubeFinishFactory>(Lifetime.Scoped).AsImplementedInterfaces();
 
             builder.Register<SlicePool>(Lifetime.Scoped).WithParameter(slicePrefab);
             builder.Register<SliceFactory>(Lifetime.Scoped).AsImplementedInterfaces();

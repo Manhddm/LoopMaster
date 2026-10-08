@@ -13,4 +13,5 @@ MonoBehaviour:
   m_Name: CubeInstaller
   m_EditorClassIdentifier: 
   cubePrefab: {fileID: 114709867586078768, guid: cd1a01668048ecd47854ff0f66439c05, type: 3}
+  cubeFinishPrefab: {fileID: 5220888919246723145, guid: c8257ab3cbe6dae49b7d0d3ccfe3111e, type: 3}
   slicePrefab: {fileID: 114618682377417806, guid: 2a7ba104a9f503947a3d33ffda2925ad, type: 3}

@@ -1,6 +1,7 @@
 using LoopMaster.Development.Scripts.Game.GameFMS;
 using LoopMaster.Development.Scripts.Game.GameFMS.State;
 using Stateless;
+using UnityEngine.Splines;
 using VContainer;
 using VContainer.Unity;
 

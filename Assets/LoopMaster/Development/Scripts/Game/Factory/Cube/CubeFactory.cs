@@ -10,14 +10,12 @@ namespace LoopMaster.Development.Scripts.Game.Factory.Cube
     {
         private readonly GameAssetConfig _gameAssetConfig;
         private readonly CubePool _cubePool;
-        private readonly CubeFinishPool _cubeFinishPool;
         
         
-        public CubeFactory(GameAssetConfig gameAssetConfig, CubePool cubePool, CubeFinishPool cubeFinishPool)
+        public CubeFactory(GameAssetConfig gameAssetConfig, CubePool cubePool)
         {
             _gameAssetConfig = gameAssetConfig;
             _cubePool = cubePool;
-            _cubeFinishPool = cubeFinishPool;
         }
         public Cubes.Cube Create(CubeData cubeData)
         {
@@ -35,13 +33,6 @@ namespace LoopMaster.Development.Scripts.Game.Factory.Cube
         {
             var cube = Create(runtime.Type, runtime.IsSecret);
             Configure(cube, runtime);
-            return cube;
-        }
-        public CubeFinish CreateFinish(CubeRunTime runtime)
-        {
-            var cube = _cubeFinishPool.Rent();
-            _gameAssetConfig.TryGetMaterial(runtime.ColorId, out var material);
-            cube.SetMaterial(material);
             return cube;
         }
 
