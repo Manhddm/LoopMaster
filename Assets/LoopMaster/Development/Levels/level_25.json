@@ -1,505 +1,505 @@
 {
-  "v": 0,
-  "h": 1,
-  "s": 10.0,
-  "l": 6,
-  "b": [
+  "Version": 0,
+  "HardLevel": 1,
+  "Size": 10.0,
+  "PathLength": 6,
+  "Boxes": [
     {
-      "i": 34,
-      "p": [
+      "PathIndex": 34,
+      "Position": [
         2.299999952316284,
         0.0,
         5.489999771118164
       ],
-      "r": [
+      "Rotation": [
         0.0,
         180.0,
         0.0
       ],
-      "c": [
+      "Cubes": [
         {
-          "t": 2,
-          "s": 1,
-          "k": 0
+          "Type": 2,
+          "IsSecret": 1,
+          "GroupKeyId": 0
         },
         {
-          "t": 2,
-          "s": 1,
-          "k": 0
+          "Type": 2,
+          "IsSecret": 1,
+          "GroupKeyId": 0
         },
         {
-          "t": 4,
-          "s": 1,
-          "k": 0
+          "Type": 4,
+          "IsSecret": 1,
+          "GroupKeyId": 0
         },
         {
-          "t": 5,
-          "s": 0,
-          "k": 0
+          "Type": 5,
+          "IsSecret": 0,
+          "GroupKeyId": 0
         }
       ],
-      "l": 8,
-      "e": 0,
-      "n": 0,
-      "lc": 0,
-      "al": 0
+      "LockColor": 8,
+      "IsEnterOnly": 0,
+      "NumLock": 0,
+      "LimitedColor": 0,
+      "IsAdjacentLocked": 0
     },
     {
-      "i": 39,
-      "p": [
+      "PathIndex": 39,
+      "Position": [
         0.0,
         0.0,
         4.259999752044678
       ],
-      "r": [
+      "Rotation": [
         0.0,
         180.0,
         0.0
       ],
-      "c": [
+      "Cubes": [
         {
-          "t": 4,
-          "s": 1,
-          "k": 0
+          "Type": 4,
+          "IsSecret": 1,
+          "GroupKeyId": 0
         },
         {
-          "t": 4,
-          "s": 1,
-          "k": 0
+          "Type": 4,
+          "IsSecret": 1,
+          "GroupKeyId": 0
         },
         {
-          "t": 7,
-          "s": 1,
-          "k": 0
+          "Type": 7,
+          "IsSecret": 1,
+          "GroupKeyId": 0
         },
         {
-          "t": 5,
-          "s": 0,
-          "k": 0
+          "Type": 5,
+          "IsSecret": 0,
+          "GroupKeyId": 0
         }
       ],
-      "l": 8,
-      "e": 0,
-      "n": 0,
-      "lc": 0,
-      "al": 0
+      "LockColor": 8,
+      "IsEnterOnly": 0,
+      "NumLock": 0,
+      "LimitedColor": 0,
+      "IsAdjacentLocked": 0
     },
     {
-      "i": 49,
-      "p": [
+      "PathIndex": 49,
+      "Position": [
         -2.299999952316284,
         0.0,
         5.489999771118164
       ],
-      "r": [
+      "Rotation": [
         0.0,
         180.0,
         0.0
       ],
-      "c": [
+      "Cubes": [
         {
-          "t": 2,
-          "s": 1,
-          "k": 0
+          "Type": 2,
+          "IsSecret": 1,
+          "GroupKeyId": 0
         },
         {
-          "t": 7,
-          "s": 1,
-          "k": 0
+          "Type": 7,
+          "IsSecret": 1,
+          "GroupKeyId": 0
         },
         {
-          "t": 9,
-          "s": 0,
-          "k": 0
+          "Type": 9,
+          "IsSecret": 0,
+          "GroupKeyId": 0
         },
         {
-          "t": 3,
-          "s": 0,
-          "k": 0
+          "Type": 3,
+          "IsSecret": 0,
+          "GroupKeyId": 0
         }
       ],
-      "l": 0,
-      "e": 0,
-      "n": 0,
-      "lc": 0,
-      "al": 0
+      "LockColor": 0,
+      "IsEnterOnly": 0,
+      "NumLock": 0,
+      "LimitedColor": 0,
+      "IsAdjacentLocked": 0
     },
     {
-      "i": 53,
-      "p": [
+      "PathIndex": 53,
+      "Position": [
         -1.649999976158142,
         0.0,
         0.18000000715255737
       ],
-      "r": [
+      "Rotation": [
         0.0,
         315.0,
         0.0
       ],
-      "c": [
+      "Cubes": [
         {
-          "t": 6,
-          "s": 0,
-          "k": 0
+          "Type": 6,
+          "IsSecret": 0,
+          "GroupKeyId": 0
         },
         {
-          "t": 6,
-          "s": 1,
-          "k": 0
+          "Type": 6,
+          "IsSecret": 1,
+          "GroupKeyId": 0
         },
         {
-          "t": 1,
-          "s": 1,
-          "k": 0
+          "Type": 1,
+          "IsSecret": 1,
+          "GroupKeyId": 0
         },
         {
-          "t": 8,
-          "s": 0,
-          "k": 0
+          "Type": 8,
+          "IsSecret": 0,
+          "GroupKeyId": 0
         }
       ],
-      "l": 0,
-      "e": 0,
-      "n": 0,
-      "lc": 0,
-      "al": 0
+      "LockColor": 0,
+      "IsEnterOnly": 0,
+      "NumLock": 0,
+      "LimitedColor": 0,
+      "IsAdjacentLocked": 0
     },
     {
-      "i": 31,
-      "p": [
+      "PathIndex": 31,
+      "Position": [
         1.690000057220459,
         0.0,
         0.18000000715255737
       ],
-      "r": [
+      "Rotation": [
         -0.0,
         44.999996185302734,
         -0.0
       ],
-      "c": [
+      "Cubes": [
         {
-          "t": 7,
-          "s": 0,
-          "k": 0
+          "Type": 7,
+          "IsSecret": 0,
+          "GroupKeyId": 0
         },
         {
-          "t": 9,
-          "s": 1,
-          "k": 0
+          "Type": 9,
+          "IsSecret": 1,
+          "GroupKeyId": 0
         },
         {
-          "t": 9,
-          "s": 1,
-          "k": 0
+          "Type": 9,
+          "IsSecret": 1,
+          "GroupKeyId": 0
         },
         {
-          "t": 1,
-          "s": 0,
-          "k": 0
+          "Type": 1,
+          "IsSecret": 0,
+          "GroupKeyId": 0
         }
       ],
-      "l": 0,
-      "e": 0,
-      "n": 0,
-      "lc": 0,
-      "al": 0
+      "LockColor": 0,
+      "IsEnterOnly": 0,
+      "NumLock": 0,
+      "LimitedColor": 0,
+      "IsAdjacentLocked": 0
     },
     {
-      "i": 12,
-      "p": [
+      "PathIndex": 12,
+      "Position": [
         -1.0,
         0.0,
         -5.25
       ],
-      "r": [
+      "Rotation": [
         -0.0,
         0.0,
         0.0
       ],
-      "c": [
+      "Cubes": [
         {
-          "t": 1,
-          "s": 1,
-          "k": 0
+          "Type": 1,
+          "IsSecret": 1,
+          "GroupKeyId": 0
         },
         {
-          "t": 1,
-          "s": 1,
-          "k": 0
+          "Type": 1,
+          "IsSecret": 1,
+          "GroupKeyId": 0
         },
         {
-          "t": 8,
-          "s": 0,
-          "k": 0
+          "Type": 8,
+          "IsSecret": 0,
+          "GroupKeyId": 0
         },
         {
-          "t": 6,
-          "s": 0,
-          "k": 0
+          "Type": 6,
+          "IsSecret": 0,
+          "GroupKeyId": 0
         }
       ],
-      "l": 0,
-      "e": 0,
-      "n": 0,
-      "lc": 0,
-      "al": 0
+      "LockColor": 0,
+      "IsEnterOnly": 0,
+      "NumLock": 0,
+      "LimitedColor": 0,
+      "IsAdjacentLocked": 0
     },
     {
-      "i": 16,
-      "p": [
+      "PathIndex": 16,
+      "Position": [
         1.0,
         0.0,
         -5.25
       ],
-      "r": [
+      "Rotation": [
         -0.0,
         0.0,
         0.0
       ],
-      "c": [
+      "Cubes": [
         {
-          "t": 5,
-          "s": 1,
-          "k": 0
+          "Type": 5,
+          "IsSecret": 1,
+          "GroupKeyId": 0
         },
         {
-          "t": 3,
-          "s": 1,
-          "k": 0
+          "Type": 3,
+          "IsSecret": 1,
+          "GroupKeyId": 0
         },
         {
-          "t": 8,
-          "s": 1,
-          "k": 0
+          "Type": 8,
+          "IsSecret": 1,
+          "GroupKeyId": 0
         },
         {
-          "t": 2,
-          "s": 0,
-          "k": 0
+          "Type": 2,
+          "IsSecret": 0,
+          "GroupKeyId": 0
         }
       ],
-      "l": 9,
-      "e": 0,
-      "n": 0,
-      "lc": 0,
-      "al": 0
+      "LockColor": 9,
+      "IsEnterOnly": 0,
+      "NumLock": 0,
+      "LimitedColor": 0,
+      "IsAdjacentLocked": 0
     },
     {
-      "i": 21,
-      "p": [
+      "PathIndex": 21,
+      "Position": [
         3.0,
         0.0,
         -4.0
       ],
-      "r": [
+      "Rotation": [
         -0.0,
         0.0,
         0.0
       ],
-      "c": [
+      "Cubes": [
         {
-          "t": 5,
-          "s": 1,
-          "k": 0
+          "Type": 5,
+          "IsSecret": 1,
+          "GroupKeyId": 0
         },
         {
-          "t": 3,
-          "s": 1,
-          "k": 0
+          "Type": 3,
+          "IsSecret": 1,
+          "GroupKeyId": 0
         },
         {
-          "t": 6,
-          "s": 1,
-          "k": 0
+          "Type": 6,
+          "IsSecret": 1,
+          "GroupKeyId": 0
         },
         {
-          "t": 7,
-          "s": 0,
-          "k": 0
+          "Type": 7,
+          "IsSecret": 0,
+          "GroupKeyId": 0
         }
       ],
-      "l": 9,
-      "e": 0,
-      "n": 0,
-      "lc": 0,
-      "al": 0
+      "LockColor": 9,
+      "IsEnterOnly": 0,
+      "NumLock": 0,
+      "LimitedColor": 0,
+      "IsAdjacentLocked": 0
     },
     {
-      "i": 7,
-      "p": [
+      "PathIndex": 7,
+      "Position": [
         -3.0,
         0.0,
         -4.0
       ],
-      "r": [
+      "Rotation": [
         -0.0,
         0.0,
         0.0
       ],
-      "c": [
+      "Cubes": [
         {
-          "t": 8,
-          "s": 0,
-          "k": 0
+          "Type": 8,
+          "IsSecret": 0,
+          "GroupKeyId": 0
         },
         {
-          "t": 4,
-          "s": 1,
-          "k": 0
+          "Type": 4,
+          "IsSecret": 1,
+          "GroupKeyId": 0
         },
         {
-          "t": 3,
-          "s": 1,
-          "k": 0
+          "Type": 3,
+          "IsSecret": 1,
+          "GroupKeyId": 0
         },
         {
-          "t": 9,
-          "s": 0,
-          "k": 0
+          "Type": 9,
+          "IsSecret": 0,
+          "GroupKeyId": 0
         }
       ],
-      "l": 0,
-      "e": 0,
-      "n": 0,
-      "lc": 0,
-      "al": 0
+      "LockColor": 0,
+      "IsEnterOnly": 0,
+      "NumLock": 0,
+      "LimitedColor": 0,
+      "IsAdjacentLocked": 0
     }
   ],
-  "p": [
+  "Paths": [
     {
-      "c": 0,
-      "p": [
+      "IsCircle": 0,
+      "ControlPoints": [
         {
-          "p": [
+          "Position": [
             -3.9000000953674316,
             0.20000000298023224,
             0.6000000238418579
           ],
-          "i": [
+          "InTangent": [
             -4.106195449829102,
             0.20000000298023224,
             1.9968806505203247
           ],
-          "o": [
+          "OutTangent": [
             -3.6938047409057617,
             0.20000000298023224,
             -0.7968806624412537
           ]
         },
         {
-          "p": [
+          "Position": [
             0.10000000149011612,
             0.20000000298023224,
             -2.799999952316284
           ],
-          "i": [
+          "InTangent": [
             -1.1089575290679932,
             0.20000000298023224,
             -2.799999952316284
           ],
-          "o": [
+          "OutTangent": [
             1.308957576751709,
             0.20000000298023224,
             -2.799999952316284
           ]
         },
         {
-          "p": [
+          "Position": [
             3.922628879547119,
             0.20000000298023224,
             0.4572851359844208
           ],
-          "i": [
+          "InTangent": [
             3.682190179824829,
             0.1962890625,
             -0.7483929991722107
           ],
-          "o": [
+          "OutTangent": [
             4.163067817687988,
             0.20371094346046448,
             1.6629632711410522
           ]
         },
         {
-          "p": [
+          "Position": [
             2.5,
             0.20000000298023224,
             2.5999999046325684
           ],
-          "i": [
+          "InTangent": [
             3.545382022857666,
             0.20000000298023224,
             2.5999999046325684
           ],
-          "o": [
+          "OutTangent": [
             1.5451637506484985,
             0.20000000298023224,
             2.5999999046325684
           ]
         },
         {
-          "p": [
+          "Position": [
             0.46000000834465027,
             0.20000000298023224,
             1.2000000476837158
           ],
-          "i": [
+          "InTangent": [
             0.7686225771903992,
             0.20102539658546448,
             1.549381971359253
           ],
-          "o": [
+          "OutTangent": [
             0.15137742459774017,
             0.198974609375,
             0.8506181836128235
           ]
         },
         {
-          "p": [
+          "Position": [
             -0.46000000834465027,
             0.20000000298023224,
             1.2000000476837158
           ],
-          "i": [
+          "InTangent": [
             -0.16353806853294373,
             0.198974609375,
             0.8613836765289307
           ],
-          "o": [
+          "OutTangent": [
             -0.7564619779586792,
             0.20102539658546448,
             1.538616418838501
           ]
         },
         {
-          "p": [
+          "Position": [
             -2.5,
             0.20000000298023224,
             2.5999999046325684
           ],
-          "i": [
+          "InTangent": [
             -1.5836752653121948,
             0.20000000298023224,
             2.5999999046325684
           ],
-          "o": [
+          "OutTangent": [
             -3.558584690093994,
             0.20000000298023224,
             2.5999999046325684
           ]
         },
         {
-          "p": [
+          "Position": [
             -3.9000000953674316,
             0.20000000298023224,
             0.6000000238418579
           ],
-          "i": [
+          "InTangent": [
             -4.106194972991943,
             0.20000000298023224,
             1.9968810081481934
           ],
-          "o": [
+          "OutTangent": [
             -3.693804979324341,
             0.20000000298023224,
             -0.7968806624412537
@@ -508,6 +508,6 @@
       ]
     }
   ],
-  "m": [],
-  "g": []
+  "MapData": [],
+  "Groups": []
 }

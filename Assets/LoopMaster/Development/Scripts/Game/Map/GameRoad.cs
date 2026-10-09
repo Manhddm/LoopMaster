@@ -1,7 +1,11 @@
 using System;
 using LoopMaster.Core.Actor.Path;
+using LoopMaster.Development.Scripts.Game.Factory.Path;
+using LoopMaster.Development.Scripts.Game.Map;
+using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.Splines;
 
 namespace LoopMaster.Scripts.Map
 {
@@ -22,7 +26,6 @@ namespace LoopMaster.Scripts.Map
         [SerializeField] private float verticalOffset = -.1f;
         [SerializeField, Min(.001f)] private float textureLength = 1f;
         [SerializeField, Min(.001f)] private float sampleDistance = .2f;
-        [SerializeField, Min(1)] private int subdivisions = 100;
 
         private const int SectionVertices = 14;
         private const int MaxSamples = 100000;
@@ -59,7 +62,15 @@ namespace LoopMaster.Scripts.Map
 
         public void InitCurve(GamePath path)
         {
-            InitSampledPoints(GamePathSampler.Sample(path, sampleDistance, subdivisions), path.IsCircle == 1);
+            InitSpline(path.ToSpline());
+        }
+
+        public void InitSpline(Spline spline, float sectionDistance = 0)
+        {
+            if (!math.isfinite(sectionDistance) || sectionDistance < 0)
+                throw new ArgumentOutOfRangeException(nameof(sectionDistance));
+            InitSampledPoints(SplineSampler.Sample(spline,
+                sectionDistance > 0 ? sectionDistance : sampleDistance), spline.Closed);
         }
 
         /// <summary>Points are in local space; their Y values are preserved.</summary>
@@ -70,7 +81,7 @@ namespace LoopMaster.Scripts.Map
             ValidateDimensions();
             for (int i = 0; i < points.Length; i++)
             {
-                if (!GamePathSampler.IsFinite(points[i]))
+                if (!math.all(math.isfinite((float3)points[i])))
                     throw new ArgumentException("Road contains a non-finite point.", nameof(points));
                 if (i > 0 && (points[i] - points[i - 1]).sqrMagnitude < 1e-10f)
                     throw new ArgumentException("Road contains coincident consecutive samples.", nameof(points));
@@ -204,9 +215,9 @@ namespace LoopMaster.Scripts.Map
 
         private void ValidateDimensions()
         {
-            if (!GamePathSampler.IsFinite(new Vector3(roadWidth, wallWidth, wallHeight)) ||
-                !GamePathSampler.IsFinite(new Vector3(verticalOffset, textureLength, 0)) ||
-                roadWidth <= 0 || wallWidth <= 0 || wallHeight <= 0 || textureLength <= 0)
+            if (!math.all(math.isfinite(new float3(roadWidth, wallWidth, wallHeight))) ||
+                !math.all(math.isfinite(new float3(verticalOffset, textureLength, sampleDistance))) ||
+                roadWidth <= 0 || wallWidth <= 0 || wallHeight <= 0 || textureLength <= 0 || sampleDistance <= 0)
                 throw new InvalidOperationException("Road dimensions and UV length must be finite and positive.");
         }
 

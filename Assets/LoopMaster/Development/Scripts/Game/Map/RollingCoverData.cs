@@ -5,7 +5,7 @@ namespace LoopMaster.Scripts.Map
 {
     public class RollingCoverData
     {
-        [JsonProperty("b")]
+        [JsonProperty]
         public List<int> BoxIndexes;
         public RollingCoverData()
         {

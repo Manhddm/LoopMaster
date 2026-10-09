@@ -28,17 +28,17 @@ namespace LoopMaster.Core.Data
         public const int Version11 = 11;
         public const int Version12 = 12;
         
-        [JsonProperty("v")] public int Version;
-        [JsonProperty("h")] public int HardLevel;
-        [JsonProperty("s")] public float Size;
-        [JsonProperty("l")] public int PathLength;
-        [JsonProperty("ps")] public float PathSectionDistance;
-        [JsonProperty("b")] public List<BoxData> Boxes;
-        [JsonProperty("p")] public List<GamePath> Paths;
-        [JsonProperty("m")] public List<MapComponent> MapData;
-        [JsonProperty("g")] public List<GroupData> Groups;
-        [JsonProperty("c")] public List<RollingCoverData> Covers;
-        [JsonProperty("sd")] public List<SurpriseData> SurpriseDatas;
+        [JsonProperty] public int Version;
+        [JsonProperty] public int HardLevel;
+        [JsonProperty] public float Size;
+        [JsonProperty] public int PathLength;
+        [JsonProperty] public float PathSectionDistance;
+        [JsonProperty] public List<BoxData> Boxes;
+        [JsonProperty] public List<GamePath> Paths;
+        [JsonProperty] public List<MapComponent> MapData;
+        [JsonProperty] public List<GroupData> Groups;
+        [JsonProperty] public List<RollingCoverData> Covers;
+        [JsonProperty] public List<SurpriseData> SurpriseDatas;
         [JsonIgnore] public int MainLevel;
         [JsonIgnore] public int InnerIndex;
 

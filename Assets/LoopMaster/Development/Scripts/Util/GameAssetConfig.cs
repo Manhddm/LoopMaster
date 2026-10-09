@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace LoopMaster.Scripts.Util
+namespace LoopMaster.Development.Scripts.Util
 {
     [Serializable]
     public struct MaterialEntry
@@ -63,12 +63,14 @@ namespace LoopMaster.Scripts.Util
         {
             materialById = null;
             spriteById = null;
+            materialEntryById = null;
         }
 
         private void OnValidate()
         {
             materialById = null;
             spriteById = null;
+            materialEntryById = null;
         }
 
         private void RebuildSpriteLookup()

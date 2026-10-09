@@ -6,22 +6,22 @@ namespace LoopMaster.Core.Actor.Path
 {
     public class GamePath
     {
-        [JsonProperty("c")]
+        [JsonProperty]
         public int IsCircle;
 
-        [JsonProperty("p")]
+        [JsonProperty]
         public List<ControlPoint> ControlPoints;
     }
 
     public class ControlPoint
     {
-        [JsonProperty("p")]
+        [JsonProperty]
         public Vector3 Position;
 
-        [JsonProperty("i")]
+        [JsonProperty]
         public Vector3 InTangent;
 
-        [JsonProperty("o")]
+        [JsonProperty]
         public Vector3 OutTangent;
     }
 }

@@ -1,12 +1,18 @@
 using LoopMaster.Development.Scripts.Game.Map;
+using LoopMaster.Core.Domain;
+using LoopMaster.Development.Scripts.Command;
+using LoopMaster.Development.Scripts.Game;
+using LoopMaster.Development.Scripts.Input;
+using LoopMaster.Development.Scripts.Util;
 using LoopMaster.DI.ModuleInstaller;
 using LoopMaster.Scripts.Input;
 using LoopMaster.Scripts.Level;
-using LoopMaster.Scripts.Map;
-using LoopMaster.Scripts.Util;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using VContainer;
 using VContainer.Unity;
+using VitalRouter;
+using VitalRouter.VContainer;
 
 namespace LoopMaster.DI
 {
@@ -18,16 +24,57 @@ namespace LoopMaster.DI
         [SerializeField] private MapBuilder mapBuilder;
 
         [SerializeField] private CubeInstaller cubeInstaller;
+        [SerializeField] private BoxInstaller boxInstaller;
+        [SerializeField] private GameplayEntryPoint entryPoint;
+        private bool _playTest;
+        protected override void Awake()
+        {
+            var currentScene = SceneManager.GetActiveScene();
+            _playTest = currentScene.name == "Gameplay";
+            if (_playTest)
+            {
+                entryPoint.ActiveBootLoader(true);
+            }
+            else
+            {
+                entryPoint.ActiveBootLoader(false);
+            }
+            base.Awake();
+        }
+
         protected override void Configure(IContainerBuilder builder)
         {
             builder.RegisterInstance(mainCamera);
-            
+            builder.RegisterModuleInstallerAsset(boxInstaller);
             builder.RegisterModuleInstallerAsset(cubeInstaller);
-            
             builder.RegisterInstance(levelDatabase);
             builder.RegisterInstance(gameAssetConfig);
             builder.RegisterComponent(mapBuilder);
-            builder.Register<InputController>(Lifetime.Scoped).AsImplementedInterfaces();
+            builder.RegisterSelfAsEntryPoint<BoardController>(Lifetime.Scoped);
+           
+            builder.RegisterVitalRouter(routing =>
+            {
+                routing.MapComponent(entryPoint);
+            });
+            builder.Register<PuzzleSession>(Lifetime.Scoped);
+            
+            builder.RegisterModuleInstaller<GameInstaller>();
+            builder.RegisterSelfAsEntryPoint<InputController>(Lifetime.Scoped).As<ITouch>();
+            builder.RegisterBuildCallback(resolver =>
+            {
+                var board = resolver.Resolve<BoardController>();
+                var router = resolver.Resolve<Router>();
+                board.MapTo(router);
+            });
+            builder.RegisterBuildCallback(OnBuild);
+        }
+        private void OnBuild(IObjectResolver resolver)
+        {
+            if (_playTest)
+            {
+                var publisher = resolver.Resolve<ICommandPublisher>();
+                publisher.PublishAsync(new SceneReadyCommand());
+            }
         }
     }
 }

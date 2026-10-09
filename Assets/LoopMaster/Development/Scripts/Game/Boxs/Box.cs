@@ -1,0 +1,162 @@
+using System.Collections.Generic;
+using LoopMaster.Core.Actor.Box;
+using LoopMaster.Core.Actor.Path;
+using LoopMaster.Development.Scripts.Game.Cubes;
+using UnityEngine;
+
+namespace LoopMaster.Development.Scripts.Game.Boxs
+{
+    public class Box : MonoBehaviour
+    {
+        [SerializeField] private Transform cubeParent;
+        [SerializeField] private int lockColorId;
+        [HideInInspector] public List<Cube> Cubes = new List<Cube>(4);
+        public Transform CubeParent => cubeParent;
+        public int Id { get; private set; }
+        public int Capacity { get; private set; }
+        public int Count => Cubes.Count;
+        public int StoredSlices { get; private set; }
+        public int ReservedSlices { get; private set; }
+        public int ReservedColor { get; private set; }
+        public int PendingEmission { get; internal set; }
+        public int EmittingSlices { get; internal set; }
+        internal long EmissionOrder;
+        internal float EmissionCooldown;
+        public PathRuntime Path { get; private set; }
+        public float PortDistance { get; private set; }
+        public int LockColor { get => lockColorId; internal set => lockColorId = value; }
+        public bool IsEnterOnly { get; private set; }
+        public bool HasUnsupportedRules { get; private set; }
+        public bool IsCompleted { get; private set; }
+        public int CompletedColor { get; private set; }
+        public bool IsLocked => LockColor != 0;
+        public bool IsEmitting => PendingEmission > 0 || EmittingSlices > 0;
+        public int AvailableSlices => Capacity * Slice.PerCube - StoredSlices - ReservedSlices;
+        public Cube TopCube => Count > 0 ? Cubes[Count - 1] : null;
+        public BoxState State => IsCompleted ? BoxState.Completed : IsEmitting ? BoxState.OnPopup :
+            ReservedSlices > 0 ? BoxState.OnPush : BoxState.Free;
+        public bool CanSend => !IsLocked && !IsCompleted && !HasUnsupportedRules && !IsEnterOnly &&
+            !IsEmitting && ReservedSlices == 0 && Count > 0;
+        // Preserve the current color-lock behavior: lock blocks sending/completion, not receiving.
+        public bool CanReceive => !IsCompleted && !HasUnsupportedRules && !IsEmitting && AvailableSlices > 0;
+
+        internal void Initialize(int id, BoxData data, PathRuntime path, float portDistance, bool groupBlocked)
+        {
+            ResetState();
+            Id = id;
+            Capacity = data.BoxType == BoxType.Long ? 6 : 4;
+            if (Cubes.Capacity < Capacity) Cubes.Capacity = Capacity;
+            Path = path;
+            PortDistance = portDistance;
+            IsEnterOnly = data.IsEnterOnly != 0;
+            LockColor = data.LockColor;
+            HasUnsupportedRules = groupBlocked || data.BoxType == BoxType.Single || data.NumLock != 0 ||
+                data.LimitedColor != 0 || data.IsAdjacentLocked != 0 ||
+                (data.MultiColorLock != null && data.MultiColorLock.Count > 0) ||
+                (data.LinkedCubes != null && data.LinkedCubes.Count > 0);
+            for (int i = 0; i < Count; i++)
+            {
+                var cube = Cubes[i];
+                cube.Attach(this, i);
+                StoredSlices += cube.SliceCount;
+                HasUnsupportedRules |= cube.NumLock != 0 || cube.GroupKeyId != 0 || cube.Type > 200;
+            }
+        }
+
+        internal int GetExposedGroupSize(out int color)
+        {
+            color = 0;
+            int total = 0;
+            for (int i = Count - 1; i >= 0; i--)
+            {
+                var cube = Cubes[i];
+                if (cube.IsSecret.Value || cube.IsFixed || cube.NumLock > 0 || cube.GroupKeyId != 0 || cube.Type > 200) break;
+                if (color == 0) color = cube.ColorId;
+                if (cube.ColorId != color) break;
+                total += cube.SliceCount;
+            }
+            return total;
+        }
+
+        internal bool CanReceiveColor(int color)
+        {
+            if (!CanReceive || (TopCube != null && TopCube.IsSecret.Value)) return false;
+            int receivingColor = ReservedSlices > 0 ? ReservedColor : TopCube != null ? TopCube.ColorId : 0;
+            return receivingColor == 0 || receivingColor == color;
+        }
+
+        internal int ReserveSlice(int color)
+        {
+            int slot = StoredSlices + ReservedSlices;
+            ReservedSlices++;
+            ReservedColor = color;
+            return slot;
+        }
+
+        internal Cube PopSlice()
+        {
+            var cube = TopCube;
+            cube.SetSliceCount(cube.SliceCount - 1);
+            StoredSlices--;
+            PendingEmission--;
+            EmittingSlices++;
+            if (cube.SliceCount > 0) return null;
+            Cubes.RemoveAt(Count - 1);
+            if (TopCube != null) TopCube.IsSecret.Value = false;
+            return cube;
+        }
+
+        internal void AddReceivingCube(Cube cube)
+        {
+            cube.Attach(this, Count);
+            cube.SetSliceCount(0);
+            Cubes.Add(cube);
+        }
+
+        internal void CommitSlice()
+        {
+            TopCube.SetSliceCount(TopCube.SliceCount + 1);
+            StoredSlices++;
+            ReservedSlices--;
+            if (ReservedSlices == 0) ReservedColor = 0;
+        }
+
+        internal bool TryComplete()
+        {
+            if (IsLocked || IsCompleted || HasUnsupportedRules || ReservedSlices > 0 ||
+                StoredSlices != Capacity * Slice.PerCube || Count == 0) return false;
+            int color = Cubes[0].ColorId;
+            for (int i = 0; i < Count; i++)
+            {
+                var cube = Cubes[i];
+                if (cube.ColorId != color || cube.IsSecret.Value || cube.NumLock > 0 ||
+                    cube.GroupKeyId != 0 || cube.Type > 200) return false;
+            }
+            IsCompleted = true;
+            CompletedColor = color;
+            return true;
+        }
+
+        internal void ReleaseCubes()
+        {
+            for (int i = Count - 1; i >= 0; i--) Cubes[i].ReturnToPool();
+            Cubes.Clear();
+            StoredSlices = 0;
+        }
+
+        internal void ResetState()
+        {
+            StoredSlices = ReservedSlices = ReservedColor = PendingEmission = EmittingSlices = CompletedColor = 0;
+            EmissionOrder = 0;
+            EmissionCooldown = 0;
+            Path = null;
+            PortDistance = 0;
+            LockColor = 0;
+            IsCompleted = IsEnterOnly = HasUnsupportedRules = false;
+            Id = -1;
+            Capacity = 0;
+        }
+    }
+
+    public enum BoxState { Free, OnPopup, OnPush, OnUnlocking, Completed }
+}

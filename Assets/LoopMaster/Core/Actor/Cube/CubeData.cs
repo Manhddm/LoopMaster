@@ -4,15 +4,15 @@ namespace LoopMaster.Core.Actor.Cube
 {
     public class CubeData
     {
-        [JsonProperty("t")]
+        [JsonProperty]
         public int Type;
-        [JsonProperty("s")] public int IsSecret;
+        [JsonProperty] public int IsSecret;
 
-        [JsonProperty("k")] public int GroupKeyId;
+        [JsonProperty] public int GroupKeyId;
 
-        [JsonProperty("l")] public int NumLock;
+        [JsonProperty] public int NumLock;
 
-        [JsonProperty("f")] public int IsFixed;
+        [JsonProperty] public int IsFixed;
 
         public const int LongBoxColorOffset = 100;
 

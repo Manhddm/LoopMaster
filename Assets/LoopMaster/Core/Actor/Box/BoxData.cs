@@ -10,31 +10,31 @@ namespace LoopMaster.Core.Actor.Box
     [JsonObject(MemberSerialization.OptIn)]
     public class BoxData
     {
-        [JsonProperty("t")] public BoxType BoxType;
+        [JsonProperty] public BoxType BoxType;
 
-        [JsonProperty("i")] public int PathIndex;
+        [JsonProperty] public int PathIndex;
 
-        [JsonProperty("iv2")] public int PathIndexV2;
+        [JsonProperty] public int PathIndexV2;
 
-        [JsonProperty("p")] public Vector3 Position;
+        [JsonProperty] public Vector3 Position;
 
-        [JsonProperty("r")] public Vector3 Rotation;
+        [JsonProperty] public Vector3 Rotation;
 
-        [JsonProperty("c")] public List<CubeData> Cubes;
+        [JsonProperty] public List<CubeData> Cubes;
 
-        [JsonProperty("lci")] public List<List<int>> LinkedCubes;
+        [JsonProperty] public List<List<int>> LinkedCubes;
 
-        [JsonProperty("l")] public int LockColor;
+        [JsonProperty] public int LockColor;
 
-        [JsonProperty("e")] public int IsEnterOnly;
+        [JsonProperty] public int IsEnterOnly;
 
-        [JsonProperty("n")] public int NumLock;
+        [JsonProperty] public int NumLock;
 
-        [JsonProperty("lc")] public int LimitedColor;
+        [JsonProperty] public int LimitedColor;
 
-        [JsonProperty("al")] public int IsAdjacentLocked;
+        [JsonProperty] public int IsAdjacentLocked;
 
-        [JsonProperty("mc")] public List<int> MultiColorLock;
+        [JsonProperty] public List<int> MultiColorLock;
     }
 
     public enum BoxType

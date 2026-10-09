@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 577e466c0bc948f8b5c96baf3d1e2a3a, type: 3}
+  m_Name: ColorLockAsset
+  m_EditorClassIdentifier: 
+  colorLockMaterials:
+  - Id: 1
+    Material: {fileID: 2100000, guid: 5dfa2e08d48d5b043a35edf5515d76d8, type: 2}
+  - Id: 2
+    Material: {fileID: 2100000, guid: 64c7e786c19d01c429f31c5b236efa98, type: 2}
+  - Id: 3
+    Material: {fileID: 2100000, guid: 1f91d47747fa99e45a777be7e61795c0, type: 2}
+  - Id: 4
+    Material: {fileID: 2100000, guid: 36d44bb4eeb94884f9b86772a096513f, type: 2}
+  - Id: 5
+    Material: {fileID: 2100000, guid: 251b839600493b449aa28235c5df72e8, type: 2}
+  - Id: 6
+    Material: {fileID: 2100000, guid: a6d440cac55e7984b88574ac5ffa9a7d, type: 2}
+  - Id: 7
+    Material: {fileID: 2100000, guid: ebe08ff8699b9aa4fb3b4b04fb7b0e3a, type: 2}
+  - Id: 8
+    Material: {fileID: 2100000, guid: 6cef00e4c55d13645a2c6b99be6ed822, type: 2}
+  - Id: 9
+    Material: {fileID: 2100000, guid: a7e930da2066da74d9cec94393a16058, type: 2}
+  - Id: 10
+    Material: {fileID: 2100000, guid: 632b9bfd477dd884ca7458d237d61029, type: 2}
+  - Id: 11
+    Material: {fileID: 2100000, guid: cf0615eb7baf8e849b07215ad9f3177c, type: 2}
+  - Id: 12
+    Material: {fileID: 2100000, guid: 2973a0fec0d39764b97bcfa152aea713, type: 2}
+  - Id: 13
+    Material: {fileID: 2100000, guid: 64c7e786c19d01c429f31c5b236efa98, type: 2}

@@ -8,10 +8,10 @@ namespace LoopMaster.Scripts.Map
     [JsonObject(MemberSerialization.OptIn)]
     public class MapComponent
     {
-        [JsonProperty("n")] public string Name;
-        [JsonProperty("p")] public Vector3 Position;
-        [JsonProperty("r")] public Vector3 Rotation;
-        [JsonProperty("s")] public Vector3 Scale;
+        [JsonProperty] public string Name;
+        [JsonProperty] public Vector3 Position;
+        [JsonProperty] public Vector3 Rotation;
+        [JsonProperty] public Vector3 Scale;
 
         public MapComponent()
         {
