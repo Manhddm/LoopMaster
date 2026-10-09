@@ -1,8 +1,12 @@
 using System;
 using LoopMaster.Core.Actor.Box;
-using LoopMaster.Core.Actor.Cube;
+using LoopMaster.Development.Scripts.Game.Boxs;
+using LoopMaster.Development.Scripts.Game;
+using LoopMaster.Development.Scripts.Game.Factory.Cube;
+using LoopMaster.Development.Scripts.Game.Factory.Slice;
+using LoopMaster.Development.Scripts.Game.Map;
+using System.Collections.Generic;
 using LoopMaster.Core.Actor.Path;
-using LoopMaster.Core.Actor.Slice;
 using LoopMaster.Core.Data;
 using LoopMaster.Development.Scripts.Game.Command;
 using VContainer;
@@ -13,7 +17,7 @@ namespace LoopMaster.Core.Domain
     public enum PuzzleState { Empty, Playing, Won, Failed }
     public enum MoveResult { Accepted, NotPlaying, InvalidBox, Blocked, HiddenOrFixed, PathFull }
 
-    /// <summary>Cubes stay in boxes; only slices travel. Buffers are allocated when loading.</summary>
+    /// <summary>Coordinates transfers and path traffic using the actors themselves. Buffers are allocated at load.</summary>
     public sealed class PuzzleSession
     {
         public const float PathSpeed = 3f;
@@ -23,17 +27,24 @@ namespace LoopMaster.Core.Domain
         private const float SimulationStep = SliceSpacing / PathSpeed * .5f;
         private const float DistanceTolerance = .00001f;
         private long _emissionOrder;
-        private CubeRunTime[] _cubes = Array.Empty<CubeRunTime>();
-        private SliceRuntime[] _slices = Array.Empty<SliceRuntime>();
-        private BoxRuntime[] _boxes = Array.Empty<BoxRuntime>();
+        private Slice[] _slices = Array.Empty<Slice>();
+        private Box[] _boxes = Array.Empty<Box>();
         private PathRuntime[] _paths = Array.Empty<PathRuntime>();
         private float[] _pathTravel = Array.Empty<float>();
         private float[] _leaderGap = Array.Empty<float>();
         private int[] _leaders = Array.Empty<int>();
         [Inject] private readonly ICommandPublisher _publisher;
-        public ReadOnlySpan<CubeRunTime> Cubes => _cubes;
-        public ReadOnlySpan<SliceRuntime> Slices => _slices;
-        public ReadOnlySpan<BoxRuntime> Boxes => _boxes;
+        private readonly ICubeFactory _cubeFactory;
+        private readonly ISliceFactory _sliceFactory;
+        private MapBuilder _layout;
+
+        public PuzzleSession(ICubeFactory cubeFactory, ISliceFactory sliceFactory)
+        {
+            _cubeFactory = cubeFactory;
+            _sliceFactory = sliceFactory;
+        }
+        public ReadOnlySpan<Slice> Slices => _slices;
+        public ReadOnlySpan<Box> Boxes => _boxes;
         public ReadOnlySpan<PathRuntime> Paths => _paths;
         public PuzzleState State { get; private set; }
         // Path occupancy and total/completed units are measured in slices.
@@ -43,12 +54,11 @@ namespace LoopMaster.Core.Domain
         public bool HasUnsupportedRules { get; private set; }
         public bool IsPaused { get; set; }
         public event Action<PuzzleState> StateChanged;
-        public event Action<int> BoxCompleted;
 
-        public void Initialize(LevelGameData level, PathRuntime[] paths, BoxRoute[] routes)
+        public void Initialize(LevelGameData level, PathRuntime[] paths, BoxRoute[] routes, IReadOnlyList<Box> boxes, MapBuilder layout = null)
         {
             if (level?.Boxes == null || level.Boxes.Count == 0 || paths == null || paths.Length == 0 ||
-                routes == null || routes.Length != level.Boxes.Count)
+                routes == null || routes.Length != level.Boxes.Count || boxes == null || boxes.Count != level.Boxes.Count)
                 throw new ArgumentException("Session requires boxes, paths and a route for every box.");
             for (int p = 0; p < paths.Length; p++)
                 if (paths[p] == null) throw new ArgumentException("Session contains a null path.");
@@ -63,6 +73,8 @@ namespace LoopMaster.Core.Domain
                     routes[i].PathId >= paths.Length || float.IsNaN(routes[i].Distance) || float.IsInfinity(routes[i].Distance))
                     throw new ArgumentException("Invalid box route or data.");
                 int count = data.Cubes?.Count ?? 0;
+                if (boxes[i] == null || boxes[i].Count != count)
+                    throw new ArgumentException("Built box does not match its level data.");
                 if (count > GetCapacity(data.BoxType)) throw new ArgumentException($"Box {i} exceeds its capacity.");
                 for (int j = 0; j < count; j++)
                 {
@@ -73,42 +85,38 @@ namespace LoopMaster.Core.Domain
                 totalCubes = checked(totalCubes + count);
                 totalSlots = checked(totalSlots + GetCapacity(data.BoxType));
             }
-            int totalSlices = checked(totalCubes * SliceRuntime.PerCube);
-            // Partial cubes can split across boxes, but cannot exceed the available box slots.
-            _cubes = new CubeRunTime[Math.Min(totalSlices, totalSlots)];
-            _slices = new SliceRuntime[totalSlices];
+            int totalSlices = checked(totalCubes * Slice.PerCube);
+            if (State != PuzzleState.Empty) throw new InvalidOperationException("Clear the previous session before binding a new map.");
+            _layout = layout;
+            _slices = new Slice[totalSlices];
             _pathTravel = new float[totalSlices];
             _leaderGap = new float[totalSlices];
             _leaders = new int[totalSlices];
-            _boxes = new BoxRuntime[level.Boxes.Count];
+            _boxes = new Box[boxes.Count];
             _paths = paths;
-            int cursor = 0;
+            _cubeFactory.Prewarm(Math.Max(0, Math.Min(totalSlices, totalSlots) - totalCubes));
+            _sliceFactory.Prewarm(totalSlices);
             bool unsupported = groupBlocked;
             for (int i = 0; i < _boxes.Length; i++)
             {
-                var data = level.Boxes[i];
-                var box = new BoxRuntime(i, data, GetCapacity(data.BoxType), routes[i], groupBlocked);
+                var box = boxes[i];
                 _boxes[i] = box;
+                box.Initialize(i, level.Boxes[i], paths[routes[i].PathId], routes[i].Distance, groupBlocked);
                 unsupported |= box.HasUnsupportedRules;
-                if (data.Cubes == null) continue;
-                for (int j = 0; j < data.Cubes.Count; j++)
-                {
-                    var cube = new CubeRunTime(cursor, i, data.Cubes[j], 1);
-                    cube.SlotIndex = box.Occupied;
-                    _cubes[cursor] = cube;
-                    box.CubeIds[box.Count++] = cursor++;
-                    box.Occupied++;
-                    box.StoredSlices += SliceRuntime.PerCube;
-                    unsupported |= cube.IsSecret || cube.NumLock != 0 || cube.GroupKeyId != 0 || cube.Type > 200;
-                }
+                for (int j = 0; j < box.Count; j++)
+                    unsupported |= box.Cubes[j].IsSecret.Value || box.Cubes[j].NumLock != 0 ||
+                        box.Cubes[j].GroupKeyId != 0 || box.Cubes[j].Type > 200;
             }
-            for (int i = cursor; i < _cubes.Length; i++) _cubes[i] = new CubeRunTime(i);
-            for (int i = 0; i < _slices.Length; i++) _slices[i] = new SliceRuntime(i);
-            foreach (var path in paths)
+            // Lease the prewarmed slice actors for this level. Array slots are simulation buffers,
+            // not model IDs; inactive actors are reused directly without per-frame renting/mapping.
+            for (int i = 0; i < _slices.Length; i++)
             {
-                path.Occupied = path.Reserved = 0;
-                path.EmittingBoxId = -1;
+                var slice = _sliceFactory.Create();
+                _slices[i] = slice;
+                if (layout != null) slice.CachedTransform.SetParent(layout.GeneratedRoot, false);
+                slice.Deactivate();
             }
+            foreach (var path in paths) path.Reset();
             _emissionOrder = 0;
             TotalUnits = _slices.Length;
             CompletedUnits = CompletedBoxes = 0;
@@ -119,20 +127,26 @@ namespace LoopMaster.Core.Domain
             CheckOutcome();
         }
 
-        public int GetSize(int type) => 1;
         private int GetCapacity(BoxType type) => type == BoxType.Long ? 6 : 4;
 
         public MoveResult TrySend(int boxId)
         {
             if (State != PuzzleState.Playing || IsPaused) return MoveResult.NotPlaying;
             if ((uint)boxId >= (uint)_boxes.Length) return MoveResult.InvalidBox;
-            var source = _boxes[boxId];
+            return TrySend(_boxes[boxId]);
+        }
+
+        public MoveResult TrySend(Box source)
+        {
+            if (State != PuzzleState.Playing || IsPaused) return MoveResult.NotPlaying;
+            if (source == null || (uint)source.Id >= (uint)_boxes.Length || _boxes[source.Id] != source)
+                return MoveResult.InvalidBox;
             if (!source.CanSend) return MoveResult.Blocked;
-            int groupSlices = GetExposedGroupSize(source, out int color);
+            int groupSlices = source.GetExposedGroupSize(out int color);
             if (groupSlices == 0) return MoveResult.HiddenOrFixed;
-            int destination = FindReceiver(source.PathId, source.PortDistance, color, source.Id, float.MaxValue);
-            int amount = destination >= 0 ? Math.Min(groupSlices, _boxes[destination].AvailableSlices) : groupSlices;
-            var path = _paths[source.PathId];
+            var destination = FindReceiver(source.Path, source.PortDistance, color, source, float.MaxValue);
+            int amount = destination != null ? Math.Min(groupSlices, destination.AvailableSlices) : groupSlices;
+            var path = source.Path;
             if (amount > path.Available) return MoveResult.PathFull;
             // Reserve the whole batch; queued slices still belong to the source cube.
             source.PendingEmission = amount;
@@ -140,21 +154,6 @@ namespace LoopMaster.Core.Domain
             source.EmissionCooldown = 0;
             path.Reserved += amount;
             return MoveResult.Accepted;
-        }
-
-        private int GetExposedGroupSize(BoxRuntime box, out int color)
-        {
-            color = 0;
-            int total = 0;
-            for (int i = box.Count - 1; i >= 0; i--)
-            {
-                var cube = _cubes[box.CubeIds[i]];
-                if (cube.IsSecret || cube.IsFixed || cube.NumLock > 0 || cube.GroupKeyId != 0 || cube.Type > 200) break;
-                if (color == 0) color = cube.ColorId;
-                if (cube.ColorId != color) break;
-                total += cube.SliceCount;
-            }
-            return total;
         }
 
         public void Tick(float deltaTime)
@@ -192,24 +191,11 @@ namespace LoopMaster.Core.Domain
                 if (slice.Location != SliceLocation.Receiving) continue;
                 slice.ReceiveTime += deltaTime;
                 if (slice.ReceiveTime < ReceiveDuration) continue;
-                var box = slice.BoxRuntime;
-                box.ReservedSlices--;
-                CubeRunTime cube = box.Count > 0 ? _cubes[box.CubeIds[box.Count - 1]] : null;
-                if (cube == null || cube.SliceCount == SliceRuntime.PerCube)
-                {
-                    cube = RentCube(box.Id, slice.Type);
-                    cube.SliceCount = 0;
-                    box.CubeIds[box.Count++] = cube.Id;
-                    box.Occupied++;
-                }
-                cube.SliceCount++;
-                box.StoredSlices++;
-                slice.Location = SliceLocation.Inactive;
-                slice.IsMoved = false;
-                slice.BoxRuntime = null;
-                slice.PathId = -1;
-                if (box.ReservedSlices == 0) box.ReservedColor = 0;
-                RefreshSlots(box);
+                var box = slice.Target;
+                if (box.TopCube == null || box.TopCube.SliceCount == Slice.PerCube)
+                    box.AddReceivingCube(_cubeFactory.Create(slice.Type, _layout));
+                box.CommitSlice();
+                slice.Deactivate();
                 CheckCompletion(box);
             }
             CalculatePathTravel(deltaTime * PathSpeed);
@@ -217,15 +203,15 @@ namespace LoopMaster.Core.Domain
             {
                 var slice = _slices[i];
                 if (slice.Location != SliceLocation.OnPath) continue;
-                var path = _paths[slice.PathId];
+                var path = slice.Path;
                 float travel = _pathTravel[i];
-                int receiver = FindReceiver(slice.PathId, slice.Distance, slice.ColorId,
-                    slice.Travelled < path.Length ? slice.SourceBoxId : -1, travel);
-                if (receiver >= 0) ScheduleReceive(slice, _boxes[receiver]);
+                var receiver = FindReceiver(slice.Path, slice.Distance, slice.ColorId,
+                    slice.Travelled < path.Length ? slice.Source : null, travel);
+                if (receiver != null) ScheduleReceive(slice, receiver);
                 else
                 {
-                    if (slice.GatePassOrder != 0 && path.EmittingBoxId >= 0 &&
-                        path.Wrap(_boxes[path.EmittingBoxId].PortDistance - slice.Distance) <= travel)
+                    if (slice.GatePassOrder != 0 && path.EmittingBox != null &&
+                        path.Wrap(path.EmittingBox.PortDistance - slice.Distance) <= travel)
                         slice.GatePassOrder = 0;
                     slice.Distance = path.Wrap(slice.Distance + travel);
                     slice.Travelled += travel;
@@ -236,11 +222,11 @@ namespace LoopMaster.Core.Domain
             CheckOutcome();
         }
 
-        private float LimitTravelAtGate(SliceRuntime slice, float travel)
+        private float LimitTravelAtGate(Slice slice, float travel)
         {
-            var path = _paths[slice.PathId];
-            if (path.EmittingBoxId < 0) return travel;
-            var source = _boxes[path.EmittingBoxId];
+            var path = slice.Path;
+            if (path.EmittingBox == null) return travel;
+            var source = path.EmittingBox;
             float toPort = path.Wrap(source.PortDistance - slice.Distance);
             // Slices already crossing when the gate closes must finish crossing.
             if (toPort <= DistanceTolerance || slice.GatePassOrder == source.EmissionOrder) return travel;
@@ -256,13 +242,13 @@ namespace LoopMaster.Core.Domain
                 _leaders[i] = -1;
                 if (slice.Location != SliceLocation.OnPath) { _pathTravel[i] = 0; continue; }
                 count++;
-                var path = _paths[slice.PathId];
+                var path = slice.Path;
                 _pathTravel[i] = LimitTravelAtGate(slice, travel);
                 float gap = path.Length;
                 for (int j = 0; j < _slices.Length; j++)
                 {
                     var leader = _slices[j];
-                    if (j == i || leader.Location != SliceLocation.OnPath || leader.PathId != slice.PathId) continue;
+                    if (j == i || leader.Location != SliceLocation.OnPath || leader.Path != slice.Path) continue;
                     float candidate = path.Wrap(leader.Distance - slice.Distance);
                     if (candidate <= DistanceTolerance && j > i) continue;
                     if (candidate >= gap) continue;
@@ -298,8 +284,8 @@ namespace LoopMaster.Core.Domain
                 if (slice.EmissionTime < EmissionDuration) continue;
                 // Recheck the actual landing point; stopped traffic invalidates free-flow forecasts.
                 if (!HasLandingGap(slice)) { slice.EmissionTime = EmissionDuration; continue; }
-                var path = _paths[slice.PathId];
-                var source = _boxes[slice.SourceBoxId];
+                var path = slice.Path;
+                var source = slice.Source;
                 path.Reserved--;
                 path.Occupied++;
                 source.EmittingSlices--;
@@ -307,8 +293,8 @@ namespace LoopMaster.Core.Domain
                 // Land at the port; path movement starts on the next substep.
                 slice.Travelled = 0;
                 slice.Distance = path.Wrap(source.PortDistance);
-                int receiver = FindReceiver(slice.PathId, slice.Distance, slice.ColorId, source.Id, 0);
-                if (receiver >= 0) ScheduleReceive(slice, _boxes[receiver]);
+                var receiver = FindReceiver(slice.Path, slice.Distance, slice.ColorId, source, 0);
+                if (receiver != null) ScheduleReceive(slice, receiver);
             }
         }
 
@@ -317,25 +303,25 @@ namespace LoopMaster.Core.Domain
             for (int p = 0; p < _paths.Length; p++)
             {
                 var path = _paths[p];
-                if (path.EmittingBoxId >= 0 && !_boxes[path.EmittingBoxId].IsEmitting)
-                    path.EmittingBoxId = -1;
-                if (path.EmittingBoxId < 0)
+                if (path.EmittingBox != null && !path.EmittingBox.IsEmitting)
+                    path.EmittingBox = null;
+                if (path.EmittingBox == null)
                 {
                     long order = long.MaxValue;
                     for (int b = 0; b < _boxes.Length; b++)
                     {
                         var box = _boxes[b];
-                        if (box.PathId != p || box.PendingEmission == 0 || box.EmissionOrder >= order) continue;
-                        path.EmittingBoxId = b;
+                        if (box.Path != path || box.PendingEmission == 0 || box.EmissionOrder >= order) continue;
+                        path.EmittingBox = box;
                         order = box.EmissionOrder;
                     }
-                    if (path.EmittingBoxId >= 0)
+                    if (path.EmittingBox != null)
                     {
-                        var source = _boxes[path.EmittingBoxId];
+                        var source = path.EmittingBox;
                         for (int i = 0; i < _slices.Length; i++)
                         {
                             var slice = _slices[i];
-                            if (slice.Location != SliceLocation.OnPath || slice.PathId != p) continue;
+                            if (slice.Location != SliceLocation.OnPath || slice.Path != path) continue;
                             float toPort = path.Wrap(source.PortDistance - slice.Distance);
                             if (toPort < SliceSpacing) slice.GatePassOrder = source.EmissionOrder;
                         }
@@ -349,8 +335,8 @@ namespace LoopMaster.Core.Domain
             for (int p = 0; p < _paths.Length; p++)
             {
                 var path = _paths[p];
-                if (path.EmittingBoxId < 0) continue;
-                var source = _boxes[path.EmittingBoxId];
+                if (path.EmittingBox == null) continue;
+                var source = path.EmittingBox;
                 source.EmissionCooldown = Math.Max(0, source.EmissionCooldown - deltaTime);
                 if (source.PendingEmission == 0 || source.EmissionCooldown > DistanceTolerance ||
                     !HasInsertionGap(source)) continue;
@@ -358,13 +344,13 @@ namespace LoopMaster.Core.Domain
             }
         }
 
-        private bool HasInsertionGap(BoxRuntime source)
+        private bool HasInsertionGap(Box source)
         {
-            var path = _paths[source.PathId];
+            var path = source.Path;
             for (int i = 0; i < _slices.Length; i++)
             {
                 var slice = _slices[i];
-                if (slice.PathId != source.PathId) continue;
+                if (slice.Path != source.Path) continue;
                 float position;
                 if (slice.Location == SliceLocation.OnPath)
                     position = slice.Distance + LimitTravelAtGate(slice, PathSpeed * EmissionDuration);
@@ -378,112 +364,70 @@ namespace LoopMaster.Core.Domain
             return true;
         }
 
-        private bool HasLandingGap(SliceRuntime landing)
+        private bool HasLandingGap(Slice landing)
         {
-            var path = _paths[landing.PathId];
+            var path = landing.Path;
             for (int i = 0; i < _slices.Length; i++)
             {
                 var slice = _slices[i];
-                if (slice.Location != SliceLocation.OnPath || slice.PathId != landing.PathId) continue;
+                if (slice.Location != SliceLocation.OnPath || slice.Path != landing.Path) continue;
                 float gap = path.Wrap(slice.Distance - landing.Distance);
                 if (Math.Min(gap, path.Length - gap) + DistanceTolerance < SliceSpacing) return false;
             }
             return true;
         }
 
-        private void LaunchSlice(BoxRuntime source)
+        private void LaunchSlice(Box source)
         {
             int free = 0;
             while (free < _slices.Length && _slices[free].Location != SliceLocation.Inactive) free++;
             if (free == _slices.Length) throw new InvalidOperationException("Slice buffer exhausted.");
-            var cube = _cubes[source.CubeIds[source.Count - 1]];
-            int slot = cube.SlotIndex * SliceRuntime.PerCube + cube.SliceCount - 1;
-            _slices[free].BeginEmission(cube.Type, source.Id, source.PathId,
-                _paths[source.PathId].Wrap(source.PortDistance), slot);
-            source.PendingEmission--;
-            source.EmittingSlices++;
+            var cube = source.TopCube;
+            int slot = cube.SlotIndex * Slice.PerCube + cube.SliceCount - 1;
+            var slice = _slices[free];
+            _sliceFactory.Configure(slice, cube.Type);
+            slice.BeginEmission(cube.Type, source, slot);
             source.EmissionCooldown = SliceSpacing / PathSpeed;
-            source.StoredSlices--;
-            cube.SliceCount--;
-            if (cube.SliceCount == 0)
-            {
-                source.Count--;
-                source.Occupied--;
-                cube.Location = CubeLocation.Inactive;
-                cube.BoxId = -1;
-            }
-            RefreshSlots(source);
+            var emptiedCube = source.PopSlice();
+            if (emptiedCube != null) emptiedCube.ReturnToPool();
         }
 
-        private int FindReceiver(int pathId, float from, int color, int excludedBox, float maxTravel)
+        private Box FindReceiver(PathRuntime path, float from, int color, Box excludedBox, float maxTravel)
         {
-            int best = -1;
+            Box best = null;
             float bestDistance = float.MaxValue;
-            var path = _paths[pathId];
             for (int i = 0; i < _boxes.Length; i++)
             {
                 var box = _boxes[i];
-                if (i == excludedBox || box.PathId != pathId || !CanReceive(box, color)) continue;
+                if (box == excludedBox || box.Path != path || !box.CanReceiveColor(color)) continue;
                 float distance = path.Wrap(box.PortDistance - from);
-                // A slice at an eligible port can enter now; tiny positive distances must not skip a lap.
                 if (distance > maxTravel || distance >= bestDistance) continue;
-                best = i;
+                best = box;
                 bestDistance = distance;
             }
             return best;
         }
 
-        private bool CanReceive(BoxRuntime box, int color)
+        private void ScheduleReceive(Slice slice, Box target)
         {
-            if (!box.CanReceive) return false;
-            if (box.Count > 0 && _cubes[box.CubeIds[box.Count - 1]].IsSecret) return false;
-            int receivingColor = box.ReceiveColor(_cubes);
-            return receivingColor == 0 || receivingColor == color;
+            slice.Path.Occupied--;
+            slice.BeginReceive(target);
         }
 
-        private void ScheduleReceive(SliceRuntime slice, BoxRuntime target)
+        private void CheckCompletion(Box box)
         {
-            _paths[slice.PathId].Occupied--;
-            slice.Location = SliceLocation.Receiving;
-            slice.BoxRuntime = target;
-            slice.SlotIndex = target.StoredSlices + target.ReservedSlices;
-            slice.Distance = target.PortDistance;
-            slice.ReceiveTime = 0;
-            target.ReservedSlices++;
-            target.ReservedColor = slice.ColorId;
-        }
-
-        private CubeRunTime RentCube(int boxId, int type)
-        {
-            for (int i = 0; i < _cubes.Length; i++)
-                if (_cubes[i].Location == CubeLocation.Inactive)
-                {
-                    _cubes[i].Reset(boxId, type, 1);
-                    return _cubes[i];
-                }
-            throw new InvalidOperationException("Cube buffer exhausted; slice conservation was violated.");
-        }
-
-        private void RefreshSlots(BoxRuntime box)
-        {
-            for (int i = 0; i < box.Count; i++) _cubes[box.CubeIds[i]].SlotIndex = i;
-        }
-
-        private void CheckCompletion(BoxRuntime box)
-        {
-            if (box.IsLocked || box.IsCompleted || box.HasUnsupportedRules || box.ReservedSlices > 0 ||
-                box.StoredSlices != box.Capacity * SliceRuntime.PerCube || box.Count == 0) return;
-            int color = _cubes[box.CubeIds[0]].ColorId;
-            for (int i = 0; i < box.Count; i++)
-            {
-                var cube = _cubes[box.CubeIds[i]];
-                if (cube.ColorId != color || cube.IsSecret || cube.NumLock > 0 || cube.GroupKeyId != 0 || cube.Type > 200) return;
-            }
-            box.IsCompleted = true;
+            if (!box.TryComplete()) return;
             CompletedBoxes++;
             CompletedUnits += box.StoredSlices;
-            for (int i = 0; i < box.Count; i++) _cubes[box.CubeIds[i]].Location = CubeLocation.Completed;
-            _publisher.Publish(new DoneBoxCommand{BoxRuntime = box});
+            try
+            {
+                _publisher.Publish(new DoneBoxCommand { Box = box });
+            }
+            finally
+            {
+                // One owner returns these actors; effects callbacks never return gameplay cubes.
+                box.ReleaseCubes();
+            }
         }
 
         private void CheckOutcome()
@@ -492,24 +436,25 @@ namespace LoopMaster.Core.Domain
             if (HasUnsupportedRules) return;
             for (int p = 0; p < _paths.Length; p++)
             {
-                if (_paths[p].Occupied < _paths[p].Capacity || _paths[p].Reserved > 0) continue;
+                var path = _paths[p];
+                if (path.Occupied < path.Capacity || path.Reserved > 0) continue;
                 bool canDrain = false;
                 for (int i = 0; i < _slices.Length && !canDrain; i++)
                 {
                     var slice = _slices[i];
                     if (slice.Location == SliceLocation.Receiving) { canDrain = true; break; }
-                    if (slice.Location != SliceLocation.OnPath || slice.PathId != p) continue;
+                    if (slice.Location != SliceLocation.OnPath || slice.Path != path) continue;
                     for (int b = 0; b < _boxes.Length; b++)
-                        if (_boxes[b].PathId == p && CanReceive(_boxes[b], slice.ColorId)) { canDrain = true; break; }
+                        if (_boxes[b].Path == path && _boxes[b].CanReceiveColor(slice.ColorId)) { canDrain = true; break; }
                 }
                 for (int b = 0; b < _boxes.Length && !canDrain; b++)
                 {
                     var box = _boxes[b];
                     if (!box.CanSend) continue;
-                    int amount = GetExposedGroupSize(box, out int color);
-                    int receiver = FindReceiver(box.PathId, box.PortDistance, color, box.Id, float.MaxValue);
-                    if (receiver >= 0) amount = Math.Min(amount, _boxes[receiver].AvailableSlices);
-                    if (amount > 0 && amount <= _paths[box.PathId].Available) canDrain = true;
+                    int amount = box.GetExposedGroupSize(out int color);
+                    var receiver = FindReceiver(box.Path, box.PortDistance, color, box, float.MaxValue);
+                    if (receiver != null) amount = Math.Min(amount, receiver.AvailableSlices);
+                    if (amount > 0 && amount <= box.Path.Available) canDrain = true;
                 }
                 if (!canDrain) { SetState(PuzzleState.Failed); return; }
             }
@@ -524,14 +469,19 @@ namespace LoopMaster.Core.Domain
 
         public void Clear()
         {
-            foreach (var path in _paths)
+            foreach (var slice in _slices)
+                if (slice != null) slice.ReturnToPool();
+            foreach (var box in _boxes)
             {
-                path.Occupied = path.Reserved = 0;
-                path.EmittingBoxId = -1;
+                if (box == null) continue;
+                box.ReleaseCubes();
+                box.ResetState();
             }
-            _boxes = Array.Empty<BoxRuntime>();
-            _cubes = Array.Empty<CubeRunTime>();
-            _slices = Array.Empty<SliceRuntime>();
+            foreach (var path in _paths) path.Reset();
+            _boxes = Array.Empty<Box>();
+            _layout = null;
+            _emissionOrder = 0;
+            _slices = Array.Empty<Slice>();
             _paths = Array.Empty<PathRuntime>();
             _pathTravel = Array.Empty<float>();
             _leaderGap = Array.Empty<float>();

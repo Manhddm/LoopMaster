@@ -24,6 +24,10 @@ namespace LoopMaster.Development.Scripts.Game.Factory.Box
             boxLock.ColorId = colorId;
             boxLock.SetMaterialLock(material);
             boxLock.transform.position = position;
+            if (rotation.y > 90f || rotation.y < -90f)
+            {
+                rotation.y += 180f;
+            }
             boxLock.transform.eulerAngles = rotation;
             return boxLock;
         }

@@ -1,5 +1,6 @@
 using System;
 using LoopMaster.Core.Actor.Cube;
+using LoopMaster.Development.Scripts.Game.Map;
 using LoopMaster.Scripts.Pools;
 using R3;
 using Sirenix.OdinInspector;
@@ -13,7 +14,7 @@ namespace LoopMaster.Development.Scripts.Game.Cubes
         [SerializeField] private SkinnedMeshRenderer meshRenderer;
         [SerializeField] private SpriteRenderer spriteRenderer;
         [SerializeField] private UnityEngine.Animation _animation; 
-        public Boxs.Box Box { get; set; }
+        public Boxs.Box Box { get; internal set; }
         private Material _realMaterial;
         private Sprite _realSprite;
         private Material _secretMaterial;
@@ -21,7 +22,57 @@ namespace LoopMaster.Development.Scripts.Game.Cubes
         private IDisposable _secretSubscription;
         private Vector3 _initialScale;
         public Transform CachedTransform { get; private set; }
-        public CubeRunTime CubeRunTime { get; set; }
+        public int Type { get; private set; }
+        public int ColorId => Type > 200 && Type < 300 ? Type - 200 : Type > 100 && Type < 200 ? Type - 100 : Type;
+        public int SliceCount { get; private set; }
+        public float FillRatio => SliceCount / (float)Slice.PerCube;
+        public int NumLock { get; private set; }
+        public bool IsFixed { get; private set; }
+        public int GroupKeyId { get; private set; }
+        public int SlotIndex { get; private set; } = -1;
+        private MapBuilder _layout;
+        private bool _returned;
+
+        internal void Initialize(CubeData data, MapBuilder layout = null)
+        {
+            Initialize(data.Type, layout);
+            IsSecret.Value = data.IsSecret == 1;
+            NumLock = data.NumLock;
+            IsFixed = data.IsFixed == 1;
+            GroupKeyId = data.GroupKeyId;
+        }
+
+        internal void Initialize(int type, MapBuilder layout = null)
+        {
+            Type = type;
+            SliceCount = Slice.PerCube;
+            NumLock = GroupKeyId = 0;
+            IsFixed = false;
+            IsSecret.Value = false;
+            _layout = layout;
+            _returned = false;
+        }
+
+        internal void Attach(Boxs.Box box, int slot)
+        {
+            Box = box;
+            SlotIndex = slot;
+            CachedTransform.SetParent(box.CubeParent != null ? box.CubeParent : box.transform, false);
+            RefreshPose();
+        }
+
+        internal void SetSliceCount(int count)
+        {
+            SliceCount = count;
+            RefreshPose();
+        }
+
+        private void RefreshPose()
+        {
+            SetSize(FillRatio);
+            if (_layout != null && Box != null)
+                CachedTransform.SetPositionAndRotation(_layout.GetFilledCubeWorldPosition(Box, this), Box.transform.rotation);
+        }
         public Material Material 
         {
             get => meshRenderer.sharedMaterial;
@@ -56,11 +107,16 @@ namespace LoopMaster.Development.Scripts.Game.Cubes
         public void SetSize(float size) => CachedTransform.localScale =
             new Vector3(_initialScale.x, _initialScale.y, _initialScale.z * size);
 
-        public void OnRent() { }
+        public void OnRent() => _returned = false;
         public void OnReturn()
         {
             Box = null;
-            CubeRunTime = null;
+            Type = SliceCount = NumLock = GroupKeyId = 0;
+            SlotIndex = -1;
+            IsFixed = false;
+            _layout = null;
+            _animation?.Stop();
+            _returned = true;
             CachedTransform.localScale = _initialScale;
             IsSecret.Value = false;
         }
@@ -73,7 +129,15 @@ namespace LoopMaster.Development.Scripts.Game.Cubes
 
         public void ReturnToPool()
         {
-            ReturnAction?.Invoke(this);
+            if (_returned) return;
+            _returned = true;
+            try { ReturnAction?.Invoke(this); }
+            catch (ObjectDisposedException)
+            {
+                OnReturn();
+                if (Application.isPlaying) Destroy(gameObject);
+                else DestroyImmediate(gameObject);
+            }
         }
         public void SetIcon(Sprite icon) => spriteRenderer.sprite = icon;
         public void SetRealMaterial(Material material) => _realMaterial = material;

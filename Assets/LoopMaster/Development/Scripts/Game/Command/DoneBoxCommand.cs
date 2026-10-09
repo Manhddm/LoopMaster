@@ -1,10 +1,7 @@
-using LoopMaster.Core.Actor.Box;
+using LoopMaster.Development.Scripts.Game.Boxs;
 using VitalRouter;
 
 namespace LoopMaster.Development.Scripts.Game.Command
 {
-    public struct DoneBoxCommand : ICommand
-    {
-        public BoxRuntime BoxRuntime;
-    }
+    public struct DoneBoxCommand : ICommand { public Box Box; }
 }

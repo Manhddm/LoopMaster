@@ -10,7 +10,12 @@ namespace LoopMaster.Core.Actor.Path
         public int Capacity { get; }
         public int Occupied { get; internal set; }
         public int Reserved { get; internal set; }
-        internal int EmittingBoxId = -1;
+        internal LoopMaster.Development.Scripts.Game.Boxs.Box EmittingBox;
+        internal void Reset()
+        {
+            Occupied = Reserved = 0;
+            EmittingBox = null;
+        }
         public int Available => Capacity - Occupied - Reserved;
         public float Length { get; }
         public bool IsClosed => _spline.Closed;

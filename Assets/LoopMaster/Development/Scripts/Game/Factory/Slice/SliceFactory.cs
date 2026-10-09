@@ -1,5 +1,4 @@
 using System;
-using LoopMaster.Core.Actor.Slice;
 using LoopMaster.Development.Scripts.Game.Pool;
 using LoopMaster.Development.Scripts.Util;
 
@@ -14,16 +13,14 @@ namespace LoopMaster.Development.Scripts.Game.Factory.Slice
             _slicePool = slicePool;
             _gameAssetConfig = gameAssetConfig;
         }
-        public Game.Slice Create(SliceRuntime data)
+        public Game.Slice Create() => _slicePool.Rent();
+
+        public void Configure(Game.Slice slice, int type)
         {
-            if (data == null) throw new ArgumentNullException(nameof(data));
-            var materialEntry = _gameAssetConfig.GetMaterialEntry(data.Type);
-            if (materialEntry.Material == null)
-                throw new InvalidOperationException($"Material for slice type {data.Type} is not set in GameAssetConfig.");
-            var slice = _slicePool.Rent();
-            slice.SetMaterial(materialEntry.Material);
-            slice.SliceRuntime = data;
-            return slice;
+            var entry = _gameAssetConfig.GetMaterialEntry(type);
+            if (entry.Material == null)
+                throw new InvalidOperationException($"Material for slice type {type} is not set in GameAssetConfig.");
+            slice.SetMaterial(entry.Material);
         }
 
         public void Prewarm(int count)

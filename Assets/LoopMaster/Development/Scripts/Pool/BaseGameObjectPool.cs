@@ -11,6 +11,7 @@ namespace LoopMaster.Scripts.Pools
         private readonly IObjectResolver _resolver;
         private readonly T _prefab;
         private readonly Transform _poolParent;
+        private int _leasedCount;
         
         public Transform PoolParent => _poolParent;
         public BaseGameObjectPool(IObjectResolver resolver, T prefab)
@@ -25,6 +26,17 @@ namespace LoopMaster.Scripts.Pools
             gObject.SetActive(false);
             _poolParent = gObject.transform;
         }
+        public new void Prewarm(int count)
+        {
+            // Returning source cubes must not grow the stack during gameplay.
+            // Unity 2022's Stack has no EnsureCapacity. Temporary null slots grow only
+            // its backing buffer, then are removed without changing cached actor order.
+            int extraSlots = checked(_leasedCount + count);
+            for (int i = 0; i < extraSlots; i++) stack.Push(null);
+            for (int i = 0; i < extraSlots; i++) stack.Pop();
+            base.Prewarm(count);
+        }
+
         protected override T CreateInstance()
         {
             var instance = _resolver.Instantiate(_prefab);
@@ -51,12 +63,14 @@ namespace LoopMaster.Scripts.Pools
 
         protected override void OnRent(T instance)
         {
+            _leasedCount++;
             instance.transform.SetParent(null);
             instance.gameObject.SetActive(true);
         }
 
         protected override void OnReturn(T instance)
         {
+            _leasedCount--;
             instance.transform.SetParent(_poolParent);
             instance.gameObject.SetActive(false);
         }

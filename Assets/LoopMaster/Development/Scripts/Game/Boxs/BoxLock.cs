@@ -19,8 +19,13 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
         public async UniTaskVoid UnlockBox()
         {
             animation.Play();
-            await UniTask.Delay(TimeSpan.FromSeconds(timeToUnlock));
-            Destroy(gameObject);
+            try
+            {
+                await UniTask.Delay(TimeSpan.FromSeconds(timeToUnlock),
+                    cancellationToken: this.GetCancellationTokenOnDestroy());
+                Destroy(gameObject);
+            }
+            catch (OperationCanceledException) { } // Clearing/reloading the map cancels this effect.
         }
     }
 }

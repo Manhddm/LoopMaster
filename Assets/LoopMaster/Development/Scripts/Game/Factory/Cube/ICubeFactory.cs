@@ -5,8 +5,7 @@ namespace LoopMaster.Development.Scripts.Game.Factory.Cube
 {
     public interface ICubeFactory : IFactory<CubeData, Cubes.Cube>
     {
-        Cubes.Cube Create(CubeRunTime runtime);
+        Cubes.Cube Create(int type, Map.MapBuilder layout = null);
         void Prewarm(int count);
-        void Configure(Cubes.Cube cube, CubeRunTime runtime);
     }
 }

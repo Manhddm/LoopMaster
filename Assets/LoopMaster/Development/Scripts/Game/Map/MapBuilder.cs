@@ -3,9 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Actor.Box;
-using LoopMaster.Core.Actor.Path;
 using LoopMaster.Core.Actor.Cube;
-using LoopMaster.Core.Actor.Slice;
 using LoopMaster.Core.Data;
 using LoopMaster.Development.Scripts.Game.Boxs;
 using LoopMaster.Development.Scripts.Game.Cubes;
@@ -69,27 +67,15 @@ namespace LoopMaster.Development.Scripts.Game.Map
         public Vector3 GetCubeWorldPosition(Boxs.Box box, int slot, int size = 1) =>
             box.transform.TransformPoint(GetCubeLocalPosition(slot, size));
 
-        public Vector3 GetFilledCubeWorldPosition(Boxs.Box box, CubeRunTime cube) =>
+        public Vector3 GetFilledCubeWorldPosition(Boxs.Box box, Cube cube) =>
             box.transform.TransformPoint(GetCubeLocalPosition(cube.SlotIndex) - cubeStep * ((1 - cube.FillRatio) * .5f));
 
         public Vector3 GetSliceWorldPosition(Boxs.Box box, int sliceSlot) =>
-            box.transform.TransformPoint(GetCubeLocalPosition(sliceSlot / SliceRuntime.PerCube) +
-                cubeStep * ((sliceSlot % SliceRuntime.PerCube + .5f) / SliceRuntime.PerCube - .5f));
+            box.transform.TransformPoint(GetCubeLocalPosition(sliceSlot / Slice.PerCube) +
+                cubeStep * ((sliceSlot % Slice.PerCube + .5f) / Slice.PerCube - .5f));
 
-        public Cube CreateCubeView(CubeRunTime runtime)
-        {
-            var cube = _cubeFactory.Create(runtime);
-            _builtCubes.Add(cube);
-            cube.transform.SetParent(generatedRoot, false);
-            return cube;
-        }
-
-        public void ReleaseCubeView(Cube cube)
-        {
-            if (cube == null || !_builtCubes.Remove(cube)) return;
-            try { cube.ReturnToPool(); }
-            catch (ObjectDisposedException) { DestroyGeneratedObject(cube.gameObject); }
-        }
+        // Gameplay takes ownership after a successful bind. Preview keeps ownership here.
+        internal void TransferCubeOwnershipToSession() => _builtCubes.Clear();
 
         [Inject]
         private void Construct(LevelDatabase levelDatabase, ICubeFactory cubeFactory, Camera mainCamera, IBoxLockFactory boxLockFactory)
@@ -318,6 +304,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
                     continue;
 
                 _builtCubes.Add(cube);
+                cube.Initialize(data.Cubes[i], this);
                 cube.Box = box;
                 var cubeTransform = cube.transform;
                 cubeTransform.SetParent(box.CubeParent != null ? box.CubeParent : boxTransform, false);
@@ -393,6 +380,9 @@ namespace LoopMaster.Development.Scripts.Game.Map
                 }
             }
             _builtCubes.Clear();
+            for (int i = 0; i < _builtBoxLocks.Count; i++)
+                if (_builtBoxLocks[i] != null) DestroyGeneratedObject(_builtBoxLocks[i].gameObject);
+            _builtBoxLocks.Clear();
             _builtBoxes.Clear();
             _builtMapItems.Clear();
             _builtPaths.Clear();
