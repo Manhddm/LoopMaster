@@ -1,6 +1,7 @@
 using System;
 using LoopMaster.Development.Scripts.Game.Pool;
 using LoopMaster.Development.Scripts.Util;
+using Unity.VisualScripting.Dependencies.NCalc;
 
 namespace LoopMaster.Development.Scripts.Game.Factory.Slice
 {
@@ -13,7 +14,13 @@ namespace LoopMaster.Development.Scripts.Game.Factory.Slice
             _slicePool = slicePool;
             _gameAssetConfig = gameAssetConfig;
         }
-        public Game.Slice Create() => _slicePool.Rent();
+
+        public Game.Slice Create(int type)
+        {
+            var slice = _slicePool.Rent();
+            Configure(slice, type);
+            return slice;
+        }
 
         public void Configure(Game.Slice slice, int type)
         {

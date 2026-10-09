@@ -145,7 +145,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
             _session.UnlockColorLock(doneColor);
             foreach (var boxLock in _mapBuilder.BoxLocks)
                 if (boxLock != null && boxLock.ColorId == doneColor) boxLock.UnlockBox().Forget();
-            var finish = _cubeFinishFactory.Create(box.transform.position, box.transform.eulerAngles, doneColor);
+            var finish = _cubeFinishFactory.Create(command.Position, command.Rotation.eulerAngles, doneColor);
             finish.PlayAnimation();
             finish.ActiveSprite(true);
         }
