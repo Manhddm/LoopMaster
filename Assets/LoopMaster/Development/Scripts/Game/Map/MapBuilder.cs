@@ -11,10 +11,13 @@ using LoopMaster.Development.Scripts.Game.Boxs;
 using LoopMaster.Development.Scripts.Game.Cubes;
 using LoopMaster.Development.Scripts.Game.Factory.Box;
 using LoopMaster.Development.Scripts.Game.Factory.Cube;
+using LoopMaster.Development.Scripts.Game.Factory.Path;
 using LoopMaster.Scripts.Level;
 using LoopMaster.Scripts.Map;
 using Sirenix.OdinInspector;
+using Unity.Mathematics;
 using UnityEngine;
+using UnityEngine.Splines;
 using VContainer;
 
 namespace LoopMaster.Development.Scripts.Game.Map
@@ -30,7 +33,6 @@ namespace LoopMaster.Development.Scripts.Game.Map
 
         [SerializeField] private Boxs.Box boxPrefab;
         [SerializeField] private Transform parentTransform;
-        [SerializeField, Min(1)] private int subdivision = 100;
         [SerializeField] private Vector3 firstCubePosition = new Vector3(0, 0, 0.792f);
         [SerializeField] private Vector3 cubeStep = new Vector3(0, 0, .792f);
         [SerializeField] private Transform pathSectionPrefab;
@@ -47,13 +49,13 @@ namespace LoopMaster.Development.Scripts.Game.Map
         private readonly List<BoxLock> _builtBoxLocks = new List<BoxLock>();
         private readonly List<Cube> _builtCubes = new List<Cube>();
         private readonly List<GameObject> _builtMapItems = new List<GameObject>();
-        private readonly List<Vector3[]> _builtPaths = new List<Vector3[]>();
-        private readonly List<Vector3[]> _sampledPaths = new List<Vector3[]>();
+        private readonly List<Spline> _builtPaths = new List<Spline>();
+        private readonly List<Spline> _preparedPaths = new List<Spline>();
         private static readonly Vector3 PreviewSectionScale = new Vector3(.5f, .08f, .12f);
 
         public IReadOnlyList<Boxs.Box> Boxes => _builtBoxes;
         public IReadOnlyList<GameObject> MapItems => _builtMapItems;
-        public IReadOnlyList<Vector3[]> Paths => _builtPaths;
+        public IReadOnlyList<Spline> Paths => _builtPaths;
         public IReadOnlyList<BoxLock> BoxLocks => _builtBoxLocks;
         public LevelGameData LevelData { get; private set; }
         public IReadOnlyList<Cube> Cubes => _builtCubes;
@@ -133,18 +135,22 @@ namespace LoopMaster.Development.Scripts.Game.Map
             EnsureCapacity(_builtMapItems, levelData.MapData != null ? levelData.MapData.Count : 0);
             int pathCount = levelData.Paths != null ? levelData.Paths.Count : 0;
             EnsureCapacity(_builtPaths, pathCount);
-            EnsureCapacity(_sampledPaths, pathCount);
+            EnsureCapacity(_preparedPaths, pathCount);
 
-            // Sample and validate first so malformed input does not erase the current map.
-            _sampledPaths.Clear();
+            // Validate spline geometry before replacing the current map.
+            _preparedPaths.Clear();
             try
             {
                 for (var i = 0; i < pathCount; i++)
-                    _sampledPaths.Add(GamePathSampler.Sample(levelData.Paths[i], levelData.PathSectionDistance, subdivision));
+                {
+                    var spline = levelData.Paths[i].ToSpline();
+                    SplineSampler.GetSampleCount(spline, levelData.PathSectionDistance);
+                    _preparedPaths.Add(spline);
+                }
             }
             catch
             {
-                _sampledPaths.Clear();
+                _preparedPaths.Clear();
                 throw;
             }
 
@@ -155,7 +161,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
                 generatedRoot.SetParent(parentTransform != null ? parentTransform : transform, false);
 
                 BuildBoxes(levelData.Boxes);
-                BuildPaths(levelData.Paths);
+                BuildPaths(levelData.PathSectionDistance);
                 BuildMapItems(levelData.MapData);
                 LevelData = levelData;
                 Built?.Invoke();
@@ -167,7 +173,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
             }
             finally
             {
-                _sampledPaths.Clear();
+                _preparedPaths.Clear();
             }
         }
 
@@ -186,7 +192,8 @@ namespace LoopMaster.Development.Scripts.Game.Map
             for (var i = 0; i < levelData.Boxes.Count; i++)
             {
                 var box = levelData.Boxes[i];
-                if (box == null || !GamePathSampler.IsFinite(box.Position) || !GamePathSampler.IsFinite(box.Rotation))
+                if (box == null || !math.all(math.isfinite((float3)box.Position)) ||
+                    !math.all(math.isfinite((float3)box.Rotation)))
                     throw new FormatException("Level contains an invalid box pose.");
                 var cubes = box.Cubes;
                 if (cubes == null)
@@ -202,7 +209,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
             {
                 if (_cubeFactory == null)
                     throw new InvalidOperationException("MapBuilder requires an injected ICubeFactory.");
-                if (!GamePathSampler.IsFinite(firstCubePosition) || !GamePathSampler.IsFinite(cubeStep))
+                if (!math.all(math.isfinite((float3)firstCubePosition)) || !math.all(math.isfinite((float3)cubeStep)))
                     throw new InvalidOperationException("Cube layout must be finite.");
             }
             return cubeCount;
@@ -229,9 +236,9 @@ namespace LoopMaster.Development.Scripts.Game.Map
             {
                 var item = items[i];
                 if (item == null || string.IsNullOrWhiteSpace(item.Name) ||
-                    !GamePathSampler.IsFinite(item.Position) ||
-                    !GamePathSampler.IsFinite(item.Rotation) ||
-                    !GamePathSampler.IsFinite(item.Scale))
+                    !math.all(math.isfinite((float3)item.Position)) ||
+                    !math.all(math.isfinite((float3)item.Rotation)) ||
+                    !math.all(math.isfinite((float3)item.Scale)))
                     throw new FormatException($"MapData[{i}] has an invalid name or transform.");
 
                 if (GetMapPrefab(item.Name) == null)
@@ -256,22 +263,21 @@ namespace LoopMaster.Development.Scripts.Game.Map
             }
         }
 
-        private void BuildPaths(List<GamePath> paths)
+        private void BuildPaths(float sectionDistance)
         {
-            for (var i = 0; i < _sampledPaths.Count; i++)
+            for (var i = 0; i < _preparedPaths.Count; i++)
             {
-                var points = _sampledPaths[i];
-                bool closed = paths[i].IsCircle == 1;
-                _builtPaths.Add(points);
+                var spline = _preparedPaths[i];
+                _builtPaths.Add(spline);
                 if (roadPrefab != null)
                 {
                     var road = Instantiate(roadPrefab, generatedRoot);
-                    road.InitSampledPoints(points, closed);
+                    road.InitSpline(spline, sectionDistance);
                 }
                 else
                 {
                     // Sections are a fallback, not additional copies of a complete road mesh.
-                    BuildSections(points, closed);
+                    BuildSections(SplineSampler.Sample(spline, sectionDistance), spline.Closed);
                 }
             }
         }
@@ -423,13 +429,16 @@ namespace LoopMaster.Development.Scripts.Game.Map
             var localToWorld = generatedRoot.localToWorldMatrix;
             for (var pathIndex = 0; pathIndex < _builtPaths.Count; pathIndex++)
             {
-                var points = _builtPaths[pathIndex];
-                for (var i = 1; i < points.Length; i++)
-                    Gizmos.DrawLine(localToWorld.MultiplyPoint3x4(points[i - 1]),
-                        localToWorld.MultiplyPoint3x4(points[i]));
-                if (LevelData.Paths[pathIndex].IsCircle == 1 && points.Length > 1)
-                    Gizmos.DrawLine(localToWorld.MultiplyPoint3x4(points[points.Length - 1]),
-                        localToWorld.MultiplyPoint3x4(points[0]));
+                var spline = _builtPaths[pathIndex];
+                int steps = Mathf.Max(1, spline.Count - 1) * 32;
+                Vector3 previous = (Vector3)SplineUtility.EvaluatePosition(spline, 0);
+                for (int i = 1; i <= steps; i++)
+                {
+                    Vector3 position = (Vector3)SplineUtility.EvaluatePosition(spline, (float)i / steps);
+                    Gizmos.DrawLine(localToWorld.MultiplyPoint3x4(previous),
+                        localToWorld.MultiplyPoint3x4(position));
+                    previous = position;
+                }
             }
         }
     }

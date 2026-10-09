@@ -20,7 +20,6 @@ namespace LoopMaster.Development.Scripts.Game.Map
     public partial class BoardController : IStartable, ITickable, IDisposable
     {
         private const int UnassignedBoxId = -2;
-        private const float PathDirectionSampleOffset = .05f;
         private const float MinPathDirectionSqrMagnitude = .00001f;
 
         private readonly MapBuilder _mapBuilder;
@@ -28,6 +27,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
         private readonly ITouch _touch;
         private readonly ICubeFactory _cubeFactory;
         private readonly ISliceFactory _sliceFactory;
+        private readonly ICubeFinishFactory _cubeFinishFactory;
         private readonly PuzzleSession _session;
         private IDisposable _touchSubscription;
         private Cube[] _cubeViews = Array.Empty<Cube>();
@@ -37,7 +37,8 @@ namespace LoopMaster.Development.Scripts.Game.Map
         public event Action<MoveResult> MoveRejected;
 
         public BoardController(MapBuilder mapBuilder, ITouch touch, Camera camera,
-            ICubeFactory cubeFactory, ISliceFactory sliceFactory, PuzzleSession session)
+            ICubeFactory cubeFactory, ISliceFactory sliceFactory, PuzzleSession session,
+            ICubeFinishFactory cubeFinishFactory)
         {
             _mapBuilder = mapBuilder;
             _touch = touch;
@@ -45,6 +46,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
             _cubeFactory = cubeFactory;
             _sliceFactory = sliceFactory;
             _session = session;
+            _cubeFinishFactory = cubeFinishFactory;
         }
 
         public void Start()
@@ -65,13 +67,14 @@ namespace LoopMaster.Development.Scripts.Game.Map
             var paths = new PathRuntime[count];
             for (int i = 0; i < count; i++)
                 // Preserve the previous cube capacity; occupancy now counts individual slices.
-                paths[i] = new PathRuntime(_mapBuilder.Paths[i], data.Paths[i].IsCircle == 1,
+                paths[i] = new PathRuntime(_mapBuilder.Paths[i],
                     checked(data.PathLength * SliceRuntime.PerCube));
             var routes = new BoxRoute[_mapBuilder.Boxes.Count];
             for (int i = 0; i < routes.Length; i++)
             {
                 // i/iv2 are legacy point indices. Until decoded, project the box port.
-                Vector3 port = data.Boxes[i].Position + Quaternion.Euler(data.Boxes[i].Rotation) * Vector3.forward * 1.75f;
+                Vector3 port = data.Boxes[i].Position +
+                               Quaternion.Euler(data.Boxes[i].Rotation) * Vector3.forward * 1.75f;
                 float closest = float.MaxValue, distance = 0;
                 int pathId = 0;
                 for (int p = 0; p < paths.Length; p++)
@@ -82,13 +85,16 @@ namespace LoopMaster.Development.Scripts.Game.Map
                     pathId = p;
                     distance = candidate;
                 }
+
                 routes[i] = new BoxRoute(pathId, distance);
             }
+
             _session.Initialize(data, paths, routes);
             _cubeViews = new Cube[_session.Cubes.Length];
             _sliceViews = new Slice[_session.Slices.Length];
             _cubeViewBoxIds = new int[_cubeViews.Length];
             int originalCount = _mapBuilder.Cubes.Count;
+            _cubeFinishFactory.Prewarm(_session.Boxes.Length);
             _cubeFactory.Prewarm(_cubeViews.Length - originalCount);
             _sliceFactory.Prewarm(_sliceViews.Length);
             for (int i = 0; i < _cubeViews.Length; i++)
@@ -98,16 +104,19 @@ namespace LoopMaster.Development.Scripts.Game.Map
                 _cubeViews[i] = _mapBuilder.Cubes[i];
                 _cubeFactory.Configure(_cubeViews[i], _session.Cubes[i]);
             }
+
             for (int i = 0; i < _mapBuilder.Boxes.Count; i++)
             {
                 var box = _mapBuilder.Boxes[i];
                 box.Bind(_session.Boxes[i]);
                 if (box.Cubes.Capacity < box.Runtime.Capacity) box.Cubes.Capacity = box.Runtime.Capacity;
             }
+
             SyncViews();
             _touch.IsActive = _session.State == PuzzleState.Playing;
             if (_session.HasUnsupportedRules)
-                Debug.LogWarning("Core gameplay loaded: unresolved locks/secret/single/surprise/cover rules remain blocked. Failure detection is disabled for this level.");
+                Debug.LogWarning(
+                    "Core gameplay loaded: unresolved locks/secret/single/surprise/cover rules remain blocked. Failure detection is disabled for this level.");
         }
 
         public void Tick()
@@ -139,10 +148,16 @@ namespace LoopMaster.Development.Scripts.Game.Map
                 {
                     var exposed = _session.Cubes[box.GetCubeId(i)];
                     if (exposed.ColorId != runtime.ColorId || exposed.IsSecret || exposed.IsFixed) return;
-                    if (exposed.Id == runtime.Id) { TrySend(box.Id); return; }
+                    if (exposed.Id == runtime.Id)
+                    {
+                        TrySend(box.Id);
+                        return;
+                    }
                 }
+
                 return;
             }
+
             var boxView = hit.collider.GetComponentInParent<Boxs.Box>();
             if (boxView?.Runtime != null) TrySend(boxView.Runtime.Id);
         }
@@ -228,8 +243,9 @@ namespace LoopMaster.Development.Scripts.Game.Map
 
                 Slice sliceView = GetOrCreateSliceView(i, sliceRuntime);
                 PathRuntime path = _session.Paths[sliceRuntime.PathId];
-                Vector3 localPosition = path.GetPosition(sliceRuntime.Distance) + Vector3.up;
-                Quaternion localRotation = GetSlicePathRotation(path, sliceRuntime.Distance);
+                path.GetPose(sliceRuntime.Distance, out Vector3 position, out Vector3 tangent);
+                Vector3 localPosition = position + Vector3.up;
+                Quaternion localRotation = GetSlicePathRotation(tangent);
 
                 if (sliceRuntime.Location == SliceLocation.Emitting)
                 {
@@ -240,7 +256,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
                     localPosition = Vector3.Lerp(start, localPosition, progress);
                     localPosition.y += 4 * .6f * progress * (1 - progress);
                     Quaternion startRotation = Quaternion.Inverse(_mapBuilder.GeneratedRoot.rotation)
-                                             * sourceBox.transform.rotation;
+                                               * sourceBox.transform.rotation;
                     localRotation = Quaternion.Slerp(startRotation, localRotation, progress);
                 }
                 else if (sliceRuntime.Location == SliceLocation.Receiving)
@@ -289,14 +305,12 @@ namespace LoopMaster.Development.Scripts.Game.Map
             var targetBoxView = _mapBuilder.Boxes[sliceRuntime.BoxRuntime.Id];
             // Góc quay của box ở world-space; slice dùng local-space của GeneratedRoot.
             Quaternion targetLocalRotation = Quaternion.Inverse(_mapBuilder.GeneratedRoot.rotation)
-                                           * targetBoxView.transform.rotation;
+                                             * targetBoxView.transform.rotation;
             return Quaternion.Slerp(startLocalRotation, targetLocalRotation, receiveProgress);
         }
 
-        private static Quaternion GetSlicePathRotation(PathRuntime path, float distance)
+        private static Quaternion GetSlicePathRotation(Vector3 direction)
         {
-            Vector3 direction = path.GetPosition(distance + PathDirectionSampleOffset)
-                              - path.GetPosition(distance - PathDirectionSampleOffset);
             direction.y = 0;
             if (direction.sqrMagnitude > MinPathDirectionSqrMagnitude)
                 return Quaternion.LookRotation(direction, Vector3.up);
@@ -307,8 +321,14 @@ namespace LoopMaster.Development.Scripts.Game.Map
         private static void ReturnSlice(Slice slice)
         {
             if (slice == null) return;
-            try { slice.ReturnToPool(); }
-            catch (ObjectDisposedException) { UnityEngine.Object.Destroy(slice.gameObject); }
+            try
+            {
+                slice.ReturnToPool();
+            }
+            catch (ObjectDisposedException)
+            {
+                UnityEngine.Object.Destroy(slice.gameObject);
+            }
         }
 
         private void ClearBindings()
@@ -316,7 +336,8 @@ namespace LoopMaster.Development.Scripts.Game.Map
             _touch.IsActive = false;
             for (int i = 0; i < _sliceViews.Length; i++) ReturnSlice(_sliceViews[i]);
             for (int i = 0; i < _cubeViews.Length; i++)
-                if (_cubeViews[i] != null) _mapBuilder.ReleaseCubeView(_cubeViews[i]);
+                if (_cubeViews[i] != null)
+                    _mapBuilder.ReleaseCubeView(_cubeViews[i]);
             _cubeViews = Array.Empty<Cube>();
             _sliceViews = Array.Empty<Slice>();
             _cubeViewBoxIds = Array.Empty<int>();
@@ -327,13 +348,14 @@ namespace LoopMaster.Development.Scripts.Game.Map
         private void OnCommand(DoneBoxCommand command)
         {
             var box = command.BoxRuntime;
-            var lockColor = _session.Cubes[box.GetCubeId(0)].ColorId;
-            _session.UnlockColorLock(lockColor);
+            var boxView = _mapBuilder.Boxes[box.Id];
+            var doneColor = _session.Cubes[box.GetCubeId(0)].ColorId;
+            _session.UnlockColorLock(doneColor);
             foreach (var boxLock in _mapBuilder.BoxLocks)
             {
-                if (boxLock.ColorId == lockColor)
+                if (boxLock.ColorId == doneColor)
                 {
-                    boxLock.UnlockBox();
+                    boxLock.UnlockBox().Forget();
                 }
             }
 
@@ -344,9 +366,11 @@ namespace LoopMaster.Development.Scripts.Game.Map
                 var cubeView = _cubeViews[cubeId];
                 cubeView.ReturnToPool();
             }
-            // var cubeFinish = _cubeFactory.Cre
-            
-            
+
+            var cubeFinish =
+                _cubeFinishFactory.Create(boxView.transform.position, boxView.transform.eulerAngles, doneColor);
+            cubeFinish.PlayAnimation();
+            cubeFinish.ActiveSprite(true);
         }
 
         public void Dispose()

@@ -1,5 +1,6 @@
 using System;
 using LoopMaster.Core.Data;
+using LoopMaster.Development.Scripts.Game.Factory.Path;
 using UnityEngine;
 
 namespace LoopMaster.Scripts.Map
@@ -36,8 +37,7 @@ namespace LoopMaster.Scripts.Map
                 {
                     var road = Instantiate(roadPrefab, generatedRoot);
                     road.name = "GameRoad " + i;
-                    road.InitSampledPoints(GamePathSampler.Sample(level.Paths[i], level.PathSectionDistance),
-                        level.Paths[i].IsCircle == 1);
+                    road.InitSpline(level.Paths[i].ToSpline(), level.PathSectionDistance);
                     var roadBounds = road.GetComponent<MeshRenderer>().bounds;
                     if (i == 0) bounds = roadBounds;
                     else bounds.Encapsulate(roadBounds);
