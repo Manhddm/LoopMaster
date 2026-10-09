@@ -1,4 +1,5 @@
 using LoopMaster.Development.Scripts.Game.Map;
+using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Domain;
 using LoopMaster.Development.Scripts.Command;
 using LoopMaster.Development.Scripts.Game;
@@ -26,6 +27,8 @@ namespace LoopMaster.DI
         [SerializeField] private CubeInstaller cubeInstaller;
         [SerializeField] private BoxInstaller boxInstaller;
         [SerializeField] private GameplayEntryPoint entryPoint;
+        [SerializeField] private LayerMask gameplayInputLayers = Physics.DefaultRaycastLayers;
+        [SerializeField] private float gameplayRaycastDistance = 1000f;
         private bool _playTest;
         protected override void Awake()
         {
@@ -45,6 +48,7 @@ namespace LoopMaster.DI
         protected override void Configure(IContainerBuilder builder)
         {
             builder.RegisterInstance(mainCamera);
+            builder.RegisterInstance(new GameplayInputSettings(gameplayInputLayers.value, gameplayRaycastDistance));
             builder.RegisterModuleInstallerAsset(boxInstaller);
             builder.RegisterModuleInstallerAsset(cubeInstaller);
             builder.RegisterInstance(levelDatabase);
@@ -73,8 +77,10 @@ namespace LoopMaster.DI
             if (_playTest)
             {
                 var publisher = resolver.Resolve<ICommandPublisher>();
-                publisher.PublishAsync(new SceneReadyCommand());
+                PublishSceneReadyAsync(publisher).Forget(Debug.LogException);
             }
         }
+        private static async UniTask PublishSceneReadyAsync(ICommandPublisher publisher) =>
+            await publisher.PublishAsync(new SceneReadyCommand());
     }
 }

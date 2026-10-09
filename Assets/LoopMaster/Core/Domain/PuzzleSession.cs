@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using LoopMaster.Core.Actor.Path;
 using LoopMaster.Core.Data;
 using LoopMaster.Development.Scripts.Game.Command;
+using UnityEngine;
 using VContainer;
 using VitalRouter;
 
@@ -37,6 +38,7 @@ namespace LoopMaster.Core.Domain
         private readonly ICubeFactory _cubeFactory;
         private readonly ISliceFactory _sliceFactory;
         private MapBuilder _layout;
+        private bool _checkingCompletion;
 
         public PuzzleSession(ICubeFactory cubeFactory, ISliceFactory sliceFactory)
         {
@@ -93,6 +95,8 @@ namespace LoopMaster.Core.Domain
             _leaderGap = new float[totalSlices];
             _leaders = new int[totalSlices];
             _boxes = new Box[boxes.Count];
+            // Take ownership before prewarm can throw; bind cleanup must return every built cube.
+            for (int i = 0; i < _boxes.Length; i++) _boxes[i] = boxes[i];
             _paths = paths;
             _cubeFactory.Prewarm(Math.Max(0, Math.Min(totalSlices, totalSlots) - totalCubes));
             _sliceFactory.Prewarm(totalSlices);
@@ -100,18 +104,17 @@ namespace LoopMaster.Core.Domain
             for (int i = 0; i < _boxes.Length; i++)
             {
                 var box = boxes[i];
-                _boxes[i] = box;
                 box.Initialize(i, level.Boxes[i], paths[routes[i].PathId], routes[i].Distance, groupBlocked);
                 unsupported |= box.HasUnsupportedRules;
                 for (int j = 0; j < box.Count; j++)
-                    unsupported |= box.Cubes[j].IsSecret.Value || box.Cubes[j].NumLock != 0 ||
+                    unsupported |= box.Cubes[j].NumLock != 0 ||
                         box.Cubes[j].GroupKeyId != 0 || box.Cubes[j].Type > 200;
             }
             // Lease the prewarmed slice actors for this level. Array slots are simulation buffers,
             // not model IDs; inactive actors are reused directly without per-frame renting/mapping.
             for (int i = 0; i < _slices.Length; i++)
             {
-                var slice = _sliceFactory.Create();
+                var slice = _sliceFactory.Create(1);
                 _slices[i] = slice;
                 if (layout != null) slice.CachedTransform.SetParent(layout.GeneratedRoot, false);
                 slice.Deactivate();
@@ -125,6 +128,7 @@ namespace LoopMaster.Core.Domain
             SetState(PuzzleState.Playing);
             for (int i = 0; i < _boxes.Length; i++) CheckCompletion(_boxes[i]);
             CheckOutcome();
+            ValidateInvariantsInDevelopment();
         }
 
         private int GetCapacity(BoxType type) => type == BoxType.Long ? 6 : 4;
@@ -166,19 +170,25 @@ namespace LoopMaster.Core.Domain
                 TickStep(step);
                 deltaTime -= step;
             }
+            ValidateInvariantsInDevelopment();
         }
 
         public void UnlockColorLock(int colorId)
         {
             if (colorId <= 0) return;
+            UnlockMatchingLocks(colorId);
+            CheckCompletion(null);
+            if (State == PuzzleState.Playing) CheckOutcome();
+        }
+
+        private void UnlockMatchingLocks(int colorId)
+        {
             for (int i = 0; i < _boxes.Length; i++)
             {
                 var box = _boxes[i];
                 if (box.LockColor == colorId)
                     box.LockColor = 0;
             }
-            for (int i = 0; i < _boxes.Length; i++) 
-                CheckCompletion(_boxes[i]);
         }
 
         private void TickStep(float deltaTime)
@@ -416,24 +426,50 @@ namespace LoopMaster.Core.Domain
 
         private void CheckCompletion(Box box)
         {
-            if (!box.TryComplete()) return;
-            CompletedBoxes++;
-            CompletedUnits += box.StoredSlices;
+            if (_checkingCompletion) return;
+            _checkingCompletion = true;
             try
             {
-                _publisher.Publish(new DoneBoxCommand { Box = box });
+                if (box != null && !CompleteReadyBox(box)) return;
+                // Completing one color may unlock another already full box. No recursive event chain.
+                bool changed;
+                do
+                {
+                    changed = false;
+                    for (int i = 0; i < _boxes.Length; i++) changed |= CompleteReadyBox(_boxes[i]);
+                } while (changed);
             }
-            finally
+            finally { _checkingCompletion = false; }
+        }
+
+        private bool CompleteReadyBox(Box box)
+        {
+            if (!box.TryComplete()) return false;
+            var command = new DoneBoxCommand
             {
-                // One owner returns these actors; effects callbacks never return gameplay cubes.
-                box.ReleaseCubes();
-            }
+                Box = box,
+                Position = new Vector3(box.transform.position.x, box.TopCube.transform.position.y, box.transform.position.z),
+                Rotation = box.transform.rotation
+            };
+            CompletedBoxes++;
+            CompletedUnits += box.StoredSlices;
+            box.ReleaseCubes();
+            UnlockMatchingLocks(box.CompletedColor);
+            // Visual effects cannot prevent the gameplay commit or unlock.
+            try { _publisher.Publish(command); }
+            catch (Exception error) { Debug.LogException(error); }
+            return true;
         }
 
         private void CheckOutcome()
         {
+            if (State != PuzzleState.Playing) return;
             if (CompletedUnits == TotalUnits) { SetState(PuzzleState.Won); return; }
             if (HasUnsupportedRules) return;
+            // Transfers can change capacity or unlock boxes. Never fail while they are settling.
+            for (int i = 0; i < _boxes.Length; i++) if (_boxes[i].IsEmitting) return;
+            for (int i = 0; i < _slices.Length; i++)
+                if (_slices[i].Location == SliceLocation.Receiving) return;
             for (int p = 0; p < _paths.Length; p++)
             {
                 var path = _paths[p];
@@ -442,7 +478,6 @@ namespace LoopMaster.Core.Domain
                 for (int i = 0; i < _slices.Length && !canDrain; i++)
                 {
                     var slice = _slices[i];
-                    if (slice.Location == SliceLocation.Receiving) { canDrain = true; break; }
                     if (slice.Location != SliceLocation.OnPath || slice.Path != path) continue;
                     for (int b = 0; b < _boxes.Length; b++)
                         if (_boxes[b].Path == path && _boxes[b].CanReceiveColor(slice.ColorId)) { canDrain = true; break; }
@@ -465,6 +500,69 @@ namespace LoopMaster.Core.Domain
             if (State == state) return;
             State = state;
             StateChanged?.Invoke(state);
+        }
+
+        [System.Diagnostics.Conditional("UNITY_EDITOR")]
+        [System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
+        private void ValidateInvariantsInDevelopment() => ValidateInvariants();
+
+        /// <summary>Allocation-free on success. Counts pending slices in their source, not twice.</summary>
+        public void ValidateInvariants()
+        {
+            int conserved = CompletedUnits;
+            for (int b = 0; b < _boxes.Length; b++)
+            {
+                var box = _boxes[b];
+                int stored = 0, emitting = 0, receiving = 0;
+                for (int c = 0; c < box.Count; c++)
+                {
+                    var cube = box.Cubes[c];
+                    if (cube == null || cube.Box != box || cube.SlotIndex != c || cube.SliceCount < 1 || cube.SliceCount > Slice.PerCube)
+                        throw new InvalidOperationException("Invalid cube ownership or slice count.");
+                    stored += cube.SliceCount;
+                }
+                for (int s = 0; s < _slices.Length; s++)
+                {
+                    var slice = _slices[s];
+                    if (slice.Location == SliceLocation.Emitting && slice.Source == box) emitting++;
+                    if (slice.Location == SliceLocation.Receiving && slice.Target == box)
+                    {
+                        receiving++;
+                        if (slice.ColorId != box.ReservedColor) throw new InvalidOperationException("Reservation color mismatch.");
+                    }
+                }
+                if (stored != box.StoredSlices || emitting != box.EmittingSlices || receiving != box.ReservedSlices ||
+                    box.PendingEmission < 0 || box.PendingEmission > stored || box.AvailableSlices < 0 ||
+                    (receiving == 0 && box.ReservedColor != 0))
+                    throw new InvalidOperationException("Box counters are inconsistent.");
+                conserved += stored;
+            }
+            for (int s = 0; s < _slices.Length; s++)
+            {
+                var slice = _slices[s];
+                if (slice.Location == SliceLocation.Inactive) continue;
+                if (slice.Path == null || slice.Source == null ||
+                    (slice.Location == SliceLocation.Receiving && slice.Target == null))
+                    throw new InvalidOperationException("Active slice has no owner/path.");
+                conserved++;
+            }
+            for (int p = 0; p < _paths.Length; p++)
+            {
+                int occupied = 0, reserved = 0;
+                var path = _paths[p];
+                for (int b = 0; b < _boxes.Length; b++)
+                    if (_boxes[b].Path == path) reserved += _boxes[b].PendingEmission;
+                for (int s = 0; s < _slices.Length; s++)
+                {
+                    var slice = _slices[s];
+                    if (slice.Path != path) continue;
+                    if (slice.Location == SliceLocation.OnPath) occupied++;
+                    else if (slice.Location == SliceLocation.Emitting) reserved++;
+                }
+                if (occupied != path.Occupied || reserved != path.Reserved || path.Available < 0)
+                    throw new InvalidOperationException("Path capacity/reservation mismatch.");
+            }
+            if (conserved != TotalUnits) throw new InvalidOperationException("Slice conservation failed.");
         }
 
         public void Clear()

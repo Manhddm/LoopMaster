@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using LoopMaster.Development.Scripts.Game.GameFMS;
 using LoopMaster.Core.Actor.Box;
 using LoopMaster.Core.Actor.Path;
 using LoopMaster.Core.Domain;
@@ -22,21 +24,32 @@ namespace LoopMaster.Development.Scripts.Game.Map
         private readonly ICubeFinishFactory _cubeFinishFactory;
         private readonly PuzzleSession _session;
         private IDisposable _touchSubscription;
+        private readonly GameStateMachine _machine;
+        private readonly GameplayInputSettings _inputSettings;
+        private readonly RaycastHit[] _inputHits = new RaycastHit[128];
+        private readonly List<CubeFinish> _finishViews = new();
+        private Cube _feedbackCube;
+        private bool _started, _disposed;
         public PuzzleSession Session => _session;
         public event Action<MoveResult> MoveRejected;
 
         public BoardController(MapBuilder mapBuilder, ITouch touch, Camera camera,
-            PuzzleSession session, ICubeFinishFactory cubeFinishFactory)
+            PuzzleSession session, ICubeFinishFactory cubeFinishFactory,
+            GameStateMachine machine = null, GameplayInputSettings inputSettings = null)
         {
             _mapBuilder = mapBuilder;
             _touch = touch;
             _camera = camera;
             _session = session;
             _cubeFinishFactory = cubeFinishFactory;
+            _machine = machine;
+            _inputSettings = inputSettings ?? new GameplayInputSettings();
         }
 
         public void Start()
         {
+            if (_started || _disposed) return;
+            _started = true;
             _touch.IsActive = false;
             _touchSubscription = _touch.OnTouch.Subscribe(HandleInput);
             _mapBuilder.Built += BindMap;
@@ -73,6 +86,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
             }
 
             _cubeFinishFactory.Prewarm(_mapBuilder.Boxes.Count);
+            if (_finishViews.Capacity < _mapBuilder.Boxes.Count) _finishViews.Capacity = _mapBuilder.Boxes.Count;
             // Session becomes the lifecycle owner before completion callbacks can return cubes.
             try
             {
@@ -84,37 +98,67 @@ namespace LoopMaster.Development.Scripts.Game.Map
             }
             RefreshInputState();
             if (_session.HasUnsupportedRules)
-                Debug.LogWarning("Core gameplay loaded: unresolved locks/secret/single/surprise/cover rules remain blocked. Failure detection is disabled for this level.");
+                Debug.LogWarning("Core gameplay loaded: unresolved single/number/group/surprise/cover rules remain blocked. Failure detection is disabled for this level.");
         }
 
         public void Tick()
         {
-            _session.Tick(Time.deltaTime);
+            if (_disposed) return;
+            if (_feedbackCube != null && !_feedbackCube.AdvanceRejectedFeedback(Time.unscaledDeltaTime))
+                _feedbackCube = null;
+            if (_machine == null || _machine.State == GameState.Started) _session.Tick(Time.deltaTime);
             // This only evaluates moving actor poses. No state copies, ID mapping or list rebuilding.
             foreach (var slice in _session.Slices) slice.UpdatePose(_mapBuilder);
             RefreshInputState();
         }
 
-        private void RefreshInputState() =>
-            _touch.IsActive = _session.State == PuzzleState.Playing && !_session.IsPaused;
+        public void RefreshInputState() => _touch.IsActive = !_disposed &&
+            (_machine == null || _machine.State == GameState.Started) &&
+            _session.State == PuzzleState.Playing && !_session.IsPaused;
 
         public MoveResult TrySend(int boxId)
         {
-            var result = _session.TrySend(boxId);
-            if (result != MoveResult.Accepted) MoveRejected?.Invoke(result);
-            return result;
+            if ((uint)boxId >= (uint)_session.Boxes.Length) return Reject(null, MoveResult.InvalidBox);
+            return TrySend(_session.Boxes[boxId]);
         }
 
-        private void TrySend(Boxs.Box box)
+        public MoveResult TrySend(Boxs.Box box)
         {
+            if (_disposed || (_machine != null && _machine.State != GameState.Started))
+                return Reject(box, MoveResult.NotPlaying);
             var result = _session.TrySend(box);
-            if (result != MoveResult.Accepted) MoveRejected?.Invoke(result);
+            return result == MoveResult.Accepted ? result : Reject(box, result);
+        }
+
+        private MoveResult Reject(Boxs.Box box, MoveResult reason)
+        {
+            if (_feedbackCube != null) _feedbackCube.ClearRejectedFeedback();
+            _feedbackCube = box != null ? box.TopCube : null;
+            if (_feedbackCube != null) _feedbackCube.ShowRejectedFeedback();
+            MoveRejected?.Invoke(reason);
+            return reason;
         }
 
         private void HandleInput(Vector2 position)
         {
-            if (_camera == null || !Physics.Raycast(_camera.ScreenPointToRay(position), out var hit)) return;
-            var cube = hit.collider.GetComponentInParent<Cube>();
+            RefreshInputState();
+            if (!_touch.IsActive || _camera == null) return;
+            int hitCount = Physics.RaycastNonAlloc(_camera.ScreenPointToRay(position), _inputHits,
+                _inputSettings.RaycastDistance, _inputSettings.LayerMask, QueryTriggerInteraction.Ignore);
+            Cube cube = null;
+            Boxs.Box boxView = null;
+            float cubeDistance = float.MaxValue, boxDistance = float.MaxValue;
+            for (int i = 0; i < hitCount; i++)
+            {
+                var hit = _inputHits[i];
+                var candidate = hit.collider.GetComponentInParent<Cube>();
+                if (candidate != null && candidate.Box != null && hit.distance < cubeDistance)
+                { cube = candidate; cubeDistance = hit.distance; }
+                var candidateBox = hit.collider.GetComponentInParent<Boxs.Box>();
+                if (candidateBox != null && candidateBox.Path != null && hit.distance < boxDistance)
+                { boxView = candidateBox; boxDistance = hit.distance; }
+            }
+            // A coarse box collider surrounds the stack. Prefer the actual cube under the pointer.
             if (cube != null)
             {
                 var box = cube.Box;
@@ -122,18 +166,24 @@ namespace LoopMaster.Development.Scripts.Game.Map
                 for (int i = box.Count - 1; i >= 0; i--)
                 {
                     var exposed = box.Cubes[i];
-                    if (exposed.ColorId != cube.ColorId || exposed.IsSecret.Value || exposed.IsFixed) return;
+                    if (exposed.ColorId != cube.ColorId || exposed.IsSecret.Value || exposed.IsFixed ||
+                        exposed.NumLock > 0 || exposed.GroupKeyId != 0 || exposed.Type > 200)
+                    { Reject(box, MoveResult.HiddenOrFixed); return; }
                     if (exposed == cube) { TrySend(box); return; }
                 }
                 return;
             }
-            var boxView = hit.collider.GetComponentInParent<Boxs.Box>();
             if (boxView != null && boxView.Path != null) TrySend(boxView);
         }
 
         private void ClearBindings()
         {
             _touch.IsActive = false;
+            if (_feedbackCube != null) _feedbackCube.ClearRejectedFeedback();
+            _feedbackCube = null;
+            foreach (var finish in _finishViews)
+                if (finish != null) finish.ReturnToPool();
+            _finishViews.Clear();
             _session.Clear();
         }
 
@@ -142,16 +192,18 @@ namespace LoopMaster.Development.Scripts.Game.Map
         {
             var box = command.Box;
             int doneColor = box.CompletedColor;
-            _session.UnlockColorLock(doneColor);
             foreach (var boxLock in _mapBuilder.BoxLocks)
                 if (boxLock != null && boxLock.ColorId == doneColor) boxLock.UnlockBox().Forget();
             var finish = _cubeFinishFactory.Create(command.Position, command.Rotation.eulerAngles, doneColor);
+            _finishViews.Add(finish);
             finish.PlayAnimation();
             finish.ActiveSprite(true);
         }
 
         public void Dispose()
         {
+            if (_disposed) return;
+            _disposed = true;
             UnmapRoutes();
             _touchSubscription?.Dispose();
             _mapBuilder.Built -= BindMap;

@@ -61,6 +61,7 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
                 StoredSlices += cube.SliceCount;
                 HasUnsupportedRules |= cube.NumLock != 0 || cube.GroupKeyId != 0 || cube.Type > 200;
             }
+            RevealExposedCube();
         }
 
         internal int GetExposedGroupSize(out int color)
@@ -102,8 +103,13 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
             EmittingSlices++;
             if (cube.SliceCount > 0) return null;
             Cubes.RemoveAt(Count - 1);
-            if (TopCube != null) TopCube.IsSecret.Value = false;
+            RevealExposedCube();
             return cube;
+        }
+
+        private void RevealExposedCube()
+        {
+            if (TopCube != null) TopCube.IsSecret.Value = false;
         }
 
         internal void AddReceivingCube(Cube cube)
@@ -123,7 +129,7 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
 
         internal bool TryComplete()
         {
-            if (IsLocked || IsCompleted || HasUnsupportedRules || ReservedSlices > 0 ||
+            if (IsLocked || IsCompleted || IsEmitting || HasUnsupportedRules || ReservedSlices > 0 ||
                 StoredSlices != Capacity * Slice.PerCube || Count == 0) return false;
             int color = Cubes[0].ColorId;
             for (int i = 0; i < Count; i++)

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Data;
 using UnityEngine;
@@ -16,8 +17,13 @@ namespace LoopMaster.Scripts.Level
     public class LevelDatabase : ScriptableObject
     {
         [SerializeField] private List<AssetReference> levelReferences = new List<AssetReference>();
-        public async UniTask<LevelGameData> GetLevelAsync(int index)
+        public int LevelCount => Math.Max(0, levelReferences.Count - 1);
+        public bool HasLevel(int index) => index >= 1 && index < levelReferences.Count &&
+            levelReferences[index] != null && levelReferences[index].RuntimeKeyIsValid();
+
+        public async UniTask<LevelGameData> GetLevelAsync(int index, CancellationToken cancellationToken = default)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (index < 0 || index >= levelReferences.Count)
                 throw new ArgumentOutOfRangeException(nameof(index), index, "Level index is outside the database.");
 
@@ -29,7 +35,7 @@ namespace LoopMaster.Scripts.Level
             var handle = Addressables.LoadAssetAsync<TextAsset>(reference.RuntimeKey);
             try
             {
-                var asset = await handle;
+                var asset = await handle.ToUniTask(cancellationToken: cancellationToken);
                 if (asset == null)
                     throw new InvalidOperationException($"Level {index} did not load a TextAsset.");
 
@@ -46,7 +52,7 @@ namespace LoopMaster.Scripts.Level
         [ContextMenu("Add Level File")]
         private void AddLevelFile()
         {
-            const string folderPath = "Assets/LoopMaster/Levels";
+            const string folderPath = "Assets/LoopMaster/Development/Levels";
             const string filePrefix = "level_";
             var guids = AssetDatabase.FindAssets("t:TextAsset", new[] { folderPath });
             var levels = new List<(int Number, string Guid)>(guids.Length);
