@@ -31,7 +31,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
 
         [SerializeField] private Boxs.Box boxPrefab;
         [SerializeField] private Transform parentTransform;
-        [SerializeField] private Vector3 firstCubePosition = new Vector3(0, 0, 0.792f);
+        // [SerializeField] private Vector3 firstCubePosition = new Vector3(0, 0, 0.792f);
         [SerializeField] private Vector3 cubeStep = new Vector3(0, 0, .792f);
         [SerializeField] private Transform pathSectionPrefab;
         [SerializeField] private GameRoad roadPrefab;
@@ -62,17 +62,22 @@ namespace LoopMaster.Development.Scripts.Game.Map
         public event Action Cleared;
 
         public Vector3 GetCubeLocalPosition(int slot, int size = 1) =>
-            firstCubePosition + cubeStep * (slot + (size - 1) * .5f);
+            // firstCubePosition + cubeStep * slot ;
+            cubeStep * slot;
 
         public Vector3 GetCubeWorldPosition(Boxs.Box box, int slot, int size = 1) =>
-            box.transform.TransformPoint(GetCubeLocalPosition(slot, size));
+            GetCubeCoordinateTransform(box).TransformPoint(GetCubeLocalPosition(slot, size));
 
         public Vector3 GetFilledCubeWorldPosition(Boxs.Box box, Cube cube) =>
-            box.transform.TransformPoint(GetCubeLocalPosition(cube.SlotIndex) - cubeStep * ((1 - cube.FillRatio) * .5f));
+            GetCubeCoordinateTransform(box).TransformPoint(
+                GetCubeLocalPosition(cube.SlotIndex) - cubeStep * ((1 - cube.FillRatio) * .5f));
 
         public Vector3 GetSliceWorldPosition(Boxs.Box box, int sliceSlot) =>
-            box.transform.TransformPoint(GetCubeLocalPosition(sliceSlot / Slice.PerCube) +
+            GetCubeCoordinateTransform(box).TransformPoint(GetCubeLocalPosition(sliceSlot / Slice.PerCube) +
                 cubeStep * ((sliceSlot % Slice.PerCube + .5f) / Slice.PerCube - .5f));
+
+        private Transform GetCubeCoordinateTransform(Boxs.Box box) =>
+            box.CubeParent != null ? box.CubeParent : box.transform;
 
         // Gameplay takes ownership after a successful bind. Preview keeps ownership here.
         internal void TransferCubeOwnershipToSession() => _builtCubes.Clear();
@@ -195,8 +200,8 @@ namespace LoopMaster.Development.Scripts.Game.Map
             {
                 if (_cubeFactory == null)
                     throw new InvalidOperationException("MapBuilder requires an injected ICubeFactory.");
-                if (!math.all(math.isfinite((float3)firstCubePosition)) || !math.all(math.isfinite((float3)cubeStep)))
-                    throw new InvalidOperationException("Cube layout must be finite.");
+                // if (!math.all(math.isfinite((float3)firstCubePosition)) || !math.all(math.isfinite((float3)cubeStep)))
+                //     throw new InvalidOperationException("Cube layout must be finite.");
             }
             return cubeCount;
         }
@@ -307,8 +312,10 @@ namespace LoopMaster.Development.Scripts.Game.Map
                 cube.Initialize(data.Cubes[i], this);
                 cube.Box = box;
                 var cubeTransform = cube.transform;
-                cubeTransform.SetParent(box.CubeParent != null ? box.CubeParent : boxTransform, false);
-                cubeTransform.SetPositionAndRotation(boxTransform.TransformPoint(GetCubeLocalPosition(i)), boxTransform.rotation);
+                cubeTransform.SetParent(box.CubeParent);
+                cubeTransform.localPosition = Vector3.zero;
+                // cubeTransform.SetPositionAndRotation(boxTransform.TransformPoint(GetCubeLocalPosition(i)), boxTransform.rotation);
+                cubeTransform.localPosition = GetCubeLocalPosition(i);
                 box.Cubes.Add(cube);
             }
         }

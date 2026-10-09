@@ -13,6 +13,7 @@ namespace LoopMaster.Development.Scripts.Game
     {
         public const int PerCube = 10;
         [SerializeField] private MeshRenderer meshRenderer;
+        [SerializeField] private float offsetY = 0.45f;
         public Transform CachedTransform { get; private set; }
         public int Type { get; private set; }
         public int ColorId => Type > 200 ? Type - 200 : Type > 100 ? Type - 100 : Type;
@@ -85,7 +86,7 @@ namespace LoopMaster.Development.Scripts.Game
         {
             if (Location == SliceLocation.Inactive) return;
             Path.GetPose(Distance, out Vector3 position, out Vector3 tangent);
-            Vector3 localPosition = position + Vector3.up;
+            Vector3 localPosition = position + Vector3.up * offsetY;
             tangent.y = 0;
             Quaternion localRotation = tangent.sqrMagnitude > .00001f
                 ? Quaternion.LookRotation(tangent, Vector3.up) : Quaternion.identity;
