@@ -27,8 +27,8 @@ namespace LoopMaster.DI
         [SerializeField] private CubeInstaller cubeInstaller;
         [SerializeField] private BoxInstaller boxInstaller;
         [SerializeField] private GameplayEntryPoint entryPoint;
-        [SerializeField] private LayerMask gameplayInputLayers = Physics.DefaultRaycastLayers;
-        [SerializeField] private float gameplayRaycastDistance = 1000f;
+        // [SerializeField] private LayerMask gameplayInputLayers = Physics.DefaultRaycastLayers;
+        // [SerializeField] private float gameplayRaycastDistance = 1000f;
         private bool _playTest;
         protected override void Awake()
         {
@@ -48,7 +48,7 @@ namespace LoopMaster.DI
         protected override void Configure(IContainerBuilder builder)
         {
             builder.RegisterInstance(mainCamera);
-            builder.RegisterInstance(new GameplayInputSettings(gameplayInputLayers.value, gameplayRaycastDistance));
+            // builder.RegisterInstance(new GameplayInputSettings(gameplayInputLayers.value, gameplayRaycastDistance));
             builder.RegisterModuleInstallerAsset(boxInstaller);
             builder.RegisterModuleInstallerAsset(cubeInstaller);
             builder.RegisterInstance(levelDatabase);

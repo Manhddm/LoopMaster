@@ -25,7 +25,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
         private readonly PuzzleSession _session;
         private IDisposable _touchSubscription;
         private readonly GameStateMachine _machine;
-        private readonly GameplayInputSettings _inputSettings;
+        // private readonly GameplayInputSettings _inputSettings;
         private readonly RaycastHit[] _inputHits = new RaycastHit[128];
         private readonly List<CubeFinish> _finishViews = new();
         private Cube _feedbackCube;
@@ -35,7 +35,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
 
         public BoardController(MapBuilder mapBuilder, ITouch touch, Camera camera,
             PuzzleSession session, ICubeFinishFactory cubeFinishFactory,
-            GameStateMachine machine = null, GameplayInputSettings inputSettings = null)
+            GameStateMachine machine = null)
         {
             _mapBuilder = mapBuilder;
             _touch = touch;
@@ -43,7 +43,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
             _session = session;
             _cubeFinishFactory = cubeFinishFactory;
             _machine = machine;
-            _inputSettings = inputSettings ?? new GameplayInputSettings();
+            // _inputSettings = inputSettings ?? new GameplayInputSettings();
         }
 
         public void Start()
@@ -143,8 +143,8 @@ namespace LoopMaster.Development.Scripts.Game.Map
         {
             RefreshInputState();
             if (!_touch.IsActive || _camera == null) return;
-            int hitCount = Physics.RaycastNonAlloc(_camera.ScreenPointToRay(position), _inputHits,
-                _inputSettings.RaycastDistance, _inputSettings.LayerMask, QueryTriggerInteraction.Ignore);
+            int hitCount = Physics.RaycastNonAlloc(_camera.ScreenPointToRay(position), _inputHits);
+                // _inputSettings.RaycastDistance, _inputSettings.LayerMask, QueryTriggerInteraction.Ignore);
             Cube cube = null;
             Boxs.Box boxView = null;
             float cubeDistance = float.MaxValue, boxDistance = float.MaxValue;
