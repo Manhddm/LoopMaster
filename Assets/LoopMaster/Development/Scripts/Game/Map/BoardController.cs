@@ -145,33 +145,15 @@ namespace LoopMaster.Development.Scripts.Game.Map
             if (!_touch.IsActive || _camera == null) return;
             int hitCount = Physics.RaycastNonAlloc(_camera.ScreenPointToRay(position), _inputHits);
                 // _inputSettings.RaycastDistance, _inputSettings.LayerMask, QueryTriggerInteraction.Ignore);
-            Cube cube = null;
+            // Cube cube = null;
             Boxs.Box boxView = null;
             float cubeDistance = float.MaxValue, boxDistance = float.MaxValue;
             for (int i = 0; i < hitCount; i++)
             {
                 var hit = _inputHits[i];
-                var candidate = hit.collider.GetComponentInParent<Cube>();
-                if (candidate != null && candidate.Box != null && hit.distance < cubeDistance)
-                { cube = candidate; cubeDistance = hit.distance; }
                 var candidateBox = hit.collider.GetComponentInParent<Boxs.Box>();
                 if (candidateBox != null && candidateBox.Path != null && hit.distance < boxDistance)
                 { boxView = candidateBox; boxDistance = hit.distance; }
-            }
-            // A coarse box collider surrounds the stack. Prefer the actual cube under the pointer.
-            if (cube != null)
-            {
-                var box = cube.Box;
-                if (box == null) return;
-                for (int i = box.Count - 1; i >= 0; i--)
-                {
-                    var exposed = box.Cubes[i];
-                    if (exposed.ColorId != cube.ColorId || exposed.IsSecret.Value || exposed.IsFixed ||
-                        exposed.NumLock > 0 || exposed.GroupKeyId != 0 || exposed.Type > 200)
-                    { Reject(box, MoveResult.HiddenOrFixed); return; }
-                    if (exposed == cube) { TrySend(box); return; }
-                }
-                return;
             }
             if (boxView != null && boxView.Path != null) TrySend(boxView);
         }

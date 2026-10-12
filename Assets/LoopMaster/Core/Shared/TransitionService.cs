@@ -139,11 +139,11 @@ namespace LoopMaster.Core.Shared
         }
         
         // public async UniTask<GameplayPresenter> ShowCampaignScreen(string callLocation, int level, LevelType levelType)
-        public async UniTask<GameplayPresenter> ShowCampaignScreen(int level, LevelType levelType)
+        public async UniTask<GameplayPresenter> ShowCampaignScreen(int level, LevelType levelType, int capacity, int maxCapacity)
         {
             var presenter = await ShowScreenPresenterAsync<GameplayPresenter, GameplayScreen, GameplayScreenState>(
                 "GameplayScreen",
-                modal => new GameplayPresenter(modal, level, levelType),
+                modal => new GameplayPresenter(modal, level, levelType, capacity, maxCapacity),
                 isStack: false
             );
             return presenter;

@@ -2580,6 +2580,8 @@ MonoBehaviour:
     _popEnterAnimations: []
     _popExitAnimations: []
   textCurrentLevel: {fileID: 114024252914577434}
+  textCapacity: {fileID: 114092105871539913}
+  progressBar: {fileID: 0}
 --- !u!1 &1709867586078768
 GameObject:
   m_ObjectHideFlags: 0

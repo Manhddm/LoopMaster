@@ -3,6 +3,7 @@ using LoopMaster.Core.Domain;
 using LoopMaster.Core.Shared;
 using LoopMaster.Development.Scripts.Game.Map;
 using VContainer;
+
 namespace LoopMaster.Development.Scripts.Game.GameFMS.State
 {
     public sealed class LoadingShowState : BaseGameState
@@ -10,6 +11,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
         [Inject] private TransitionService _transitionService;
         [Inject] private PuzzleSession _puzzleSession;
         [Inject] private MapBuilder _mapBuilder;
+
         public LoadingShowState(GameStateMachine machine, GameContext context) : base(machine, context)
         {
             machine.Configure(GameState.LoadingShown)
@@ -17,6 +19,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
                 .OnEntry(OnEntry)
                 .Permit(GameCommand.WaitForInput, GameState.Loaded);
         }
+
         private void OnActivate()
         {
             OnActivateAsync().Forget();
@@ -38,11 +41,13 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
             // _matchController.Initialize(Context.MapSolver);
             ShowCampaignScreenAndInitialize().Forget();
         }
+
         private async UniTask ShowCampaignScreenAndInitialize()
         {
             BuildMap();
             var gamePresenter =
-                await _transitionService.ShowCampaignScreen(Context.CurrentLevel.Value, Context.CurrentLevelType.Value);
+                await _transitionService.ShowCampaignScreen(Context.CurrentLevel.Value, Context.CurrentLevelType.Value,
+                    0, Context.LevelGameData.PathLength);
             Context.GameplayPresenter = gamePresenter;
             StateMachine.Fire(GameCommand.WaitForInput);
         }

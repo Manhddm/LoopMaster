@@ -19,7 +19,8 @@ namespace LoopMaster.Development.Scripts.UI.Gameplay
         
         
         
-        public GameplayPresenter(GameplayScreen view, int currentLevel, LevelType levelType) : base(view)
+        public GameplayPresenter(GameplayScreen view, int currentLevel, LevelType levelType,
+        int capacity, int maxCapacity) : base(view)
         {
             _currentLevel = currentLevel;
             _levelType = levelType;
