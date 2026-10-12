@@ -91,31 +91,28 @@ namespace LoopMaster.Development.Scripts.Game.Map
             _boxLockFactory = boxLockFactory;
         }
         
-        [Button]
-        public void Build(int level = 1) => BuildAsync(level).Forget();
-        
 
-        public async UniTask BuildAsync(int level = 1, CancellationToken cancellationToken = default)
-        {
-            if (_isBuilding)
-                return;
-            if (_levelDatabase == null)
-                throw new InvalidOperationException("MapBuilder requires an injected LevelDatabase.");
+        // public async UniTask BuildAsync(int level = 1, CancellationToken cancellationToken = default)
+        // {
+        //     if (_isBuilding)
+        //         return;
+        //     if (_levelDatabase == null)
+        //         throw new InvalidOperationException("MapBuilder requires an injected LevelDatabase.");
+        //
+        //     _isBuilding = true;
+        //     try
+        //     {
+        //         var levelData = await _levelDatabase.GetLevelAsync(level);
+        //         cancellationToken.ThrowIfCancellationRequested();
+        //         BuildFromData(levelData);
+        //     }
+        //     finally
+        //     {
+        //         _isBuilding = false;
+        //     }
+        // }
 
-            _isBuilding = true;
-            try
-            {
-                var levelData = await _levelDatabase.GetLevelAsync(level);
-                cancellationToken.ThrowIfCancellationRequested();
-                BuildFromData(levelData);
-            }
-            finally
-            {
-                _isBuilding = false;
-            }
-        }
-
-        public void BuildFromJson(LevelGameData levelGameData) => BuildFromData(levelGameData);
+        // public void BuildFromJson(LevelGameData levelGameData) => BuildFromData(levelGameData);
 
         public void BuildFromData(LevelGameData levelData)
         {

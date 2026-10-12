@@ -8,7 +8,6 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS
         private readonly GameStateMachine _stateMachine;
         private readonly GameContext _gameContext;
         public GameContext Context => _gameContext;
-
         public GameStateController(GameStateMachine stateMachine, GameContext gameContext)
         {
             Debug.Log($"create state machine");
@@ -26,6 +25,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS
             {
                 Debug.Log($"{transition.Source} + {transition.Trigger} => {transition.Destination}");
             });
+            // map.Initialize();
             Context.LevelGameData = map;
             _stateMachine.Activate();
         }

@@ -10,6 +10,7 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
         [SerializeField] private UnityEngine.Animation animation;
         [SerializeField] private float timeToUnlock;
         public int ColorId { get; set; }
+        private bool _isUnlocking;
 
         public void SetMaterialLock(Material material)
         {
@@ -18,7 +19,9 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
 
         public async UniTaskVoid UnlockBox()
         {
-            animation.Play();
+            if (_isUnlocking) return;
+            _isUnlocking = true;
+            if (animation != null) animation.Play();
             try
             {
                 await UniTask.Delay(TimeSpan.FromSeconds(timeToUnlock),

@@ -23,7 +23,7 @@ namespace LoopMaster.Development.Scripts.Game.Factory.Path
                     throw new FormatException("Path contains an invalid control point.");
             }
 
-            bool closed = path.IsCircle == 1;
+            bool closed = path.IsCircle == 1 || path.ControlPoints[0].Position ==  path.ControlPoints[^1].Position;
             bool repeatedEnd = closed &&
                 (points[0].Position - points[points.Count - 1].Position).sqrMagnitude < 1e-10f;
             int count = repeatedEnd ? points.Count - 1 : points.Count;

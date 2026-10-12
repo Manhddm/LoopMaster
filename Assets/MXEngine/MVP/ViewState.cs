@@ -1,19 +1,21 @@
-using System;
+﻿using System;
 
-namespace MXEngine.MVP
+namespace MXEngine.MXEngine.MVP
 {
     public class ViewState : IDisposable
     {
         private bool _disposed;
+
         public void Dispose()
         {
-            if (_disposed) return;
-
-            _disposed = true;
-            OnDispose();
+            if (!_disposed)
+            {
+                InternalDispose();
+                _disposed = true;
+            }
         }
 
-        protected virtual void OnDispose()
+        protected virtual void InternalDispose()
         {
         }
     }

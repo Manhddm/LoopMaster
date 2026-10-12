@@ -1,24 +1,36 @@
-# Luật core của prototype
+# Luật core gameplay hiện tại
 
-Nguồn reference: `D:/BuildGame/LoopMaster/ExportedProject/Assets/Scripts/Assembly-CSharp`. Asset/config và level là bằng chứng về dữ liệu; những thân hàm `Unsupported` không chứng minh luật chạy.
+Tài liệu này mô tả behavior của code hiện tại, không khẳng định khôi phục đầy đủ luật game gốc. Dữ liệu/export chỉ chứng
+minh schema và cấu hình; thân hàm `Unsupported` không chứng minh gameplay.
 
-| Luật | Bằng chứng / trạng thái | Kiểm chứng prototype |
-|---|---|---|
-| 10 slice/cube; khay Normal có 4 cube | Hằng số `GameData.SliceCountPerGroup`, `NormalCubeCapacity` | Level 1: 200 slice; đủ 40 slice cùng màu hoàn tất một khay |
-| Palette 1 đỏ, 2 xanh dương, 3 vàng, 4 xanh lá, 5 tím… | Mảng CubeColors trong exported `GameAssetsConfig.asset` | Wrapper gán đủ 14 material/icon theo ID |
-| Box → slice → loop → box | Cấu trúc `BoxInfo.PopupSlice/PushSlice`, `SliceInfo.SourceBox/Type/PathIndex`, controller | Model commit chuyển giao; view chỉ nội suy vị trí |
-| Lấy cuối `c[]`, gửi cả nhóm màu liên tiếp nhìn thấy | Luật prototype; chưa xác nhận toàn bộ thân hàm gốc | Không đủ capacity: từ chối cả nhóm, không thay trạng thái |
-| Khay rỗng/cùng màu đầu nhận; không nhận slice do chính nó gửi | Luật prototype | Bảo toàn tổng slice; Level 1 có lời giải |
-| Box có pending emission không nhận/gửi tiếp | Luật prototype, tránh xung đột chuyển giao | Bấm lại khi pending bị từ chối; reservation giữ chỗ ngay khi gửi |
-| Capacity loop = `l × 10` | Diễn giải prototype, cần đối chiếu bản game chạy | Level 1 l=5 → 50; Level 10 l=6 → 60; reservation không vượt giới hạn |
-| Hoàn tất khi 4 cube đầy cùng màu; xóa 40 slice, mở khóa cùng màu | Luật prototype; color-lock flag/màu có trong JSON | Real controller thắng Level 1 và mở lock blue |
-| Secret lộ khi trở thành đầu khay sau lệnh gửi | Luật prototype; flag `s` xác nhận ở dữ liệu | Undo khôi phục secret trước lệnh |
-| Enter-only nhận được nhưng không gửi | Ý nghĩa flag và asset reference; điều kiện chi tiết chưa khôi phục | Khay enter-only rỗng Level 1 được nạp; gửi bị từ chối |
-| Single dùng capacity 4; mesh kéo dài ở wrapper | Chọn cho prototype để giữ đủ dữ liệu; khác biệt Single gốc còn thiếu | Không bỏ cube khỏi JSON; collider/view đủ 4 vị trí |
-| Port là điểm loop gần pose khay + forward 1.75 | Luật dựng scene, `i/iv2` vẫn giữ trong DTO | Nạp được catalog; giữ nguyên pose XZ và hướng khay |
-| Loop đầy chưa đủ gây thua | Luật prototype | Fixture đầy còn receiver vẫn drain; deadlock không receiver/action/pending thì thua |
-| Thắng khi toàn bộ slice đã hoàn tất, không còn reservation | Luật prototype | Level 1: Completed=5, Cleared=200, Occupied=0 |
-| Undo một lệnh gửi gần nhất | Snapshot cả pending, slot, cube, secret, lock, progress | Undo trong Play Mode khôi phục cả slice đang chạy |
-| Speed x3 đổi tốc độ tick, pause dừng commit | Luật flow prototype | Pause giữ model; cùng thứ tự cập nhật khi đổi tốc độ |
+Các dòng cũ về từ chối toàn bộ nhóm khi thiếu capacity, secret reveal, undo và speed x3 đã không khớp với session trước
+refactor. Refactor giữ behavior của code; tài liệu được sửa theo behavior đó.
 
-`PuzzleSession` là nguồn trạng thái duy nhất. Slice pool và buffer slot/movement được tạo khi load; tick không dùng LINQ, coroutine hoặc tạo danh sách mới. GC của UI/audio/rendering chưa được profile toàn bộ.
+| Luật                  | Behavior được giữ                                                                                                              |
+|-----------------------|--------------------------------------------------------------------------------------------------------------------------------|
+| Đơn vị                | 10 slice/cube; Normal 4 cube, Long 6 cube; Single dùng 4 nhưng bị đánh dấu unsupported                                         |
+| Chọn nhóm             | Lấy từ cuối stack, cùng màu liên tiếp; dừng ở secret/fixed/number lock/group/surprise                                          |
+| Giới hạn đích         | Gửi tối đa `min(groupSlices, nearestReceiver.AvailableSlices)`; phần dư ở lại nguồn                                            |
+| Không có đích phù hợp | Vẫn được gửi cả nhóm lên path nếu path đủ capacity                                                                             |
+| Giới hạn path         | `PathLength × 10`; từ chối atomically nếu batch được chọn vượt `Available`                                                     |
+| Reservation path      | Giữ chỗ cả batch ngay lúc gửi; gồm pending và slice đang bay ra                                                                |
+| Reservation box       | Giữ chỗ khi `BeginReceive` được đặt lịch, trước khi nội suy nhận kết thúc                                                      |
+| Box rỗng              | Reservation đầu tiên chốt màu nhận; các slice màu khác không được xen vào                                                      |
+| Box đang gửi/nhận     | Emission đang hoạt động chặn gửi/nhận; reservation nhận chặn gửi tiếp                                                          |
+| Color lock            | Chặn gửi và completion; code hiện tại vẫn cho nhận. Completion cùng màu mở lock trong PuzzleSession; router chỉ chạy hiệu ứng                                |
+| Tự nhận               | Được nhận slice do mình gửi kể cả trong vòng đầu tiên                                            |
+| Emission gate         | Một batch/path theo thứ tự lệnh; upstream giữ spacing, downstream tiếp tục; mở gate khi hết pending và flight                  |
+| Chuyển động           | Speed 3, spacing 0.15, emission 0.25 s, receiving 0.5 s; giữ substep và interpolation hiện tại                                 |
+| Open spline           | Gameplay vẫn wrap theo chiều dài, như trước refactor                                                                           |
+| Port                  | Project `Position + rotation × forward × 1.75`; giữ nguyên `PathIndex/PathIndexV2` trong DTO                                   |
+| Reassembly            | Slice commit theo thứ tự buffer hiện tại; cube đầy 10 slice rồi mới tạo cube tiếp theo                                         |
+| Completion            | Box đầy cùng màu, không reservation và không bị lock/unsupported/secret/group/surprise; ghi `CompletedUnits`, trả cube về pool |
+| Thắng                 | `CompletedUnits == TotalUnits`                                                                                                 |
+| Thua | Path đầy, hết pending/emitting/receiving và không có drain/action; chỉ tắt failure detection khi có mechanic ngoài phạm vi |
+| Pause | FSM Paused dừng simulation và input; retry/exit clear actor, reference/counter/reservation và reset FSM |
+| Chưa hỗ trợ | Undo, speed x3, Single, number/multi/adjacent lock, linked/group, cover, surprise và port index gốc chưa được xác minh |
+
+`Box`, `Cube`, `Slice` là nguồn trạng thái của từng actor. `PuzzleSession` giữ trạng thái chung của màn chơi và điều
+phối traffic. Xem [kiến trúc và kiểm chứng](Docs/CORE_GAMEPLAY.md).
+
+Secret được reveal khi cube trở thành trên cùng lúc bind hoặc lấy hết cube phía trên. Secret không còn là mechanic unsupported. Vòng đời load/retry/next/pause xem [GAMEPLAY_LIFECYCLE.md](Docs/GAMEPLAY_LIFECYCLE.md).

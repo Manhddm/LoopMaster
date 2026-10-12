@@ -31,9 +31,9 @@ namespace LoopMaster.Scripts.Input
 
         private Pointer ResolveNewPointer()
         {
-            if (Touchscreen.current != null && Touchscreen.current.press.wasPressedThisFrame)
+            if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.wasPressedThisFrame)
                 return Touchscreen.current;
-            if (Mouse.current != null && Mouse.current.press.wasPressedThisFrame)
+            if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame)
                 return Mouse.current;
             return null;
         }
