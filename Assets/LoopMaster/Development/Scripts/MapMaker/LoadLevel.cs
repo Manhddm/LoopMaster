@@ -133,6 +133,9 @@ namespace LoopMaster.Development.Scripts.MapMaker
 #endif
         
 
+        [Button("Load Level")]
+        public void LoadCurrentLevel() => LoadLevelByIndex(levelIndex);
+
         private void LoadLevelByIndex(int index)
         {
             LoadAsync(index, ++_loadVersion).Forget();

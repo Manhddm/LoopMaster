@@ -1,19 +1,88 @@
 using Stateless;
 using LoopMaster.Core.Domain;
+using LoopMaster.Development.Scripts.Input;
+using R3;
+using UnityEngine;
 
 namespace LoopMaster.Development.Scripts.Game.GameFMS.State
 {
     public class StartedState : BaseGameState
     {
-        public StartedState(GameStateMachine stateMachine, GameContext context, PuzzleSession session) : base(stateMachine, context)
+        private readonly ITouch _touchInput;
+        private readonly PuzzleSession _session;
+        
+        private DisposableBag _bag;
+        public StartedState(GameStateMachine stateMachine, GameContext context, ITouch touchInput, PuzzleSession session) : base(stateMachine, context)
         {
+            _touchInput = touchInput;
+            _session = session;
+            session.WonCommand.Subscribe(WinAndTakeOut).AddTo(ref _bag);
             stateMachine.Configure(GameState.Started)
-                .OnEntry(() => session.IsPaused = false)
+                .OnEntryFrom(GameCommand.Start, OnEntryFromStart, "StartedState OnEntryFromStart")
+                .OnEntryFrom(GameCommand.Resume, OnEntryFromResume, "StartedState OnEntryFromResume")
+                // .OnEntryFrom(Context.ChooseBoosterTrigger, OnEntryBoughtBooster,
+                //     "StartedState OnEntryBoughtBooster")
+                // .OnEntryFrom(Context.ReviveTrigger, OnEntryFromRevive, "StartedState OnEntryFromRevive")
+                .OnExit(OnExit)
                 .Permit(GameCommand.Pause, GameState.Paused)
-                .Permit(GameCommand.Win, GameState.Won)
+                .Permit(GameCommand.End, GameState.Ended)
                 .Permit(GameCommand.Lose, GameState.Lost)
-                .Permit(GameCommand.Load, GameState.LoadingShown)
-                .Permit(GameCommand.Exit, GameState.Ended);
+                .Permit(GameCommand.Win, GameState.Won)
+                .Permit(GameCommand.ChooseBooster, GameState.UsedBooster)
+                .Permit(GameCommand.BuyBooster, GameState.BoughtBooster);
+        }
+        private void OnEntryFromStart()
+        {
+            Debug.Log("StartedState OnEntryFromStart");
+            // _unityEventUseCase.ApplicationPauseCommand
+            //                   .Where(_ => Context.CanSuspend)
+            //                   .Subscribe(HandleApplicationPause)
+            //                   .AddTo(ref _bag);
+            // Context.ScreenPresenter.SetBoosterGroupActive(true);
+            // CountDown();
+            // if (Context.PreBooster.Contains(BoosterType.ExtraTime)) 
+            //     Context.GameTime.Value += GameConfig.EXTRA_TIME_PRE_BOOSTER;
+            
+            // if (!Context.IsLevelReplay)
+            // {
+            //     SpendEnergy().Forget();
+            // }
+
+            // SpendPreBoosters().Forget();
+            _touchInput.IsActive = true;
+            // _boardController.GameplayHintsEnabled.Value = true;
+            // if (!Context.IsLevelReplay)
+            // {
+            // _publisher.PublishAsync(new StartLevelCommand());    
+            // }
+            // _suspendUseCase.ClearModel();
+            // Context.GameStopwatch.Start();
+        }
+        private void OnEntryFromResume()
+        {
+            // CountDown();
+            _touchInput.IsActive = true;
+            // Context.GameStopwatch.Start();
+        }
+        private void OnEntryFromRevive(int reviveCount)
+        {
+            // Context.CanSuspend = false;
+            // Context.GameTime.Value += reviveSeconds;
+            // CountDown();
+            _touchInput.IsActive = true;
+            // Context.GameStopwatch.Start();
+        }
+
+        private void WinAndTakeOut(bool isWin)
+        {
+            StateMachine.Fire(GameCommand.Win);
+        }
+        private void OnExit()
+        {
+            Debug.Log("StartedState OnExit");
+            // _motionHandle.TryCancel();
+            _touchInput.IsActive = false;
+            // AudioManager.StopAllMusic();
         }
     }
 }

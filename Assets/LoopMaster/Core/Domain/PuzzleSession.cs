@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using LoopMaster.Core.Actor.Path;
 using LoopMaster.Core.Data;
 using LoopMaster.Development.Scripts.Game.Command;
+using R3;
 using UnityEngine;
 using VContainer;
 using VitalRouter;
@@ -56,6 +57,7 @@ namespace LoopMaster.Core.Domain
         public bool HasUnsupportedRules { get; private set; }
         public bool IsPaused { get; set; }
         public event Action<PuzzleState> StateChanged;
+        public ReactiveCommand<bool> WonCommand { get; } = new ReactiveCommand<bool>();
 
         public void Initialize(LevelGameData level, PathRuntime[] paths, BoxRoute[] routes, IReadOnlyList<Box> boxes, MapBuilder layout = null)
         {
@@ -499,6 +501,7 @@ namespace LoopMaster.Core.Domain
         {
             if (State == state) return;
             State = state;
+            WonCommand.Execute(state == PuzzleState.Won);
             StateChanged?.Invoke(state);
         }
 

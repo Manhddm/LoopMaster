@@ -1,12 +1,14 @@
 using System;
 using LoopMaster.Core.Data;
 using LoopMaster.Core.Domain;
+using LoopMaster.Development.Scripts.UI.Gameplay;
 using R3;
 
 namespace LoopMaster.Development.Scripts.Game.GameFMS
 {
     public class GameContext : IDisposable
     {
+        public GameplayPresenter GameplayPresenter { get; set; }
         public ReactiveProperty<int> CurrentLevel { get; } = new();
         public ReactiveProperty<LevelType> CurrentLevelType { get; } = new();
         public LevelGameData LevelGameData { get; set; }

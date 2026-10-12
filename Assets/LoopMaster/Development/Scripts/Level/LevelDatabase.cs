@@ -31,6 +31,18 @@ namespace LoopMaster.Scripts.Level
             if (reference == null || !reference.RuntimeKeyIsValid())
                 throw new InvalidOperationException($"Level {index} has no valid asset reference.");
 
+#if UNITY_EDITOR
+            if (!Application.isPlaying)
+            {
+                var assetPath = AssetDatabase.GUIDToAssetPath(reference.AssetGUID);
+                var textAsset = AssetDatabase.LoadAssetAtPath<TextAsset>(assetPath);
+                if (textAsset == null)
+                    throw new InvalidOperationException($"Level {index} did not load a TextAsset at '{assetPath}'.");
+
+                return LevelGameData.Parse(textAsset.text);
+            }
+#endif
+
             // Own the handle locally so concurrent loads do not share AssetReference state.
             var handle = Addressables.LoadAssetAsync<TextAsset>(reference.RuntimeKey);
             try

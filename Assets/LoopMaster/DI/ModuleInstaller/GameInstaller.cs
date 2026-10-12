@@ -10,17 +10,29 @@ namespace LoopMaster.DI.ModuleInstaller
     {
         public void Register(IContainerBuilder builder)
         {
-            builder.RegisterInstance(new GameStateMachine(GameState.Ended, FiringMode.Queued))
-                .AsSelf().As<StateMachine<GameState, GameCommand>>();
-            builder.RegisterInstance(new GameContext());
-            builder.Register<LoadingShowState>(Lifetime.Scoped);
-            builder.Register<LoadedState>(Lifetime.Scoped);
-            builder.Register<StartedState>(Lifetime.Scoped);
-            builder.Register<PausedState>(Lifetime.Scoped);
-            builder.Register<WonState>(Lifetime.Scoped);
-            builder.Register<LostState>(Lifetime.Scoped);
-            builder.Register<EndedState>(Lifetime.Scoped);
-            builder.RegisterSelfAsEntryPoint<GameStateController>(Lifetime.Scoped);
+            InitializeGameStateMachineAndContext(builder);
+            builder.UseEntryPoints(Lifetime.Scoped, entryPoints =>
+            {
+                entryPoints.Add<LoadingShowState>();
+                entryPoints.Add<LoadedState>();
+                entryPoints.Add<StartedState>();
+                entryPoints.Add<PausedState>();
+                entryPoints.Add<WonState>();
+                entryPoints.Add<LostState>();
+                entryPoints.Add<EndedState>();
+                // entryPoints.Add<BoughtBoosterState>();
+                // entryPoints.Add<ChoseBoosterState>();
+                // entryPoints.Add<TutorialState>();
+            });
+            builder.Register<GameStateController>(Lifetime.Scoped);
+        }
+
+        private void InitializeGameStateMachineAndContext(IContainerBuilder builder)
+        {
+            var gameStateMachine = new GameStateMachine(GameState.LoadingShown);
+            var gameContext = new GameContext();
+            builder.RegisterInstance(gameStateMachine);
+            builder.RegisterInstance(gameContext);
         }
     }
 }
