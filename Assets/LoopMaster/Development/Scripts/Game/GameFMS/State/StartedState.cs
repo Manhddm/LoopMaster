@@ -79,6 +79,10 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
             {
                 StateMachine.Fire(GameCommand.Win);
             }
+            else if (_session.State == PuzzleState.Failed && StateMachine.State == GameState.Started)
+            {
+                StateMachine.Fire(GameCommand.Lose);
+            }
         }
         private void OnExit()
         {

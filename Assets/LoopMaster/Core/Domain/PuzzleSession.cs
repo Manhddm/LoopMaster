@@ -19,9 +19,11 @@ namespace LoopMaster.Core.Domain
     public enum PuzzleState { Empty, Playing, Won, Failed }
     public enum MoveResult { Accepted, NotPlaying, InvalidBox, Blocked, HiddenOrFixed, PathFull }
 
-    /// <summary>Coordinates transfers and path traffic using the actors themselves. Buffers are allocated at load.</summary>
+    /// <summary>Điều phối việc chuyển lát giữa các khay và chuyển động trên ray; cấp phát bộ đệm khi tải màn.</summary>
     public sealed class PuzzleSession
     {
+        #region Dữ liệu và trạng thái
+
         public const float PathSpeed = 3f;
         public const float ReceiveDuration = 0.5f;
         public const float SliceSpacing = .15f;
@@ -50,7 +52,7 @@ namespace LoopMaster.Core.Domain
         public ReadOnlySpan<Box> Boxes => _boxes;
         public ReadOnlySpan<PathRuntime> Paths => _paths;
         public PuzzleState State { get; private set; }
-        // Path occupancy and total/completed units are measured in slices.
+        // Các bộ đếm trên ray và tiến độ màn đều tính theo lát, không tính theo khối.
         public int TotalUnits { get; private set; }
         public int CompletedUnits { get; private set; }
         public int CompletedBoxes { get; private set; }
@@ -59,8 +61,13 @@ namespace LoopMaster.Core.Domain
         public event Action<PuzzleState> StateChanged;
         public ReactiveCommand<bool> WonCommand { get; } = new ReactiveCommand<bool>();
 
+        #endregion
+
+        #region Khởi tạo màn và lệnh từ bên ngoài
+
         public void Initialize(LevelGameData level, PathRuntime[] paths, BoxRoute[] routes, IReadOnlyList<Box> boxes, MapBuilder layout = null)
         {
+            // Kiểm tra dữ liệu trước khi nhận quyền sở hữu các khay và tạo lát dùng cho màn này.
             if (level?.Boxes == null || level.Boxes.Count == 0 || paths == null || paths.Length == 0 ||
                 routes == null || routes.Length != level.Boxes.Count || boxes == null || boxes.Count != level.Boxes.Count)
                 throw new ArgumentException("Session requires boxes, paths and a route for every box.");
@@ -79,7 +86,7 @@ namespace LoopMaster.Core.Domain
                 int count = data.Cubes?.Count ?? 0;
                 if (boxes[i] == null || boxes[i].Count != count)
                     throw new ArgumentException("Built box does not match its level data.");
-                if (count > GetCapacity(data.BoxType)) throw new ArgumentException($"Box {i} exceeds its capacity.");
+                if (count > GetBoxCapacityInCubes(data.BoxType)) throw new ArgumentException($"Box {i} exceeds its capacity.");
                 for (int j = 0; j < count; j++)
                 {
                     var cube = data.Cubes[j];
@@ -87,7 +94,7 @@ namespace LoopMaster.Core.Domain
                         throw new ArgumentException("Invalid cube type.");
                 }
                 totalCubes = checked(totalCubes + count);
-                totalSlots = checked(totalSlots + GetCapacity(data.BoxType));
+                totalSlots = checked(totalSlots + GetBoxCapacityInCubes(data.BoxType));
             }
             int totalSlices = checked(totalCubes * Slice.PerCube);
             if (State != PuzzleState.Empty) throw new InvalidOperationException("Clear the previous session before binding a new map.");
@@ -97,7 +104,7 @@ namespace LoopMaster.Core.Domain
             _leaderGap = new float[totalSlices];
             _leaders = new int[totalSlices];
             _boxes = new Box[boxes.Count];
-            // Take ownership before prewarm can throw; bind cleanup must return every built cube.
+            // Nhận quyền sở hữu trước khi làm nóng pool; nếu lỗi, Clear vẫn trả được mọi khối đã tạo.
             for (int i = 0; i < _boxes.Length; i++) _boxes[i] = boxes[i];
             _paths = paths;
             _cubeFactory.Prewarm(Math.Max(0, Math.Min(totalSlices, totalSlots) - totalCubes));
@@ -112,8 +119,8 @@ namespace LoopMaster.Core.Domain
                     unsupported |= box.Cubes[j].NumLock != 0 ||
                         box.Cubes[j].GroupKeyId != 0 || box.Cubes[j].Type > 200;
             }
-            // Lease the prewarmed slice actors for this level. Array slots are simulation buffers,
-            // not model IDs; inactive actors are reused directly without per-frame renting/mapping.
+            // Mỗi ô trong mảng là một lát tái sử dụng, không phải ID cố định của khối.
+            // Tạo sẵn toàn bộ lát để Tick không phải thuê hoặc ánh xạ đối tượng mỗi frame.
             for (int i = 0; i < _slices.Length; i++)
             {
                 var slice = _sliceFactory.Create(1);
@@ -127,13 +134,13 @@ namespace LoopMaster.Core.Domain
             CompletedUnits = CompletedBoxes = 0;
             HasUnsupportedRules = unsupported;
             IsPaused = false;
-            SetState(PuzzleState.Playing);
-            for (int i = 0; i < _boxes.Length; i++) CheckCompletion(_boxes[i]);
-            CheckOutcome();
-            ValidateInvariantsInDevelopment();
+            ChangePuzzleState(PuzzleState.Playing);
+            for (int i = 0; i < _boxes.Length; i++) CompleteBoxesThatAreReady(_boxes[i]);
+            EvaluateWinOrLoss();
+            ValidateInvariantsInDevelopmentBuild();
         }
 
-        private int GetCapacity(BoxType type) => type == BoxType.Long ? 6 : 4;
+        private int GetBoxCapacityInCubes(BoxType type) => type == BoxType.Long ? 6 : 4;
 
         public MoveResult TrySend(int boxId)
         {
@@ -150,11 +157,11 @@ namespace LoopMaster.Core.Domain
             if (!source.CanSend) return MoveResult.Blocked;
             int groupSlices = source.GetExposedGroupSize(out int color);
             if (groupSlices == 0) return MoveResult.HiddenOrFixed;
-            var destination = FindReceiver(source.Path, source.PortDistance, color, source, float.MaxValue);
+            var destination = FindNearestBoxThatCanReceiveColor(source.Path, source.PortDistance, color, float.MaxValue);
             int amount = destination != null ? Math.Min(groupSlices, destination.AvailableSlices) : groupSlices;
             var path = source.Path;
             if (amount > path.Available) return MoveResult.PathFull;
-            // Reserve the whole batch; queued slices still belong to the source cube.
+            // Giữ chỗ trên ray cho cả nhóm ngay khi nhấn. Các lát chưa phát vẫn nằm trong khối nguồn.
             source.PendingEmission = amount;
             source.EmissionOrder = ++_emissionOrder;
             source.EmissionCooldown = 0;
@@ -165,25 +172,25 @@ namespace LoopMaster.Core.Domain
         public void Tick(float deltaTime)
         {
             if (State != PuzzleState.Playing || IsPaused || deltaTime <= 0 || float.IsNaN(deltaTime) || float.IsInfinity(deltaTime)) return;
-            // Bound movement so a slow frame cannot skip an insertion gap or reorder arrivals.
+            // Chia frame dài thành các bước nhỏ để không bỏ qua khoảng trống hoặc đảo thứ tự lát.
             while (deltaTime > 0 && State == PuzzleState.Playing)
             {
                 float step = Math.Min(deltaTime, SimulationStep);
-                TickStep(step);
+                SimulateStep(step);
                 deltaTime -= step;
             }
-            ValidateInvariantsInDevelopment();
+            ValidateInvariantsInDevelopmentBuild();
         }
 
         public void UnlockColorLock(int colorId)
         {
             if (colorId <= 0) return;
-            UnlockMatchingLocks(colorId);
-            CheckCompletion(null);
-            if (State == PuzzleState.Playing) CheckOutcome();
+            UnlockBoxesWithColor(colorId);
+            CompleteBoxesThatAreReady(null);
+            if (State == PuzzleState.Playing) EvaluateWinOrLoss();
         }
 
-        private void UnlockMatchingLocks(int colorId)
+        private void UnlockBoxesWithColor(int colorId)
         {
             for (int i = 0; i < _boxes.Length; i++)
             {
@@ -193,10 +200,24 @@ namespace LoopMaster.Core.Domain
             }
         }
 
-        private void TickStep(float deltaTime)
+        #endregion
+
+        #region Một bước mô phỏng và chuyển động trên ray
+
+        private void SimulateStep(float deltaTime)
         {
-            SelectEmissionGates();
-            // Commit earlier arrivals before scheduling new reservations.
+            SelectEmittingBoxForEachPath();
+            CommitFinishedReceivingSlices(deltaTime);
+            CalculateAllowedSliceTravel(deltaTime * PathSpeed);
+            MoveSlicesAlongPathOrBeginReceiving();
+            FinishSlicesEnteringPath(deltaTime);
+            StartNextSliceEmissionOnEachPath(deltaTime);
+            EvaluateWinOrLoss();
+        }
+
+        private void CommitFinishedReceivingSlices(float deltaTime)
+        {
+            // Chốt lát đã nhận xong trước khi tìm nơi nhận mới; khay có thể vừa mở thêm chỗ.
             for (int i = 0; i < _slices.Length; i++)
             {
                 var slice = _slices[i];
@@ -208,18 +229,22 @@ namespace LoopMaster.Core.Domain
                     box.AddReceivingCube(_cubeFactory.Create(slice.Type, _layout));
                 box.CommitSlice();
                 slice.Deactivate();
-                CheckCompletion(box);
+                CompleteBoxesThatAreReady(box);
             }
-            CalculatePathTravel(deltaTime * PathSpeed);
+        }
+
+        private void MoveSlicesAlongPathOrBeginReceiving()
+        {
+            // Lát gặp khay nhận cùng màu thì rời ray; nếu không, tiến theo khoảng đã tính.
             for (int i = 0; i < _slices.Length; i++)
             {
                 var slice = _slices[i];
                 if (slice.Location != SliceLocation.OnPath) continue;
                 var path = slice.Path;
                 float travel = _pathTravel[i];
-                var receiver = FindReceiver(slice.Path, slice.Distance, slice.ColorId,
-                    slice.Travelled < path.Length ? slice.Source : null, travel);
-                if (receiver != null) ScheduleReceive(slice, receiver);
+                var receiver = FindNearestBoxThatCanReceiveColor(slice.Path, slice.Distance, slice.ColorId,
+                    travel);
+                if (receiver != null) BeginReceivingSlice(slice, receiver);
                 else
                 {
                     if (slice.GatePassOrder != 0 && path.EmittingBox != null &&
@@ -229,24 +254,24 @@ namespace LoopMaster.Core.Domain
                     slice.Travelled += travel;
                 }
             }
-            AdvanceEmissions(deltaTime);
-            StartEmissions(deltaTime);
-            CheckOutcome();
         }
 
-        private float LimitTravelAtGate(Slice slice, float travel)
+        private float LimitSliceTravelAtEmissionGate(Slice slice, float travel)
         {
+            // Khi có khay đang phát lát, giữ các lát khác trước miệng phát một khoảng SliceSpacing.
             var path = slice.Path;
             if (path.EmittingBox == null) return travel;
             var source = path.EmittingBox;
             float toPort = path.Wrap(source.PortDistance - slice.Distance);
-            // Slices already crossing when the gate closes must finish crossing.
+            // Lát đã đi qua cổng lúc cổng đóng vẫn được tiếp tục chạy.
             if (toPort <= DistanceTolerance || slice.GatePassOrder == source.EmissionOrder) return travel;
-            return Math.Min(travel, Math.Max(0, toPort - SliceSpacing));
+            return Math.Min(travel, Math.Max(0, toPort - SliceSpacing*3));
         }
 
-        private void CalculatePathTravel(float travel)
+        private void CalculateAllowedSliceTravel(float travel)
         {
+            // _leaders[i] là lát gần nhất phía trước lát i trên cùng ray, kể cả khi qua điểm nối vòng.
+            // _pathTravel[i] bắt đầu từ tốc độ thường rồi bị giới hạn bởi cổng và khoảng cách tới leader.
             int count = 0;
             for (int i = 0; i < _slices.Length; i++)
             {
@@ -255,7 +280,7 @@ namespace LoopMaster.Core.Domain
                 if (slice.Location != SliceLocation.OnPath) { _pathTravel[i] = 0; continue; }
                 count++;
                 var path = slice.Path;
-                _pathTravel[i] = LimitTravelAtGate(slice, travel);
+                _pathTravel[i] = LimitSliceTravelAtEmissionGate(slice, travel);
                 float gap = path.Length;
                 for (int j = 0; j < _slices.Length; j++)
                 {
@@ -269,7 +294,7 @@ namespace LoopMaster.Core.Domain
                 }
                 _leaderGap[i] = Math.Max(0, gap - SliceSpacing);
             }
-            // Propagate braking backwards through the queue, independent of slice IDs.
+            // Truyền giới hạn tốc độ từ lát phía trước về các lát phía sau, không phụ thuộc ID.
             for (int pass = 0; pass < count; pass++)
             {
                 bool changed = false;
@@ -286,32 +311,36 @@ namespace LoopMaster.Core.Domain
             }
         }
 
-        private void AdvanceEmissions(float deltaTime)
+        #endregion
+
+        #region Phát lát từ khay nguồn lên ray
+
+        private void FinishSlicesEnteringPath(float deltaTime)
         {
+            // Chuyển lát đã bay xong từ phần giữ chỗ (Reserved) sang phần đang chiếm ray (Occupied).
             for (int i = 0; i < _slices.Length; i++)
             {
                 var slice = _slices[i];
                 if (slice.Location != SliceLocation.Emitting) continue;
                 slice.EmissionTime += deltaTime;
                 if (slice.EmissionTime < EmissionDuration) continue;
-                // Recheck the actual landing point; stopped traffic invalidates free-flow forecasts.
-                if (!HasLandingGap(slice)) { slice.EmissionTime = EmissionDuration; continue; }
+                // Kiểm tra lại chỗ đáp thực tế vì các lát trên ray có thể đã dừng.
+                if (!HasSpaceForLandingSlice(slice)) { slice.EmissionTime = EmissionDuration; continue; }
                 var path = slice.Path;
                 var source = slice.Source;
                 path.Reserved--;
                 path.Occupied++;
                 source.EmittingSlices--;
                 slice.Location = SliceLocation.OnPath;
-                // Land at the port; path movement starts on the next substep.
+                // Đáp tại miệng khay; lát chỉ bắt đầu chạy trên ray ở bước mô phỏng sau.
                 slice.Travelled = 0;
                 slice.Distance = path.Wrap(source.PortDistance);
-                var receiver = FindReceiver(slice.Path, slice.Distance, slice.ColorId, source, 0);
-                if (receiver != null) ScheduleReceive(slice, receiver);
             }
         }
 
-        private void SelectEmissionGates()
+        private void SelectEmittingBoxForEachPath()
         {
+            // Mỗi ray chỉ có một khay được phát lát tại một thời điểm; chọn theo thứ tự nhấn.
             for (int p = 0; p < _paths.Length; p++)
             {
                 var path = _paths[p];
@@ -342,8 +371,9 @@ namespace LoopMaster.Core.Domain
             }
         }
 
-        private void StartEmissions(float deltaTime)
+        private void StartNextSliceEmissionOnEachPath(float deltaTime)
         {
+            // Chỉ phát lát tiếp theo khi hết cooldown và còn khoảng trống ở miệng ray.
             for (int p = 0; p < _paths.Length; p++)
             {
                 var path = _paths[p];
@@ -351,12 +381,12 @@ namespace LoopMaster.Core.Domain
                 var source = path.EmittingBox;
                 source.EmissionCooldown = Math.Max(0, source.EmissionCooldown - deltaTime);
                 if (source.PendingEmission == 0 || source.EmissionCooldown > DistanceTolerance ||
-                    !HasInsertionGap(source)) continue;
-                LaunchSlice(source);
+                    !HasSpaceToEmitNextSlice(source)) continue;
+                StartEmittingNextSlice(source);
             }
         }
 
-        private bool HasInsertionGap(Box source)
+        private bool HasSpaceToEmitNextSlice(Box source)
         {
             var path = source.Path;
             for (int i = 0; i < _slices.Length; i++)
@@ -365,18 +395,18 @@ namespace LoopMaster.Core.Domain
                 if (slice.Path != source.Path) continue;
                 float position;
                 if (slice.Location == SliceLocation.OnPath)
-                    position = slice.Distance + LimitTravelAtGate(slice, PathSpeed * EmissionDuration);
+                    position = slice.Distance + LimitSliceTravelAtEmissionGate(slice, PathSpeed * EmissionDuration);
                 else if (slice.Location == SliceLocation.Emitting)
                     position = slice.Distance + PathSpeed * slice.EmissionTime;
                 else continue;
-                // Predict spacing at landing, including slices already flying to the port.
+                // Dự đoán khoảng cách tại điểm đáp, kể cả lát còn đang bay từ khay lên ray.
                 float gap = path.Wrap(position - source.PortDistance);
                 if (Math.Min(gap, path.Length - gap) + DistanceTolerance < SliceSpacing) return false;
             }
             return true;
         }
 
-        private bool HasLandingGap(Slice landing)
+        private bool HasSpaceForLandingSlice(Slice landing)
         {
             var path = landing.Path;
             for (int i = 0; i < _slices.Length; i++)
@@ -389,8 +419,9 @@ namespace LoopMaster.Core.Domain
             return true;
         }
 
-        private void LaunchSlice(Box source)
+        private void StartEmittingNextSlice(Box source)
         {
+            // Lấy một lát rảnh từ pool; khối nguồn chỉ rời khay khi đã phát hết 10 lát.
             int free = 0;
             while (free < _slices.Length && _slices[free].Location != SliceLocation.Inactive) free++;
             if (free == _slices.Length) throw new InvalidOperationException("Slice buffer exhausted.");
@@ -404,15 +435,22 @@ namespace LoopMaster.Core.Domain
             if (emptiedCube != null) emptiedCube.ReturnToPool();
         }
 
-        private Box FindReceiver(PathRuntime path, float from, int color, Box excludedBox, float maxTravel)
+        #endregion
+
+        #region Tìm khay nhận và chuyển lát vào khay
+
+        private Box FindNearestBoxThatCanReceiveColor(PathRuntime path, float from, int color, float maxTravel)
         {
+            // Tìm khay hợp màu gần nhất theo chiều chạy, kể cả khay đã phát lát.
+            // Khay ngay tại vị trí hiện tại chỉ được gặp lại sau một vòng, không hút lát vừa đáp.
             Box best = null;
             float bestDistance = float.MaxValue;
             for (int i = 0; i < _boxes.Length; i++)
             {
                 var box = _boxes[i];
-                if (box == excludedBox || box.Path != path || !box.CanReceiveColor(color)) continue;
+                if (box.Path != path || !box.CanReceiveColor(color)) continue;
                 float distance = path.Wrap(box.PortDistance - from);
+                if (distance <= DistanceTolerance) distance = path.Length;
                 if (distance > maxTravel || distance >= bestDistance) continue;
                 best = box;
                 bestDistance = distance;
@@ -420,32 +458,38 @@ namespace LoopMaster.Core.Domain
             return best;
         }
 
-        private void ScheduleReceive(Slice slice, Box target)
+        private void BeginReceivingSlice(Slice slice, Box target)
         {
+            // Lát rời ray ngay khi bắt đầu hút vào khay; thời gian nhận được xử lý ở bước sau.
             slice.Path.Occupied--;
             slice.BeginReceive(target);
         }
 
-        private void CheckCompletion(Box box)
+        #endregion
+
+        #region Hoàn thành khay và xác định thắng thua
+
+        private void CompleteBoxesThatAreReady(Box box)
         {
             if (_checkingCompletion) return;
             _checkingCompletion = true;
             try
             {
-                if (box != null && !CompleteReadyBox(box)) return;
-                // Completing one color may unlock another already full box. No recursive event chain.
+                if (box != null && !TryCompleteFullSingleColorBox(box)) return;
+                // Hoàn thành một màu có thể mở khóa khay khác đã đầy; duyệt tiếp mà không gọi đệ quy.
                 bool changed;
                 do
                 {
                     changed = false;
-                    for (int i = 0; i < _boxes.Length; i++) changed |= CompleteReadyBox(_boxes[i]);
+                    for (int i = 0; i < _boxes.Length; i++) changed |= TryCompleteFullSingleColorBox(_boxes[i]);
                 } while (changed);
             }
             finally { _checkingCompletion = false; }
         }
 
-        private bool CompleteReadyBox(Box box)
+        private bool TryCompleteFullSingleColorBox(Box box)
         {
+            // Chỉ khay đầy một màu mới hoàn thành; ghi tiến độ trước khi phát hiệu ứng.
             if (!box.TryComplete()) return false;
             var command = new DoneBoxCommand
             {
@@ -456,19 +500,19 @@ namespace LoopMaster.Core.Domain
             CompletedBoxes++;
             CompletedUnits += box.StoredSlices;
             box.ReleaseCubes();
-            UnlockMatchingLocks(box.CompletedColor);
-            // Visual effects cannot prevent the gameplay commit or unlock.
+            UnlockBoxesWithColor(box.CompletedColor);
+            // Lỗi hiệu ứng không được đảo ngược tiến độ hoặc thao tác mở khóa.
             try { _publisher.Publish(command); }
             catch (Exception error) { Debug.LogException(error); }
             return true;
         }
 
-        private void CheckOutcome()
+        private void EvaluateWinOrLoss()
         {
             if (State != PuzzleState.Playing) return;
-            if (CompletedUnits == TotalUnits) { SetState(PuzzleState.Won); return; }
+            if (CompletedUnits == TotalUnits) { ChangePuzzleState(PuzzleState.Won); return; }
             if (HasUnsupportedRules) return;
-            // Transfers can change capacity or unlock boxes. Never fail while they are settling.
+            // Đợi các lát đang phát/đang nhận xong rồi mới xét kẹt, vì chúng còn có thể mở chỗ.
             for (int i = 0; i < _boxes.Length; i++) if (_boxes[i].IsEmitting) return;
             for (int i = 0; i < _slices.Length; i++)
                 if (_slices[i].Location == SliceLocation.Receiving) return;
@@ -489,15 +533,15 @@ namespace LoopMaster.Core.Domain
                     var box = _boxes[b];
                     if (!box.CanSend) continue;
                     int amount = box.GetExposedGroupSize(out int color);
-                    var receiver = FindReceiver(box.Path, box.PortDistance, color, box, float.MaxValue);
+                    var receiver = FindNearestBoxThatCanReceiveColor(box.Path, box.PortDistance, color, float.MaxValue);
                     if (receiver != null) amount = Math.Min(amount, receiver.AvailableSlices);
                     if (amount > 0 && amount <= box.Path.Available) canDrain = true;
                 }
-                if (!canDrain) { SetState(PuzzleState.Failed); return; }
+                if (!canDrain) { ChangePuzzleState(PuzzleState.Failed); return; }
             }
         }
 
-        private void SetState(PuzzleState state)
+        private void ChangePuzzleState(PuzzleState state)
         {
             if (State == state) return;
             State = state;
@@ -505,13 +549,18 @@ namespace LoopMaster.Core.Domain
             StateChanged?.Invoke(state);
         }
 
+        #endregion
+
+        #region Kiểm tra tính nhất quán và dọn màn
+
         [System.Diagnostics.Conditional("UNITY_EDITOR")]
         [System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
-        private void ValidateInvariantsInDevelopment() => ValidateInvariants();
+        private void ValidateInvariantsInDevelopmentBuild() => ValidateInvariants();
 
-        /// <summary>Allocation-free on success. Counts pending slices in their source, not twice.</summary>
+        /// <summary>Kiểm tra tổng lát không đổi; lát chờ phát chỉ được tính trong khối nguồn.</summary>
         public void ValidateInvariants()
         {
+            // Tổng bảo toàn = lát ở khay hoàn thành + lát còn trong khay + lát đang di chuyển/nhận.
             int conserved = CompletedUnits;
             for (int b = 0; b < _boxes.Length; b++)
             {
@@ -551,6 +600,7 @@ namespace LoopMaster.Core.Domain
             }
             for (int p = 0; p < _paths.Length; p++)
             {
+                // Reserved gồm lát còn chờ trong khay và lát đang bay lên ray; Occupied chỉ gồm lát trên ray.
                 int occupied = 0, reserved = 0;
                 var path = _paths[p];
                 for (int b = 0; b < _boxes.Length; b++)
@@ -589,7 +639,9 @@ namespace LoopMaster.Core.Domain
             _leaders = Array.Empty<int>();
             TotalUnits = CompletedUnits = CompletedBoxes = 0;
             HasUnsupportedRules = IsPaused = false;
-            SetState(PuzzleState.Empty);
+            ChangePuzzleState(PuzzleState.Empty);
         }
+
+        #endregion
     }
 }
