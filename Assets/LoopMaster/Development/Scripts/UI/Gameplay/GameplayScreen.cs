@@ -26,7 +26,7 @@ namespace LoopMaster.Development.Scripts.UI.Gameplay
 
         private void UpdateCapacity(int capacity)
         {
-            textCapacity.text = $"{capacity}/{_maxCapacity}";
+            textCapacity.text = $"{capacity/10}/{_maxCapacity/10}";
             progressBar.fillAmount = capacity / (float) _maxCapacity;
         }
         protected override void OnDestroy()

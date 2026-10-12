@@ -52,6 +52,11 @@ namespace LoopMaster.Core.Domain
         public ReadOnlySpan<Box> Boxes => _boxes;
         public ReadOnlySpan<PathRuntime> Paths => _paths;
         public PuzzleState State { get; private set; }
+        // Sức chứa chung của toàn level; đọc các bộ đếm O(1), không cấp phát.
+        public int RoadCapacity { get; set; }
+        public ReactiveProperty<int> RoadOccupied { get; } = new();
+        public int RoadReserved { get; private set; }
+        public int RoadAvailable => RoadCapacity - RoadOccupied.Value - RoadReserved;
         // Các bộ đếm trên ray và tiến độ màn đều tính theo lát, không tính theo khối.
         public int TotalUnits { get; private set; }
         public int CompletedUnits { get; private set; }
@@ -71,6 +76,9 @@ namespace LoopMaster.Core.Domain
             if (level?.Boxes == null || level.Boxes.Count == 0 || paths == null || paths.Length == 0 ||
                 routes == null || routes.Length != level.Boxes.Count || boxes == null || boxes.Count != level.Boxes.Count)
                 throw new ArgumentException("Session requires boxes, paths and a route for every box.");
+            if (level.PathLength < 1)
+                throw new ArgumentException("Level PathLength must be positive.", nameof(level));
+            int roadCapacity = checked(level.PathLength * Slice.PerCube);
             for (int p = 0; p < paths.Length; p++)
                 if (paths[p] == null) throw new ArgumentException("Session contains a null path.");
             bool groupBlocked = (level.Groups != null && level.Groups.Count > 0) ||
@@ -129,6 +137,8 @@ namespace LoopMaster.Core.Domain
                 slice.Deactivate();
             }
             foreach (var path in paths) path.Reset();
+            RoadCapacity = roadCapacity;
+            RoadOccupied.Value = RoadReserved = 0;
             _emissionOrder = 0;
             TotalUnits = _slices.Length;
             CompletedUnits = CompletedBoxes = 0;
@@ -160,12 +170,15 @@ namespace LoopMaster.Core.Domain
             var destination = FindNearestBoxThatCanReceiveColor(source.Path, source.PortDistance, color, float.MaxValue);
             int amount = destination != null ? Math.Min(groupSlices, destination.AvailableSlices) : groupSlices;
             var path = source.Path;
-            if (amount > path.Available) return MoveResult.PathFull;
+            // Chỉ lấy phần vừa chỗ trống trên đường; phần thừa vẫn nằm lại trong hộp nguồn.
+            amount = Math.Min(amount, RoadAvailable);
+            if (amount <= 0) return MoveResult.PathFull;
             // Giữ chỗ trên ray cho cả nhóm ngay khi nhấn. Các lát chưa phát vẫn nằm trong khối nguồn.
             source.PendingEmission = amount;
             source.EmissionOrder = ++_emissionOrder;
             source.EmissionCooldown = 0;
             path.Reserved += amount;
+            RoadReserved += amount;
             return MoveResult.Accepted;
         }
 
@@ -330,6 +343,8 @@ namespace LoopMaster.Core.Domain
                 var source = slice.Source;
                 path.Reserved--;
                 path.Occupied++;
+                RoadReserved--;
+                RoadOccupied.Value++;
                 source.EmittingSlices--;
                 slice.Location = SliceLocation.OnPath;
                 // Đáp tại miệng khay; lát chỉ bắt đầu chạy trên ray ở bước mô phỏng sau.
@@ -462,6 +477,7 @@ namespace LoopMaster.Core.Domain
         {
             // Lát rời ray ngay khi bắt đầu hút vào khay; thời gian nhận được xử lý ở bước sau.
             slice.Path.Occupied--;
+            RoadOccupied.Value--;
             slice.BeginReceive(target);
         }
 
@@ -516,29 +532,16 @@ namespace LoopMaster.Core.Domain
             for (int i = 0; i < _boxes.Length; i++) if (_boxes[i].IsEmitting) return;
             for (int i = 0; i < _slices.Length; i++)
                 if (_slices[i].Location == SliceLocation.Receiving) return;
-            for (int p = 0; p < _paths.Length; p++)
+            // Chỉ thua khi sức chứa chung đã đầy và không path nào có thể trả lát về khay.
+            if (RoadOccupied.Value < RoadCapacity || RoadReserved > 0) return;
+            for (int i = 0; i < _slices.Length; i++)
             {
-                var path = _paths[p];
-                if (path.Occupied < path.Capacity || path.Reserved > 0) continue;
-                bool canDrain = false;
-                for (int i = 0; i < _slices.Length && !canDrain; i++)
-                {
-                    var slice = _slices[i];
-                    if (slice.Location != SliceLocation.OnPath || slice.Path != path) continue;
-                    for (int b = 0; b < _boxes.Length; b++)
-                        if (_boxes[b].Path == path && _boxes[b].CanReceiveColor(slice.ColorId)) { canDrain = true; break; }
-                }
-                for (int b = 0; b < _boxes.Length && !canDrain; b++)
-                {
-                    var box = _boxes[b];
-                    if (!box.CanSend) continue;
-                    int amount = box.GetExposedGroupSize(out int color);
-                    var receiver = FindNearestBoxThatCanReceiveColor(box.Path, box.PortDistance, color, float.MaxValue);
-                    if (receiver != null) amount = Math.Min(amount, receiver.AvailableSlices);
-                    if (amount > 0 && amount <= box.Path.Available) canDrain = true;
-                }
-                if (!canDrain) { ChangePuzzleState(PuzzleState.Failed); return; }
+                var slice = _slices[i];
+                if (slice.Location != SliceLocation.OnPath) continue;
+                for (int b = 0; b < _boxes.Length; b++)
+                    if (_boxes[b].Path == slice.Path && _boxes[b].CanReceiveColor(slice.ColorId)) return;
             }
+            ChangePuzzleState(PuzzleState.Failed);
         }
 
         private void ChangePuzzleState(PuzzleState state)
@@ -598,6 +601,7 @@ namespace LoopMaster.Core.Domain
                     throw new InvalidOperationException("Active slice has no owner/path.");
                 conserved++;
             }
+            int roadOccupied = 0, roadReserved = 0;
             for (int p = 0; p < _paths.Length; p++)
             {
                 // Reserved gồm lát còn chờ trong khay và lát đang bay lên ray; Occupied chỉ gồm lát trên ray.
@@ -612,9 +616,13 @@ namespace LoopMaster.Core.Domain
                     if (slice.Location == SliceLocation.OnPath) occupied++;
                     else if (slice.Location == SliceLocation.Emitting) reserved++;
                 }
-                if (occupied != path.Occupied || reserved != path.Reserved || path.Available < 0)
-                    throw new InvalidOperationException("Path capacity/reservation mismatch.");
+                if (occupied != path.Occupied || reserved != path.Reserved)
+                    throw new InvalidOperationException("Path occupancy/reservation mismatch.");
+                roadOccupied += occupied;
+                roadReserved += reserved;
             }
+            if (roadOccupied != RoadOccupied.Value || roadReserved != RoadReserved || RoadAvailable < 0)
+                throw new InvalidOperationException("Level road capacity/reservation mismatch.");
             if (conserved != TotalUnits) throw new InvalidOperationException("Slice conservation failed.");
         }
 
@@ -638,6 +646,7 @@ namespace LoopMaster.Core.Domain
             _leaderGap = Array.Empty<float>();
             _leaders = Array.Empty<int>();
             TotalUnits = CompletedUnits = CompletedBoxes = 0;
+            RoadCapacity = RoadOccupied.Value = RoadReserved = 0;
             HasUnsupportedRules = IsPaused = false;
             ChangePuzzleState(PuzzleState.Empty);
         }

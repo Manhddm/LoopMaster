@@ -7,7 +7,6 @@ namespace LoopMaster.Core.Actor.Path
     public sealed class PathRuntime
     {
         private readonly Spline _spline;
-        public int Capacity { get; }
         public int Occupied { get; internal set; }
         public int Reserved { get; internal set; }
         internal LoopMaster.Development.Scripts.Game.Boxs.Box EmittingBox;
@@ -16,19 +15,17 @@ namespace LoopMaster.Core.Actor.Path
             Occupied = Reserved = 0;
             EmittingBox = null;
         }
-        public int Available => Capacity - Occupied - Reserved;
         public float Length { get; }
         public bool IsClosed => _spline.Closed;
 
-        public PathRuntime(Spline spline, int capacity)
+        public PathRuntime(Spline spline)
         {
-            if (spline == null || spline.Count < 2 || capacity < 1)
-                throw new ArgumentException("Path requires a spline and positive capacity.");
+            if (spline == null || spline.Count < 2)
+                throw new ArgumentException("Path requires a spline with at least two knots.", nameof(spline));
             Length = spline.GetLength();
             if (float.IsNaN(Length) || float.IsInfinity(Length) || Length <= .0001f)
                 throw new ArgumentException("Path has no usable length.", nameof(spline));
             _spline = spline;
-            Capacity = capacity;
             // Allocate/cache geometry during binding, not when the first slice moves.
             _spline.Warmup();
         }

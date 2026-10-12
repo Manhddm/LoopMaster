@@ -32,6 +32,8 @@ namespace LoopMaster.Development.Scripts.Game.Map
         private bool _started, _disposed;
         public PuzzleSession Session => _session;
         public event Action<MoveResult> MoveRejected;
+        public ReactiveProperty<int> RoadOccupied { get; } = new ReactiveProperty<int>();
+        private DisposableBag _bag;
 
         public BoardController(MapBuilder mapBuilder, ITouch touch, Camera camera,
             PuzzleSession session, ICubeFinishFactory cubeFinishFactory,
@@ -43,6 +45,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
             _session = session;
             _cubeFinishFactory = cubeFinishFactory;
             _machine = machine;
+            _session.RoadOccupied.Subscribe(value => RoadOccupied.Value = value).AddTo(ref _bag);
             // _inputSettings = inputSettings ?? new GameplayInputSettings();
         }
 
@@ -62,10 +65,10 @@ namespace LoopMaster.Development.Scripts.Game.Map
             var data = _mapBuilder.LevelData;
             int count = _mapBuilder.Paths.Count;
             if (count == 0 || data.PathLength < 1)
-                throw new InvalidOperationException("Gameplay requires a path and positive level.l capacity.");
+                throw new InvalidOperationException("Gameplay requires a path and positive level PathLength.");
             var paths = new PathRuntime[count];
             for (int i = 0; i < count; i++)
-                paths[i] = new PathRuntime(_mapBuilder.Paths[i], checked(data.PathLength * Slice.PerCube));
+                paths[i] = new PathRuntime(_mapBuilder.Paths[i]);
             var routes = new BoxRoute[_mapBuilder.Boxes.Count];
             for (int i = 0; i < routes.Length; i++)
             {
@@ -185,6 +188,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
         public void Dispose()
         {
             if (_disposed) return;
+            _bag.Dispose();
             _disposed = true;
             UnmapRoutes();
             _touchSubscription?.Dispose();

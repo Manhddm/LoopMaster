@@ -1,17 +1,19 @@
+using System;
 using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Domain;
 using LoopMaster.Core.Shared;
 using LoopMaster.Development.Scripts.Game.Map;
+using R3;
 using VContainer;
 
 namespace LoopMaster.Development.Scripts.Game.GameFMS.State
 {
-    public sealed class LoadingShowState : BaseGameState
+    public sealed class LoadingShowState : BaseGameState, IDisposable
     {
         [Inject] private TransitionService _transitionService;
         [Inject] private PuzzleSession _puzzleSession;
         [Inject] private MapBuilder _mapBuilder;
-
+        private DisposableBag _bag;
         public LoadingShowState(GameStateMachine machine, GameContext context) : base(machine, context)
         {
             machine.Configure(GameState.LoadingShown)
@@ -47,8 +49,9 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
             BuildMap();
             var gamePresenter =
                 await _transitionService.ShowCampaignScreen(Context.CurrentLevel.Value, Context.CurrentLevelType.Value,
-                    0, Context.LevelGameData.PathLength);
+                    0, _puzzleSession.RoadCapacity);
             Context.GameplayPresenter = gamePresenter;
+            _puzzleSession.RoadOccupied.Subscribe(value => gamePresenter.RoadOccupied.Value = value).AddTo(ref _bag);
             StateMachine.Fire(GameCommand.WaitForInput);
         }
 
@@ -56,6 +59,11 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
         {
             var map = Context.LevelGameData;
             _mapBuilder.BuildFromData(map);
+        }
+
+        public void Dispose()
+        {
+            _bag.Dispose();
         }
     }
 }
