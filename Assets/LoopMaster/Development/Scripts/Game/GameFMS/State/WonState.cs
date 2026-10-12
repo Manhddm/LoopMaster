@@ -1,6 +1,5 @@
 using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Domain;
-using UnityEngine;
 
 namespace LoopMaster.Development.Scripts.Game.GameFMS.State
 {

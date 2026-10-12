@@ -1,13 +1,5 @@
-using System;
-using System.Threading;
-using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Data;
-using LoopMaster.Core.Domain;
-using LoopMaster.Development.Scripts.Game.GameFMS.State;
-using LoopMaster.Development.Scripts.Game.Map;
-using LoopMaster.Scripts.Level;
 using UnityEngine;
-using VContainer.Unity;
 
 namespace LoopMaster.Development.Scripts.Game.GameFMS
 {

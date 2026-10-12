@@ -1,10 +1,8 @@
 using System;
 using Cysharp.Threading.Tasks;
-using LoopMaster.Core.Domain;
 using LoopMaster.Core.Shared;
 using LoopMaster.Development.Scripts.Input;
 using R3;
-using Stateless;
 using VitalRouter;
 
 namespace LoopMaster.Development.Scripts.Game.GameFMS.State
