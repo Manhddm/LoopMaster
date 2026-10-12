@@ -12,7 +12,7 @@ namespace LoopMaster.Development.Scripts.UI.Gameplay
     {
         [SerializeField] private TMP_Text textCurrentLevel;
         [SerializeField] private TMP_Text textCapacity;
-        // [SerializeField] private Image progressBar;
+        [SerializeField] private Image progressBar;
         
         private DisposableBag _bag;
         private int _maxCapacity;
@@ -27,7 +27,7 @@ namespace LoopMaster.Development.Scripts.UI.Gameplay
         private void UpdateCapacity(int capacity)
         {
             textCapacity.text = $"{capacity}/{_maxCapacity}";
-            // progressBar.fillAmount = capacity / (float) _maxCapacity;
+            progressBar.fillAmount = capacity / (float) _maxCapacity;
         }
         protected override void OnDestroy()
         {
