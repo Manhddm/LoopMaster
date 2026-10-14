@@ -32,6 +32,8 @@ namespace LoopMaster.Development.Scripts.Game.Map
         private bool _started, _disposed;
         public PuzzleSession Session => _session;
         public event Action<MoveResult> MoveRejected;
+        public ReactiveProperty<int> RoadOccupied { get; } = new ReactiveProperty<int>();
+        private DisposableBag _bag;
 
         public BoardController(MapBuilder mapBuilder, ITouch touch, Camera camera,
             PuzzleSession session, ICubeFinishFactory cubeFinishFactory,
@@ -43,6 +45,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
             _session = session;
             _cubeFinishFactory = cubeFinishFactory;
             _machine = machine;
+            _session.RoadOccupied.Subscribe(value => RoadOccupied.Value = value).AddTo(ref _bag);
             // _inputSettings = inputSettings ?? new GameplayInputSettings();
         }
 
@@ -62,10 +65,10 @@ namespace LoopMaster.Development.Scripts.Game.Map
             var data = _mapBuilder.LevelData;
             int count = _mapBuilder.Paths.Count;
             if (count == 0 || data.PathLength < 1)
-                throw new InvalidOperationException("Gameplay requires a path and positive level.l capacity.");
+                throw new InvalidOperationException("Gameplay requires a path and positive level PathLength.");
             var paths = new PathRuntime[count];
             for (int i = 0; i < count; i++)
-                paths[i] = new PathRuntime(_mapBuilder.Paths[i], checked(data.PathLength * Slice.PerCube));
+                paths[i] = new PathRuntime(_mapBuilder.Paths[i]);
             var routes = new BoxRoute[_mapBuilder.Boxes.Count];
             for (int i = 0; i < routes.Length; i++)
             {
@@ -145,33 +148,15 @@ namespace LoopMaster.Development.Scripts.Game.Map
             if (!_touch.IsActive || _camera == null) return;
             int hitCount = Physics.RaycastNonAlloc(_camera.ScreenPointToRay(position), _inputHits);
                 // _inputSettings.RaycastDistance, _inputSettings.LayerMask, QueryTriggerInteraction.Ignore);
-            Cube cube = null;
+            // Cube cube = null;
             Boxs.Box boxView = null;
             float cubeDistance = float.MaxValue, boxDistance = float.MaxValue;
             for (int i = 0; i < hitCount; i++)
             {
                 var hit = _inputHits[i];
-                var candidate = hit.collider.GetComponentInParent<Cube>();
-                if (candidate != null && candidate.Box != null && hit.distance < cubeDistance)
-                { cube = candidate; cubeDistance = hit.distance; }
                 var candidateBox = hit.collider.GetComponentInParent<Boxs.Box>();
                 if (candidateBox != null && candidateBox.Path != null && hit.distance < boxDistance)
                 { boxView = candidateBox; boxDistance = hit.distance; }
-            }
-            // A coarse box collider surrounds the stack. Prefer the actual cube under the pointer.
-            if (cube != null)
-            {
-                var box = cube.Box;
-                if (box == null) return;
-                for (int i = box.Count - 1; i >= 0; i--)
-                {
-                    var exposed = box.Cubes[i];
-                    if (exposed.ColorId != cube.ColorId || exposed.IsSecret.Value || exposed.IsFixed ||
-                        exposed.NumLock > 0 || exposed.GroupKeyId != 0 || exposed.Type > 200)
-                    { Reject(box, MoveResult.HiddenOrFixed); return; }
-                    if (exposed == cube) { TrySend(box); return; }
-                }
-                return;
             }
             if (boxView != null && boxView.Path != null) TrySend(boxView);
         }
@@ -203,6 +188,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
         public void Dispose()
         {
             if (_disposed) return;
+            _bag.Dispose();
             _disposed = true;
             UnmapRoutes();
             _touchSubscription?.Dispose();

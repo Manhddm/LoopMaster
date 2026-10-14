@@ -16,7 +16,17 @@ MonoBehaviour:
   m_Data:
     m_SerializedData: []
   m_GUID: 4a17f588da840a6439414275113bf0ae
-  m_SerializeEntries: []
+  m_SerializeEntries:
+  - m_GUID: b24240b651890f949b299e801b627a2b
+    m_Address: HomeSheet
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: d7837c9cec652f04fae877f1bb216c36
+    m_Address: ShopSheet
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 06011a2e38065ca49af5e0a9f74021cf, type: 2}
   m_SchemaSet:

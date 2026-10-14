@@ -33,6 +33,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
         private void OnEntryFromStart()
         {
             Debug.Log("StartedState OnEntryFromStart");
+            _session.IsPaused = false;
             // _unityEventUseCase.ApplicationPauseCommand
             //                   .Where(_ => Context.CanSuspend)
             //                   .Subscribe(HandleApplicationPause)
@@ -74,7 +75,14 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
 
         private void WinAndTakeOut(bool isWin)
         {
-            StateMachine.Fire(GameCommand.Win);
+            if (isWin)
+            {
+                StateMachine.FireAsync(GameCommand.Win);
+            }
+            else if (_session.State == PuzzleState.Failed && StateMachine.State == GameState.Started)
+            {
+                StateMachine.FireAsync(GameCommand.Lose);
+            }
         }
         private void OnExit()
         {

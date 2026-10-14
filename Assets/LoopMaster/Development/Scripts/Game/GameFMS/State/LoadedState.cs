@@ -1,6 +1,6 @@
 using System;
+using Core.Shared;
 using Cysharp.Threading.Tasks;
-using LoopMaster.Core.Shared;
 using LoopMaster.Development.Scripts.Input;
 using R3;
 using VitalRouter;
@@ -36,9 +36,9 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
         private void OnEntry()
         {
             // AudioManager.StopAllMusic();
-            // _settingDisposable = Context.GameplayPresenter.SettingCommand
-            //                             .Subscribe(HandleSettingCommand)
-            //                             .AddTo(ref _bag);
+            _settingDisposable = Context.GameplayPresenter.PauseGameCommand
+                                        .Subscribe(HandlePauseGameCommand)
+                                        .AddTo(ref _bag);
             // _settingDisposable.AddTo(ref _bag);
             // _levelStatsUseCase.ResetStats();
             // _touchSubscription = _touchInput.TouchBeganCommand
@@ -57,7 +57,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
             HandleTouchBegan();
             _touchInput.IsActive = true;
         }
-        private void HandleSettingCommand(Unit _)
+        private void HandlePauseGameCommand(Unit _)
         {
             if (StateMachine.CanFire(GameCommand.Pause))
             {
