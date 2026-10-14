@@ -159,7 +159,7 @@ MonoBehaviour:
   m_Script: {fileID: 24781309, guid: ebe353a9e51fc6708625f16edcb81e06, type: 3}
   m_Name:
   m_EditorClassIdentifier:
-  m_Material: {fileID: 2100000, guid: 65f28bbec5508204b94d8926b6be8bec, type: 2}
+  m_Material: {fileID: 2100000, guid: 140d02e1e31a1d94f82bfe4d1b519bd6, type: 2}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
@@ -167,7 +167,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  skeletonDataAsset: {fileID: 11400000, guid: 73e07bc078ebd6343b4ca6f28fe7a8bc, type: 2}
+  skeletonDataAsset: {fileID: 11400000, guid: 1b297709edaaed740b131b97c04e4c81, type: 2}
   additiveMaterial: {fileID: 2100000, guid: 50321951942888e48914e13350e5ff79, type: 2}
   multiplyMaterial: {fileID: 2100000, guid: 7b272acdeda175d44bcf5c252cc1cab8, type: 2}
   screenMaterial: {fileID: 2100000, guid: bc0dc198092b43b47a1c90f1e675708c, type: 2}
@@ -242,7 +242,7 @@ MonoBehaviour:
   m_Script: {fileID: 24781309, guid: ebe353a9e51fc6708625f16edcb81e06, type: 3}
   m_Name:
   m_EditorClassIdentifier:
-  m_Material: {fileID: 2100000, guid: 747d3f8889cb9ba42a0a91c06841942b, type: 2}
+  m_Material: {fileID: 2100000, guid: e18c4f432553f77448a7c2034a1bbfce, type: 2}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
@@ -250,7 +250,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  skeletonDataAsset: {fileID: 11400000, guid: 6530bc2f067520d4297ec36be4a0d817, type: 2}
+  skeletonDataAsset: {fileID: 11400000, guid: 357882bd9093a834dbeff2b710973028, type: 2}
   additiveMaterial: {fileID: 2100000, guid: 50321951942888e48914e13350e5ff79, type: 2}
   multiplyMaterial: {fileID: 2100000, guid: 7b272acdeda175d44bcf5c252cc1cab8, type: 2}
   screenMaterial: {fileID: 2100000, guid: bc0dc198092b43b47a1c90f1e675708c, type: 2}
