@@ -3,11 +3,8 @@ using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Domain;
 using MXEngine.MXEngine.MVP;
 using R3;
-using Unity.VisualScripting.Dependencies.NCalc;
-using VContainer;
-using VitalRouter;
 
-namespace LoopMaster.Development.Scripts.UI.Gameplay
+namespace Core.Presentation.Gameplay
 {
     public class GameplayPresenter : ScreenPresenter<GameplayScreen, GameplayScreenState>
     {
@@ -16,9 +13,10 @@ namespace LoopMaster.Development.Scripts.UI.Gameplay
         // [Inject] private ICommandPublisher _publisher;
         // [Inject] private ICommandSubscribable _subscribable;
         public ReactiveProperty<int> RoadOccupied { get; } = new();
+        public ReactiveCommand PauseGameCommand { get; } = new();
         private DisposableBag _bag;
-        private int _capacity;
-        private int _maxCapacity;
+        private readonly int _capacity;
+        private readonly int _maxCapacity;
         
         
         
@@ -33,6 +31,9 @@ namespace LoopMaster.Development.Scripts.UI.Gameplay
 
         protected override UniTask Initialize(Memory<object> args, GameplayScreenState state, GameplayScreen view)
         {
+            state.PauseCommand.Subscribe(x => PauseGameCommand.Execute(x)).AddTo(ref _bag);
+            
+            
             state.CurrentLevel = _currentLevel;
             state.LevelType = _levelType;
             state.MaxCapacity = _maxCapacity;

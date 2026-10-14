@@ -1,7 +1,8 @@
 using System;
+using Core.Presentation.Gameplay;
+using Core.Presentation.PauseGame;
 using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Domain;
-using LoopMaster.Development.Scripts.UI.Gameplay;
 using MXEngine.MXEngine.MVP;
 using UnityEngine;
 using UnityEngine.UI;
@@ -12,7 +13,7 @@ using ZBase.UnityScreenNavigator.Core.Modals;
 using ZBase.UnityScreenNavigator.Core.Screens;
 using ZBase.UnityScreenNavigator.Core.Windows;
 
-namespace LoopMaster.Core.Shared
+namespace Core.Shared
 {
     public interface ICloseTransition
     {
@@ -145,6 +146,15 @@ namespace LoopMaster.Core.Shared
                 "GameplayScreen",
                 modal => new GameplayPresenter(modal, level, levelType, capacity, maxCapacity),
                 isStack: false
+            );
+            return presenter;
+        }
+
+        public async UniTask<PauseGamePresenter> ShowPauseGameModal()
+        {
+            var presenter = await ShowModalPresenterAsync<PauseGamePresenter, PauseGameModal, PauseGameState>(
+                "PauseGameModal",
+                modal => new PauseGamePresenter(modal)
             );
             return presenter;
         }

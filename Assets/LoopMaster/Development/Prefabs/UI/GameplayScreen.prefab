@@ -2579,6 +2579,7 @@ MonoBehaviour:
     _pushExitAnimations: []
     _popEnterAnimations: []
     _popExitAnimations: []
+  pauseButton: {fileID: 114696792502030561}
   textCurrentLevel: {fileID: 114024252914577434}
   textCapacity: {fileID: 114092105871539913}
   progressBar: {fileID: 114992816746925483}

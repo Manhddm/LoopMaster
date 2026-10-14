@@ -1,4 +1,4 @@
-using LoopMaster.Core.Shared;
+using Core.Shared;
 using UnityEngine;
 using VContainer;
 using ZBase.UnityScreenNavigator.Core;

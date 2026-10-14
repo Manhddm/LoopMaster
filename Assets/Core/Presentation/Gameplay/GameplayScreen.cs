@@ -2,14 +2,16 @@ using System;
 using Cysharp.Threading.Tasks;
 using MXEngine.MXEngine.MVP;
 using R3;
+// using R3.UnityUIComponentExtensions;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace LoopMaster.Development.Scripts.UI.Gameplay
+namespace Core.Presentation.Gameplay
 {
     public class GameplayScreen : Screen<GameplayScreenState>
     {
+        [SerializeField] private Button pauseButton;
         [SerializeField] private TMP_Text textCurrentLevel;
         [SerializeField] private TMP_Text textCapacity;
         [SerializeField] private Image progressBar;
@@ -20,6 +22,7 @@ namespace LoopMaster.Development.Scripts.UI.Gameplay
         {
             textCurrentLevel.text = $"{state.CurrentLevel}";
             _maxCapacity = state.MaxCapacity;
+            pauseButton.OnClickAsObservable().Subscribe(_ => state.PauseCommand.Execute(_)).AddTo(ref _bag);
             state.CurrentCapacity.Subscribe(UpdateCapacity).AddTo(ref _bag);
             return UniTask.CompletedTask;
         }

@@ -1,14 +1,16 @@
 using System;
 using System.Threading;
+using Core.Shared;
 using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Data;
 using LoopMaster.Core.Domain;
-using LoopMaster.Core.Shared;
 using LoopMaster.Development.Scripts.Command;
 using LoopMaster.Development.Scripts.Game.GameFMS;
 using LoopMaster.Scripts.Level;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
 using VContainer;
 using VitalRouter;
 
@@ -24,17 +26,20 @@ namespace LoopMaster.Development.Scripts.Game
         private GameStateController _gameStateController;
         private LevelDatabase _levelDatabase;
         private TransitionService _transitionService;
+        private ICommandPublisher _publisher;
         private Camera _camera;
         private readonly CancellationTokenSource _lifetime = new();
         private bool _playTest, _disposed;
 
         [Inject]
-        public void Construct(GameStateController controller,LevelDatabase levelDatabase, TransitionService transitionService, Camera camera)
+        public void Construct(GameStateController controller, LevelDatabase levelDatabase,
+            TransitionService transitionService, Camera camera, ICommandPublisher publisher)
         {
             _gameStateController = controller;
             _levelDatabase = levelDatabase;
             _transitionService = transitionService;
             _camera = camera;
+            _publisher = publisher;
         }
 
         public void ActiveBootLoader(bool isActive)
@@ -73,10 +78,22 @@ namespace LoopMaster.Development.Scripts.Game
                 _gameStateController.Context.CurrentLevelType.Value = levelType;
                 _gameStateController.LoadMap(levelMap);
             }
+            _gameStateController.Context.OnRetry = () => OnRetry();
         }
-        
+
+        private async UniTask OnRetry()
+        {
+            Time.timeScale = 1f;
+            var loadSceneAsync = SceneManager.LoadSceneAsync("Gameplay", LoadSceneMode.Additive);
+            await UniTask.WaitWhile(() => _transitionService.IsScreenInTransition);
+            await SceneManager.UnloadSceneAsync("Gameplay");
+            await UniTask.DelayFrame(1);
+            await _publisher.PublishAsync(new SceneReadyCommand());
+        }
+
 
         private void OnDestroy() => Dispose();
+
         public void Dispose()
         {
             if (_disposed) return;
@@ -85,5 +102,14 @@ namespace LoopMaster.Development.Scripts.Game
             _lifetime.Cancel();
             _lifetime.Dispose();
         }
+#if UNITY_EDITOR
+        private void Update()
+        {
+            if (Keyboard.current.rKey.wasPressedThisFrame)
+            {
+                OnRetry();
+            }
+        }
+#endif
     }
 }

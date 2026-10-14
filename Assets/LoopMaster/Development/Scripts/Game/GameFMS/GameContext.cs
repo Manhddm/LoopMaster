@@ -1,7 +1,7 @@
 using System;
+using Core.Presentation.Gameplay;
 using LoopMaster.Core.Data;
 using LoopMaster.Core.Domain;
-using LoopMaster.Development.Scripts.UI.Gameplay;
 using R3;
 
 namespace LoopMaster.Development.Scripts.Game.GameFMS

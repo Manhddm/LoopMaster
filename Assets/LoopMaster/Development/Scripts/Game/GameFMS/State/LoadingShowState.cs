@@ -1,7 +1,7 @@
 using System;
+using Core.Shared;
 using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Domain;
-using LoopMaster.Core.Shared;
 using LoopMaster.Development.Scripts.Game.Map;
 using R3;
 using VContainer;

@@ -1,4 +1,4 @@
-using LoopMaster.Core.Shared;
+using Core.Shared;
 using LoopMaster.DI;
 using UnityEngine;
 using VContainer;
