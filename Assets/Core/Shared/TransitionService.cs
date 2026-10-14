@@ -1,5 +1,6 @@
 using System;
 using Core.Presentation.Gameplay;
+using Core.Presentation.Lobby;
 using Core.Presentation.PauseGame;
 using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Domain;
@@ -149,6 +150,10 @@ namespace Core.Shared
             );
             return presenter;
         }
+
+        public UniTask<LobbyPresenter> ShowLobbyScreen(int level) =>
+            ShowScreenPresenterAsync<LobbyPresenter, LobbyScreen, LobbyViewState>(
+                "LobbyScreen", view => new LobbyPresenter(view, level), isStack: false);
 
         public async UniTask<PauseGamePresenter> ShowPauseGameModal()
         {

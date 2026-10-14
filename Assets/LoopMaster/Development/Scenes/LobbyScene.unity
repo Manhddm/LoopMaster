@@ -28,6 +28,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 29}
+  - component: {fileID: 31}
+  - component: {fileID: 30}
   m_Layer: 0
   m_Name: LifeTimeScope
   m_TagString: Untagged
@@ -65,6 +67,38 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: -0, z: -0}
+--- !u!114 &30
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 18f5bc61d2fcb61429c808292aae437a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  currentLevel: 1
+  lobbyCamera: {fileID: 46}
+--- !u!114 &31
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 11650581e71a2b34f9778587605ed853, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  parentReference:
+    TypeName: Core.DI.AppLifetimeScope
+  autoRun: 1
+  autoInjectGameObjects: []
+  entryPoint: {fileID: 30}
+  bootstrap: {fileID: 11400000, guid: 9017d2c5a4c39f348a1998da248f430c, type: 2}
 --- !u!20 &46
 Camera:
   m_ObjectHideFlags: 0
@@ -384,6 +418,10 @@ PrefabInstance:
     - target: {fileID: 6651590347832525149, guid: 89873ef745234264ca768c03ee261d59, type: 3}
       propertyPath: m_Name
       value: CanvasNavigator
+      objectReference: {fileID: 0}
+    - target: {fileID: 6651590347832525149, guid: 89873ef745234264ca768c03ee261d59, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7037447519590766895, guid: 89873ef745234264ca768c03ee261d59, type: 3}
       propertyPath: m_Pivot.x

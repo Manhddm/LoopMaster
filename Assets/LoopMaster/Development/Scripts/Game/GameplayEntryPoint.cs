@@ -40,6 +40,7 @@ namespace LoopMaster.Development.Scripts.Game
             _transitionService = transitionService;
             _camera = camera;
             _publisher = publisher;
+            if (!_playTest) ConfigureSharedCanvas();
         }
 
         public void ActiveBootLoader(bool isActive)
@@ -48,7 +49,11 @@ namespace LoopMaster.Development.Scripts.Game
             if (audioListener != null) audioListener.enabled = isActive;
             if (eventSystem != null) eventSystem.gameObject.SetActive(isActive);
             if (canvas != null) canvas.gameObject.SetActive(isActive);
-            if (!isActive)
+        }
+
+        private void ConfigureSharedCanvas()
+        {
+            if (_transitionService != null)
             {
                 var rootCanvas = _transitionService.RootCanvas;
                 if (rootCanvas != null)
@@ -57,6 +62,23 @@ namespace LoopMaster.Development.Scripts.Game
                     rootCanvas.worldCamera = _camera;
                 }
             }
+        }
+
+        public async UniTask StartLevelAsync(int selectedLevel, Action onBackToLobby, Action onRetry)
+        {
+            var levelMap = await _levelDatabase.GetLevelAsync(selectedLevel);
+            _lifetime.Token.ThrowIfCancellationRequested();
+            var context = _gameStateController.Context;
+            context.CurrentLevel.Value = selectedLevel;
+            context.CurrentLevelType.Value = levelMap.HardLevel switch
+            {
+                1 => LevelType.Hard,
+                2 => LevelType.VeryHard,
+                _ => LevelType.Normal
+            };
+            context.OnBackToLobby = onBackToLobby;
+            context.OnRetry = onRetry;
+            _gameStateController.LoadMap(levelMap);
         }
 
         [Route]

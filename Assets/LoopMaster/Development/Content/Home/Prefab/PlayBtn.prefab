@@ -278,7 +278,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1709254077376921}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: -765806418, guid: d3e719b59ab71ba3f6b398058c866280, type: 3}
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name:
   m_EditorClassIdentifier:
   m_Material: {fileID: 0}
@@ -289,7 +289,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 2e345c761778acf4ebb279316afc079d, type: 2}
+  m_Sprite: {fileID: 21300000, guid: e9fbd7c5170b5994292e233332d1b356, type: 2}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -308,7 +308,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1709254077376921}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1392445389, guid: d3e719b59ab71ba3f6b398058c866280, type: 3}
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
   m_Name:
   m_EditorClassIdentifier:
   m_Navigation:
@@ -328,10 +328,10 @@ MonoBehaviour:
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
   m_SpriteState:
-    m_HighlightedSprite: {fileID: 21300000, guid: 2e345c761778acf4ebb279316afc079d, type: 2}
-    m_PressedSprite: {fileID: 21300000, guid: 3661abbbdc0cbe148bd36c52ec5939d9, type: 2}
-    m_SelectedSprite: {fileID: 21300000, guid: 2e345c761778acf4ebb279316afc079d, type: 2}
-    m_DisabledSprite: {fileID: 21300000, guid: 2e345c761778acf4ebb279316afc079d, type: 2}
+    m_HighlightedSprite: {fileID: 21300000, guid: e9fbd7c5170b5994292e233332d1b356, type: 2}
+    m_PressedSprite: {fileID: 21300000, guid: b2a78a6fbc52c4d44ae0d6f4629fed6a, type: 2}
+    m_SelectedSprite: {fileID: 21300000, guid: e9fbd7c5170b5994292e233332d1b356, type: 2}
+    m_DisabledSprite: {fileID: 21300000, guid: e9fbd7c5170b5994292e233332d1b356, type: 2}
   m_AnimationTriggers:
     m_NormalTrigger: Normal
     m_HighlightedTrigger: Highlighted
@@ -364,23 +364,23 @@ MonoBehaviour:
   _unlimitedTipTime: {fileID: 114571718729274231}
   _snuiButton: {fileID: 114336590748365959}
   PlayBtnNormalSpriteState:
-    m_HighlightedSprite: {fileID: 21300000, guid: 2e345c761778acf4ebb279316afc079d, type: 2}
-    m_PressedSprite: {fileID: 21300000, guid: 3661abbbdc0cbe148bd36c52ec5939d9, type: 2}
-    m_SelectedSprite: {fileID: 21300000, guid: 2e345c761778acf4ebb279316afc079d, type: 2}
-    m_DisabledSprite: {fileID: 21300000, guid: 2e345c761778acf4ebb279316afc079d, type: 2}
+    m_HighlightedSprite: {fileID: 21300000, guid: e9fbd7c5170b5994292e233332d1b356, type: 2}
+    m_PressedSprite: {fileID: 21300000, guid: b2a78a6fbc52c4d44ae0d6f4629fed6a, type: 2}
+    m_SelectedSprite: {fileID: 21300000, guid: e9fbd7c5170b5994292e233332d1b356, type: 2}
+    m_DisabledSprite: {fileID: 21300000, guid: e9fbd7c5170b5994292e233332d1b356, type: 2}
   PlayBtnHardSpriteState:
-    m_HighlightedSprite: {fileID: 21300000, guid: a70afa4bea74635449f52b31b3cd9073, type: 2}
-    m_PressedSprite: {fileID: 21300000, guid: 732a31f2ff878be4898b26df73ce948e, type: 2}
-    m_SelectedSprite: {fileID: 21300000, guid: a70afa4bea74635449f52b31b3cd9073, type: 2}
-    m_DisabledSprite: {fileID: 21300000, guid: a70afa4bea74635449f52b31b3cd9073, type: 2}
+    m_HighlightedSprite: {fileID: 21300000, guid: 1ec81f81cbc1f45479d1b5c9ce33344b, type: 2}
+    m_PressedSprite: {fileID: 21300000, guid: a8e5c184ed239a945a363e0a44c044f0, type: 2}
+    m_SelectedSprite: {fileID: 21300000, guid: 1ec81f81cbc1f45479d1b5c9ce33344b, type: 2}
+    m_DisabledSprite: {fileID: 21300000, guid: 1ec81f81cbc1f45479d1b5c9ce33344b, type: 2}
   PlayBtnVeryHardSpriteState:
-    m_HighlightedSprite: {fileID: 21300000, guid: 795eddcf7dd06504fa8720dffea84056, type: 2}
-    m_PressedSprite: {fileID: 21300000, guid: cd1483811c45f424ab43faab69dcda9d, type: 2}
-    m_SelectedSprite: {fileID: 21300000, guid: 795eddcf7dd06504fa8720dffea84056, type: 2}
-    m_DisabledSprite: {fileID: 21300000, guid: 795eddcf7dd06504fa8720dffea84056, type: 2}
+    m_HighlightedSprite: {fileID: 21300000, guid: 206954a6ced27a34eba8110fab8d733f, type: 2}
+    m_PressedSprite: {fileID: 21300000, guid: 346f338a6aa9b254394099cf87e727e2, type: 2}
+    m_SelectedSprite: {fileID: 21300000, guid: 206954a6ced27a34eba8110fab8d733f, type: 2}
+    m_DisabledSprite: {fileID: 21300000, guid: 206954a6ced27a34eba8110fab8d733f, type: 2}
   _hardTagNode: {fileID: 224089843903986396}
-  _hardCoinTagSp: {fileID: 21300000, guid: dd5b442161289a1439915ac682c5375d, type: 2}
-  _veryHardCoinTagSp: {fileID: 21300000, guid: 409e645b1d2c4f74087846c975c68e03, type: 2}
+  _hardCoinTagSp: {fileID: 21300000, guid: 21004b9d17393694a9ebf058d27bac44, type: 2}
+  _veryHardCoinTagSp: {fileID: 21300000, guid: 98ef9191f177e254b9a1885868349ca1, type: 2}
   _levelChangeSpine: {fileID: 114472185465350827}
   _levelLightSpine: {fileID: 114313026266067498}
   _levelChangeAudioClip: {fileID: 8300000, guid: caac89db219747d44844542773597bea, type: 3}
@@ -500,7 +500,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1724804207875695}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 24781309, guid: ebe353a9e51fc6708625f16edcb81e06, type: 3}
+  m_Script: {fileID: 11500000, guid: d85b887af7e6c3f45a2e2d2920d641bc, type: 3}
   m_Name:
   m_EditorClassIdentifier:
   m_Material: {fileID: 2100000, guid: 3d7e53d5860fb7745a81dcf88ec3a844, type: 2}
@@ -513,8 +513,8 @@ MonoBehaviour:
       m_Calls: []
   skeletonDataAsset: {fileID: 11400000, guid: ab8fe06022048da40b163686e30a05f3, type: 2}
   additiveMaterial: {fileID: 2100000, guid: 6dde64a763f2ffb48922c7982ac33dad, type: 2}
-  multiplyMaterial: {fileID: 2100000, guid: 58732cb49a548144fb976f430197c31c, type: 2}
-  screenMaterial: {fileID: 2100000, guid: d76c88279b14bc0459058a54270ef33f, type: 2}
+  multiplyMaterial: {fileID: 2100000, guid: 7b272acdeda175d44bcf5c252cc1cab8, type: 2}
+  screenMaterial: {fileID: 2100000, guid: bc0dc198092b43b47a1c90f1e675708c, type: 2}
   initialSkinName:
   initialFlipX: 0
   initialFlipY: 0
@@ -584,7 +584,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1618682377417806}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: -510174475, guid: ebe353a9e51fc6708625f16edcb81e06, type: 3}
+  m_Script: {fileID: 11500000, guid: deeb12332c062954093c24a3fab10b83, type: 3}
   m_Name:
   m_EditorClassIdentifier:
   m_Material: {fileID: 0}
@@ -647,7 +647,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1703437598541787}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1453722849, guid: 67dfb1fdfb2b407222eda8e23ac8b724, type: 3}
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
   m_Name:
   m_EditorClassIdentifier:
   m_Material: {fileID: 0}
@@ -660,7 +660,7 @@ MonoBehaviour:
       m_Calls: []
   m_text: "HARD\n"
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 7b4d00989688dc049b71f8c3e9a24764, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 2003960eba40eec4ebc9e9a67b14243d, type: 2}
   m_sharedMaterial: {fileID: 0}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
@@ -739,6 +739,34 @@ MonoBehaviour:
   m_Script: {fileID: 814988327, guid: 76ad3cbe9d98d83f7de53e0a92768023, type: 3}
   m_Name:
   m_EditorClassIdentifier:
+  m_StringReference:
+    m_TableReference:
+      m_TableCollectionName:
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key:
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  m_FormatArguments: []
+  m_UpdateString:
+    m_PersistentCalls:
+      m_Calls:
+      - m_Target: {fileID: 114946936116752871}
+        m_TargetAssemblyTypeName: TMPro.TMP_Text, Unity.TextMeshPro
+        m_MethodName: set_text
+        m_Mode: 0
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName:
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument:
+          m_BoolArgument: 0
+        m_CallState: 2
+  references:
+    version: 2
+    RefIds: []
 --- !u!114 &114918264173551851
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -839,7 +867,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1884547391421755}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1453722849, guid: 67dfb1fdfb2b407222eda8e23ac8b724, type: 3}
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
   m_Name:
   m_EditorClassIdentifier:
   m_Material: {fileID: 0}
@@ -852,7 +880,7 @@ MonoBehaviour:
       m_Calls: []
   m_text: LEVEL 1
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 7b4d00989688dc049b71f8c3e9a24764, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 2003960eba40eec4ebc9e9a67b14243d, type: 2}
   m_sharedMaterial: {fileID: 0}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
@@ -931,6 +959,34 @@ MonoBehaviour:
   m_Script: {fileID: 814988327, guid: 76ad3cbe9d98d83f7de53e0a92768023, type: 3}
   m_Name:
   m_EditorClassIdentifier:
+  m_StringReference:
+    m_TableReference:
+      m_TableCollectionName:
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key:
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  m_FormatArguments: []
+  m_UpdateString:
+    m_PersistentCalls:
+      m_Calls:
+      - m_Target: {fileID: 114320256170494724}
+        m_TargetAssemblyTypeName: TMPro.TMP_Text, Unity.TextMeshPro
+        m_MethodName: set_text
+        m_Mode: 0
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName:
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument:
+          m_BoolArgument: 0
+        m_CallState: 2
+  references:
+    version: 2
+    RefIds: []
 --- !u!114 &114733206282342372
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1016,7 +1072,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1099118695303065}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: -765806418, guid: d3e719b59ab71ba3f6b398058c866280, type: 3}
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name:
   m_EditorClassIdentifier:
   m_Material: {fileID: 0}
@@ -1027,7 +1083,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: dd5b442161289a1439915ac682c5375d, type: 2}
+  m_Sprite: {fileID: 21300000, guid: 21004b9d17393694a9ebf058d27bac44, type: 2}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -1074,7 +1130,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1243736805655561}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 24781309, guid: ebe353a9e51fc6708625f16edcb81e06, type: 3}
+  m_Script: {fileID: 11500000, guid: d85b887af7e6c3f45a2e2d2920d641bc, type: 3}
   m_Name:
   m_EditorClassIdentifier:
   m_Material: {fileID: 2100000, guid: caf8aab70453b49448523b6154b52fc8, type: 2}
@@ -1086,9 +1142,9 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   skeletonDataAsset: {fileID: 11400000, guid: 90eecf86f2ddc944e81a1d921537ff33, type: 2}
-  additiveMaterial: {fileID: 2100000, guid: 6a3e64ca674da154ebd9368d65167e37, type: 2}
-  multiplyMaterial: {fileID: 2100000, guid: 58732cb49a548144fb976f430197c31c, type: 2}
-  screenMaterial: {fileID: 2100000, guid: d76c88279b14bc0459058a54270ef33f, type: 2}
+  additiveMaterial: {fileID: 2100000, guid: 50321951942888e48914e13350e5ff79, type: 2}
+  multiplyMaterial: {fileID: 2100000, guid: 7b272acdeda175d44bcf5c252cc1cab8, type: 2}
+  screenMaterial: {fileID: 2100000, guid: bc0dc198092b43b47a1c90f1e675708c, type: 2}
   initialSkinName:
   initialFlipX: 0
   initialFlipY: 0
@@ -1159,7 +1215,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1061268324235159}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: -765806418, guid: d3e719b59ab71ba3f6b398058c866280, type: 3}
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name:
   m_EditorClassIdentifier:
   m_Material: {fileID: 0}
@@ -1170,7 +1226,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: db8a68ce530dd86419c0e10461d5930b, type: 2}
+  m_Sprite: {fileID: 21300000, guid: 02d5d13d2270e2b43880d84cbd3f4771, type: 2}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -1189,7 +1245,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1061268324235159}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: -405508275, guid: d3e719b59ab71ba3f6b398058c866280, type: 3}
+  m_Script: {fileID: 11500000, guid: 30649d3a9faa99c48a7b1166b86bf2a0, type: 3}
   m_Name:
   m_EditorClassIdentifier:
   m_Padding:
@@ -1215,7 +1271,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1061268324235159}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1741964061, guid: d3e719b59ab71ba3f6b398058c866280, type: 3}
+  m_Script: {fileID: 11500000, guid: 3245ec927659c4140ac4f8d17403cc18, type: 3}
   m_Name:
   m_EditorClassIdentifier:
   m_HorizontalFit: 2
@@ -1258,7 +1314,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1587765826080250}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: -765806418, guid: d3e719b59ab71ba3f6b398058c866280, type: 3}
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
   m_Name:
   m_EditorClassIdentifier:
   m_Material: {fileID: 0}
@@ -1269,7 +1325,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 1787b5d047401e7439a08fb8035999cb, type: 2}
+  m_Sprite: {fileID: 21300000, guid: 7fb79853a362f894bbf6b21efb91d2b8, type: 2}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -1288,7 +1344,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1587765826080250}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1679637790, guid: d3e719b59ab71ba3f6b398058c866280, type: 3}
+  m_Script: {fileID: 11500000, guid: 306cc8c2b49d7114eaa3623786fc2126, type: 3}
   m_Name:
   m_EditorClassIdentifier:
   m_IgnoreLayout: 0
@@ -3577,7 +3633,7 @@ ParticleSystemRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 05bb0ddf684a8444d9fd4516bcc64b49, type: 2}
+  - {fileID: 2100000, guid: 076ca63a0a498ef45b8ebb130692749b, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -3682,7 +3738,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1044625135789424}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1453722849, guid: 67dfb1fdfb2b407222eda8e23ac8b724, type: 3}
+  m_Script: {fileID: 11500000, guid: f4688fdb7df04437aeb418b961361dc5, type: 3}
   m_Name:
   m_EditorClassIdentifier:
   m_Material: {fileID: 0}
@@ -3695,8 +3751,8 @@ MonoBehaviour:
       m_Calls: []
   m_text: 12m 10s
   m_isRightToLeft: 0
-  m_fontAsset: {fileID: 11400000, guid: 17a2b48ab62950f42a466b338fd4ab74, type: 2}
-  m_sharedMaterial: {fileID: 2100000, guid: 63b326ec145d64447a03af47f611a083, type: 2}
+  m_fontAsset: {fileID: 11400000, guid: 852534d3b63c0964ab70be2d9cb11d52, type: 2}
+  m_sharedMaterial: {fileID: 2100000, guid: 98c0e779b4d6d444e8ba828203071794, type: 2}
   m_fontSharedMaterials: []
   m_fontMaterial: {fileID: 0}
   m_fontMaterials: []
@@ -3774,6 +3830,34 @@ MonoBehaviour:
   m_Script: {fileID: 814988327, guid: 76ad3cbe9d98d83f7de53e0a92768023, type: 3}
   m_Name:
   m_EditorClassIdentifier:
+  m_StringReference:
+    m_TableReference:
+      m_TableCollectionName:
+    m_TableEntryReference:
+      m_KeyId: 0
+      m_Key:
+    m_FallbackState: 0
+    m_WaitForCompletion: 0
+    m_LocalVariables: []
+  m_FormatArguments: []
+  m_UpdateString:
+    m_PersistentCalls:
+      m_Calls:
+      - m_Target: {fileID: 114571718729274231}
+        m_TargetAssemblyTypeName: TMPro.TMP_Text, Unity.TextMeshPro
+        m_MethodName: set_text
+        m_Mode: 0
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName:
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument:
+          m_BoolArgument: 0
+        m_CallState: 2
+  references:
+    version: 2
+    RefIds: []
 --- !u!114 &114477046003934300
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3804,7 +3888,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1044625135789424}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 1679637790, guid: d3e719b59ab71ba3f6b398058c866280, type: 3}
+  m_Script: {fileID: 11500000, guid: 306cc8c2b49d7114eaa3623786fc2126, type: 3}
   m_Name:
   m_EditorClassIdentifier:
   m_IgnoreLayout: 0
