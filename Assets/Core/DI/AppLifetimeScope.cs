@@ -1,8 +1,11 @@
+using Core.APIGateway.Level;
 using Core.Shared;
+using Core.UseCase.Level;
 using LoopMaster.DI;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
+using VitalRouter;
 
 namespace Core.DI
 {
@@ -11,8 +14,12 @@ namespace Core.DI
         [SerializeField] private UINavigatorInstaller uiNavigatorInstaller;
         protected override void Configure(IContainerBuilder builder)
         {
+            builder.RegisterInstance(new Router())
+                .AsImplementedInterfaces();
             builder.RegisterModuleInstallerAsset(uiNavigatorInstaller);
             builder.Register<TransitionService>(Lifetime.Singleton);
+            builder.Register<LevelAPIGateway>(Lifetime.Singleton);
+            builder.RegisterSelfAsEntryPoint<LevelUseCase>();
         }
     }
 }

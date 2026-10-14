@@ -17,11 +17,6 @@ MonoBehaviour:
     m_SerializedData: []
   m_GUID: 4a17f588da840a6439414275113bf0ae
   m_SerializeEntries:
-  - m_GUID: 65f5b63a5774b834b9e0fee7ae170e73
-    m_Address: LobbyScreen
-    m_ReadOnly: 0
-    m_SerializedLabels: []
-    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: b24240b651890f949b299e801b627a2b
     m_Address: HomeSheet
     m_ReadOnly: 0

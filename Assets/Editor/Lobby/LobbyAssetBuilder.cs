@@ -4,6 +4,7 @@ using Core.Presentation.Lobby;
 using Core.Presentation.Lobby.Home;
 using Core.Presentation.Lobby.Shop;
 using LoopMaster.Development.Scripts.Lobby;
+using LoopMaster.DI;
 using TMPro;
 using UnityEditor;
 using UnityEditor.AddressableAssets;

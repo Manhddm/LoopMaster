@@ -1,88 +1,65 @@
 using System;
+using System.Threading;
+using System.Threading.Tasks;
 using Core.Shared;
+using Core.UseCase.Level;
 using Cysharp.Threading.Tasks;
+using LoopMaster.Development.Scripts.Command;
 using LoopMaster.Development.Scripts.Game;
 using R3;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using VContainer;
+using VitalRouter;
 
 namespace LoopMaster.Development.Scripts.Lobby
 {
-    public sealed class LobbyEntryPoint : MonoBehaviour
+    [Routes]
+    public partial class LobbyEntryPoint : MonoBehaviour
     {
-        [SerializeField, Min(1)] private int currentLevel = 1;
         [SerializeField] private Camera lobbyCamera;
-        [Inject] private TransitionService _transition;
+        [SerializeField] private Camera uiCamera;
+        [SerializeField] private Canvas canvas;
+        [Inject] private TransitionService _transitionService;
+        [Inject] private LevelUseCase _levelUseCase;
+        [Inject] private ICommandPublisher _publisher;
+        
         private DisposableBag _subscriptions;
-        private bool _busy;
+        private bool _busy = false;
 
-        private void Start() => ShowLobbyAsync().Forget(Debug.LogException);
-
-        private async UniTask ShowLobbyAsync()
+        private void OnEnable()
         {
-            await UniTask.WaitUntil(() => _transition.IsInitialized, cancellationToken: destroyCancellationToken);
-            lobbyCamera.gameObject.SetActive(true);
-            _transition.RootCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            _transition.RootCanvas.worldCamera = null;
-            var presenter = await _transition.ShowLobbyScreen(currentLevel);
-            _subscriptions.Dispose();
-            _subscriptions = default;
-            presenter.Play.Subscribe(_ => LoadGameplayAsync().Forget(Debug.LogException)).AddTo(ref _subscriptions);
+            SceneManager.sceneUnloaded += OnSceneUnloaded;
         }
 
-        public async UniTask LoadGameplayAsync()
+        private void OnDisable() => SceneManager.sceneUnloaded -= OnSceneUnloaded;
+
+        private void OnSceneUnloaded(Scene scene)
         {
-            if (_busy || _transition.IsScreenInTransition) return;
-            _busy = true;
-            try
-            {
-                Time.timeScale = 1;
-                var existing = SceneManager.GetSceneByName("Gameplay");
-                if (existing.isLoaded) await SceneManager.UnloadSceneAsync(existing);
-                await SceneManager.LoadSceneAsync("Gameplay", LoadSceneMode.Additive);
-                var scene = SceneManager.GetSceneByName("Gameplay");
-                GameplayEntryPoint entry = null;
-                foreach (var root in scene.GetRootGameObjects())
-                {
-                    entry = root.GetComponentInChildren<GameplayEntryPoint>(true);
-                    if (entry != null) break;
-                }
-                if (entry == null) throw new InvalidOperationException("GameplayEntryPoint is missing in Gameplay.");
-                lobbyCamera.gameObject.SetActive(false);
-                await entry.StartLevelAsync(currentLevel,
-                    () => ReturnToLobbyAsync().Forget(Debug.LogException),
-                    () => LoadGameplayAsync().Forget(Debug.LogException));
-            }
-            catch
-            {
-                var failed = SceneManager.GetSceneByName("Gameplay");
-                if (failed.isLoaded) await SceneManager.UnloadSceneAsync(failed);
-                await ShowLobbyAsync();
-                throw;
-            }
-            finally { _busy = false; }
+            if (scene.name == "Gameplay") lobbyCamera.enabled = true;
         }
 
-        public async UniTask ReturnToLobbyAsync()
+
+        [Route]
+        public async UniTask OnCommand(SceneReadyCommand command)
         {
             if (_busy) return;
             _busy = true;
-            try
-            {
-                Time.timeScale = 1;
-                await UniTask.WaitWhile(() => _transition.IsScreenInTransition, cancellationToken: destroyCancellationToken);
-                _transition.CloseAllPopup();
-                // Restore the UI camera before unloading its previous owner.
-                _transition.RootCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
-                _transition.RootCanvas.worldCamera = null;
-                var scene = SceneManager.GetSceneByName("Gameplay");
-                if (scene.isLoaded) await SceneManager.UnloadSceneAsync(scene);
-                await ShowLobbyAsync();
-            }
-            finally { _busy = false; }
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = uiCamera;
+            var levelModel = await _levelUseCase.GetModel();
+            var presenter = await _transitionService.ShowLobbyScreen(levelModel.CurrentLevel.Value);
+            presenter.Play.SubscribeAwait(LoadGameplayScene).AddTo(this);
         }
 
-        private void OnDestroy() => _subscriptions.Dispose();
+        private async ValueTask LoadGameplayScene(Unit arg1, CancellationToken arg2)
+        {
+            await SceneManager
+                .LoadSceneAsync("LoopMaster/Development/Scenes/Gameplay", LoadSceneMode.Additive);
+            await UniTask.WaitWhile(() => _transitionService.IsScreenInTransition);
+            lobbyCamera.enabled = false;
+            await _publisher.PublishAsync(new SceneReadyCommand());
+        }
+        
     }
 }

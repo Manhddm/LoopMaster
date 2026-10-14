@@ -77,11 +77,11 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
         {
             if (isWin)
             {
-                StateMachine.Fire(GameCommand.Win);
+                StateMachine.FireAsync(GameCommand.Win);
             }
             else if (_session.State == PuzzleState.Failed && StateMachine.State == GameState.Started)
             {
-                StateMachine.Fire(GameCommand.Lose);
+                StateMachine.FireAsync(GameCommand.Lose);
             }
         }
         private void OnExit()

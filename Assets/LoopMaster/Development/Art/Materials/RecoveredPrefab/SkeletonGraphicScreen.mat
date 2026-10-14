@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: SkeletonGraphicScreen
-  m_Shader: {fileID: 4800000, guid: a9da5384f07f1ce41bb244919ae7612a, type: 2}
+  m_Shader: {fileID: 4800000, guid: c61244023592f95479fddd71b5067683, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []

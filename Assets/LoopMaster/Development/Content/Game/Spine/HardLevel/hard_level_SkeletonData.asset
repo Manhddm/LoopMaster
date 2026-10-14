@@ -9,9 +9,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 106799970, guid: ebe353a9e51fc6708625f16edcb81e06, type: 3}
+  m_Script: {fileID: 11500000, guid: f1b3b4b945939a54ea0b23d3396115fb, type: 3}
   m_Name: hard_level_SkeletonData
-  m_EditorClassIdentifier:
+  m_EditorClassIdentifier: 
   atlasAssets:
   - {fileID: 11400000, guid: 7ba9951096d2b9343af18b619f0c9e10, type: 2}
   scale: 0.01

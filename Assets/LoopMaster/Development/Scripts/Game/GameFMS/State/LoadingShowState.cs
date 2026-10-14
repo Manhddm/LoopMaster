@@ -41,7 +41,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
             // var levelModel = await _levelUseCase.GetModel(GameMode.Campaign);
             // _boardController.SetCanShowHint(await _remoteConfigUseCase.CanShowAutoHint(levelModel.CurrentLevel.Value));
             // _matchController.Initialize(Context.MapSolver);
-            ShowCampaignScreenAndInitialize().Forget();
+            await ShowCampaignScreenAndInitialize();
         }
 
         private async UniTask ShowCampaignScreenAndInitialize()

@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using Core.Shared;
+using Core.UseCase.Level;
 using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Data;
 using LoopMaster.Core.Domain;
@@ -11,6 +12,7 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
+using UnityEngine.Rendering.Universal;
 using VContainer;
 using VitalRouter;
 
@@ -28,15 +30,19 @@ namespace LoopMaster.Development.Scripts.Game
         private TransitionService _transitionService;
         private ICommandPublisher _publisher;
         private Camera _camera;
+        private Camera _sharedUiCamera;
+        private LevelUseCase _levelUseCase;
         private readonly CancellationTokenSource _lifetime = new();
         private bool _playTest, _disposed;
 
         [Inject]
-        public void Construct(GameStateController controller, LevelDatabase levelDatabase,
+        public void Construct(GameStateController controller, LevelDatabase levelDatabase, LevelUseCase levelUseCase,
             TransitionService transitionService, Camera camera, ICommandPublisher publisher)
         {
+            
             _gameStateController = controller;
             _levelDatabase = levelDatabase;
+            _levelUseCase = levelUseCase;
             _transitionService = transitionService;
             _camera = camera;
             _publisher = publisher;
@@ -58,8 +64,13 @@ namespace LoopMaster.Development.Scripts.Game
                 var rootCanvas = _transitionService.RootCanvas;
                 if (rootCanvas != null)
                 {
-                    rootCanvas.renderMode = RenderMode.ScreenSpaceCamera;
-                    rootCanvas.worldCamera = _camera;
+                    // Keep UI projection independent from the camera framing the map.
+                    _sharedUiCamera = rootCanvas.worldCamera;
+                    if (_sharedUiCamera != null)
+                    {
+                        var stack = _camera.GetUniversalAdditionalCameraData().cameraStack;
+                        if (!stack.Contains(_sharedUiCamera)) stack.Add(_sharedUiCamera);
+                    }
                 }
             }
         }
@@ -95,12 +106,52 @@ namespace LoopMaster.Development.Scripts.Game
                 {
                     0 => LevelType.Normal,
                     1 => LevelType.Hard,
-                    2 => LevelType.VeryHard
+                    2 => LevelType.VeryHard,
+                    _ => throw new ArgumentOutOfRangeException()
                 };
                 _gameStateController.Context.CurrentLevelType.Value = levelType;
-                _gameStateController.LoadMap(levelMap);
             }
+            else
+            {
+                var model = await _levelUseCase.GetModel();
+                levelMap = await _levelDatabase.GetLevelAsync(model.CurrentLevel.Value);
+                var levelType = levelMap.HardLevel switch
+                {
+                    0 => LevelType.Normal,
+                    1 => LevelType.Hard,
+                    2 => LevelType.VeryHard,
+                    _ => throw new ArgumentOutOfRangeException()
+                };
+                _gameStateController.Context.CurrentLevel.Value = model.CurrentLevel.Value;
+                _gameStateController.Context.CurrentLevelType.Value = levelType;
+            }
+            await UniTask.WaitUntil(() => _transitionService.IsInitialized);
+            var levelModel = await _levelUseCase.GetModel();
+            // await _transitionService.ShowCampaignScreen(levelModel.CurrentLevel.Value,
+                // _gameStateController.Context.CurrentLevelType.Value, 0, levelMap.PathLength);
+            _gameStateController.LoadMap(levelMap);
+            _gameStateController.Context.OnBackToLobby = () => OnBackToLobby();
             _gameStateController.Context.OnRetry = () => OnRetry();
+        }
+        private async UniTask OnBackToLobby()
+        {
+            // _suspendUseCase.ClearModel();
+            // Time.timeScale = 1f;
+            // var progress = new ProgressReactiveProperty();
+            // var presenter = await _transitionService.ShowLoadingScreenBackToLobby(true, progress);
+            await UniTask.WaitWhile(() => _transitionService.IsScreenInTransition);
+
+            // await presenter.CloseAnimAsync();
+
+            var unloadSceneAsync = SceneManager.UnloadSceneAsync("Gameplay");
+            // var loadingTask = unloadSceneAsync != null
+            //     ? unloadSceneAsync.ToUniTask(progress)
+            //     : UniTask.CompletedTask;
+            // await UniTask.WhenAll(loadingTask, presenter.ShowLoadingTask());
+
+            await _transitionService.BackToPreviousScreen(playAnimation: false);
+            // await presenter.OpenAnimAsync();
+            // await _transitionService.ShowLoadingScreenBackToLobby(false, progress);
         }
 
         private async UniTask OnRetry()
@@ -120,6 +171,8 @@ namespace LoopMaster.Development.Scripts.Game
         {
             if (_disposed) return;
             _disposed = true;
+            if (_camera != null && _sharedUiCamera != null)
+                _camera.GetUniversalAdditionalCameraData().cameraStack.Remove(_sharedUiCamera);
             UnmapRoutes();
             _lifetime.Cancel();
             _lifetime.Dispose();
