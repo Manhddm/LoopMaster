@@ -25,7 +25,7 @@ namespace LoopMaster.Core.Domain
         #region Dữ liệu và trạng thái
 
         public const float PathSpeed = 3f;
-        public const float ReceiveDuration = 0.5f;
+        public const float ReceiveDuration = 0.25f;
         public const float SliceSpacing = .15f;
         public const float EmissionDuration = .25f;
         private const float SimulationStep = SliceSpacing / PathSpeed * .5f;
@@ -184,9 +184,9 @@ namespace LoopMaster.Core.Domain
 
         public void Tick(float deltaTime)
         {
-            if (State != PuzzleState.Playing || IsPaused || deltaTime <= 0 || float.IsNaN(deltaTime) || float.IsInfinity(deltaTime)) return;
+            if (IsPaused || deltaTime <= 0 || float.IsNaN(deltaTime) || float.IsInfinity(deltaTime)) return;
             // Chia frame dài thành các bước nhỏ để không bỏ qua khoảng trống hoặc đảo thứ tự lát.
-            while (deltaTime > 0 && State == PuzzleState.Playing)
+            while (deltaTime > 0)
             {
                 float step = Math.Min(deltaTime, SimulationStep);
                 SimulateStep(step);
@@ -548,8 +548,9 @@ namespace LoopMaster.Core.Domain
         {
             if (State == state) return;
             State = state;
-            WonCommand.Execute(state == PuzzleState.Won);
             StateChanged?.Invoke(state);
+            if (state == PuzzleState.Playing || state == PuzzleState.Empty) return;
+            WonCommand.Execute(state == PuzzleState.Won);
         }
 
         #endregion

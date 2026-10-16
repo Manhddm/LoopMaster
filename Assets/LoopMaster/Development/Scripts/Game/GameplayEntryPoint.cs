@@ -97,7 +97,6 @@ namespace LoopMaster.Development.Scripts.Game
         {
             if (_disposed) return;
             LevelGameData levelMap;
-            Debug.Log($"Scene Ready + {_playTest}");
             if (_playTest)
             {
                 levelMap = await _levelDatabase.GetLevelAsync(level);
@@ -126,9 +125,6 @@ namespace LoopMaster.Development.Scripts.Game
                 _gameStateController.Context.CurrentLevelType.Value = levelType;
             }
             await UniTask.WaitUntil(() => _transitionService.IsInitialized);
-            var levelModel = await _levelUseCase.GetModel();
-            // await _transitionService.ShowCampaignScreen(levelModel.CurrentLevel.Value,
-                // _gameStateController.Context.CurrentLevelType.Value, 0, levelMap.PathLength);
             _gameStateController.LoadMap(levelMap);
             _gameStateController.Context.OnBackToLobby = () => OnBackToLobby();
             _gameStateController.Context.OnRetry = () => OnRetry();
@@ -136,31 +132,34 @@ namespace LoopMaster.Development.Scripts.Game
         private async UniTask OnBackToLobby()
         {
             // _suspendUseCase.ClearModel();
-            // Time.timeScale = 1f;
-            // var progress = new ProgressReactiveProperty();
-            // var presenter = await _transitionService.ShowLoadingScreenBackToLobby(true, progress);
+            Time.timeScale = 1f;
+            var progress = new ProgressReactiveProperty();
+            var presenter = await _transitionService.ShowLoadingScreen(progress);
             await UniTask.WaitWhile(() => _transitionService.IsScreenInTransition);
 
-            // await presenter.CloseAnimAsync();
-
             var unloadSceneAsync = SceneManager.UnloadSceneAsync("Gameplay");
-            // var loadingTask = unloadSceneAsync != null
-            //     ? unloadSceneAsync.ToUniTask(progress)
-            //     : UniTask.CompletedTask;
-            // await UniTask.WhenAll(loadingTask, presenter.ShowLoadingTask());
+            var loadingTask = unloadSceneAsync != null
+                ? unloadSceneAsync.ToUniTask()
+                : UniTask.CompletedTask;
+            await UniTask.WhenAll(loadingTask, presenter.ShowLoadingTask());
 
             await _transitionService.BackToPreviousScreen(playAnimation: false);
-            // await presenter.OpenAnimAsync();
-            // await _transitionService.ShowLoadingScreenBackToLobby(false, progress);
+            await _transitionService.HideLoadingScreen(playAnimation: true);
         }
 
         private async UniTask OnRetry()
         {
             Time.timeScale = 1f;
-            var loadSceneAsync = SceneManager.LoadSceneAsync("Gameplay", LoadSceneMode.Additive);
+            var progress = new ProgressReactiveProperty();
+            var presenter = await _transitionService.ShowLoadingScreen(progress);
             await UniTask.WaitWhile(() => _transitionService.IsScreenInTransition);
+            var loadSceneAsync = SceneManager.LoadSceneAsync("Gameplay", LoadSceneMode.Additive);
+            var loadingTask = loadSceneAsync != null
+                ? loadSceneAsync.ToUniTask(progress)
+                : UniTask.CompletedTask;
             await SceneManager.UnloadSceneAsync("Gameplay");
             await UniTask.DelayFrame(1);
+            await UniTask.WhenAll(loadingTask, presenter.ShowLoadingTask());
             await _publisher.PublishAsync(new SceneReadyCommand());
         }
 

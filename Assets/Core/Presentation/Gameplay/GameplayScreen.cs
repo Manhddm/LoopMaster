@@ -1,5 +1,6 @@
 using System;
 using Cysharp.Threading.Tasks;
+using LitMotion.Animation;
 using MXEngine.MXEngine.MVP;
 using R3;
 // using R3.UnityUIComponentExtensions;
@@ -15,6 +16,7 @@ namespace Core.Presentation.Gameplay
         [SerializeField] private TMP_Text textCurrentLevel;
         [SerializeField] private TMP_Text textCapacity;
         [SerializeField] private Image progressBar;
+        [SerializeField] private LitMotionAnimation moveOutAnimation;
         
         private DisposableBag _bag;
         private int _maxCapacity;
@@ -36,6 +38,12 @@ namespace Core.Presentation.Gameplay
         {
             _bag.Dispose();
             // _isDisposed = true;
+        }
+
+        public async UniTask MoveOut()
+        {
+            moveOutAnimation.Play();
+            await UniTask.WaitUntil(() => moveOutAnimation.IsPlaying == false);
         }
     }
 }

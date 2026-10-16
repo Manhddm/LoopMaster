@@ -44,9 +44,11 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
                     StateMachine.Fire(GameCommand.Resume);
                     break;
                 case 2:
+                    Time.timeScale = 1f;
                     Context.OnRetry?.Invoke();
                     break;
                 case 3:
+                    Time.timeScale = 1f;
                     Context.OnBackToLobby?.Invoke();
                     break;
             }

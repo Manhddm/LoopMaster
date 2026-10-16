@@ -21,7 +21,6 @@ namespace LoopMaster.Development.Scripts.Lobby
         [SerializeField] private Camera uiCamera;
         [SerializeField] private Canvas canvas;
         [Inject] private TransitionService _transitionService;
-        [Inject] private LevelUseCase _levelUseCase;
         [Inject] private ICommandPublisher _publisher;
         
         private DisposableBag _subscriptions;
@@ -47,18 +46,20 @@ namespace LoopMaster.Development.Scripts.Lobby
             _busy = true;
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
             canvas.worldCamera = uiCamera;
-            var levelModel = await _levelUseCase.GetModel();
-            var presenter = await _transitionService.ShowLobbyScreen(levelModel.CurrentLevel.Value);
-            presenter.Play.SubscribeAwait(LoadGameplayScene).AddTo(this);
+            var presenter = await _transitionService.ShowLobbyScreen();
+            presenter.Play.SubscribeAwait(LoadGameplayScene).AddTo(this); 
         }
 
-        private async ValueTask LoadGameplayScene(Unit arg1, CancellationToken arg2)
+        private async ValueTask LoadGameplayScene(Unit arg1, CancellationToken token)
         {
-            await SceneManager
-                .LoadSceneAsync("LoopMaster/Development/Scenes/Gameplay", LoadSceneMode.Additive);
-            await UniTask.WaitWhile(() => _transitionService.IsScreenInTransition);
-            lobbyCamera.enabled = false;
-            await _publisher.PublishAsync(new SceneReadyCommand());
+            var progress = new ProgressReactiveProperty();
+            var presenter = await _transitionService.ShowLoadingScreen(progress);
+            var loadSceneAsync = SceneManager.LoadSceneAsync("Gameplay", LoadSceneMode.Additive);
+            var loadingTask = loadSceneAsync != null
+                ? loadSceneAsync.ToUniTask(progress, cancellationToken: token)
+                : UniTask.CompletedTask;
+            await UniTask.WhenAll(loadingTask, presenter.ShowLoadingTask());
+            await _publisher.PublishAsync(new SceneReadyCommand(), token);
         }
         
     }

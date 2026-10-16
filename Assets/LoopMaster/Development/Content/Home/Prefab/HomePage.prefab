@@ -20992,14 +20992,14 @@ MonoBehaviour:
   initialSkinName: 
   initialFlipX: 0
   initialFlipY: 0
-  startingAnimation: 
+  startingAnimation: static
   startingLoop: 0
   timeScale: 1
   freeze: 0
   layoutScaleMode: 0
   referenceSize: {x: 100, y: 100}
   referenceScale: 1
-  rectTransformSize: {x: 0, y: 0}
+  rectTransformSize: {x: 100, y: 100}
   editReferenceRect: 0
   updateWhenInvisible: 3
   allowMultipleCanvasRenderers: 1
@@ -26392,6 +26392,7 @@ GameObject:
   - component: {fileID: 222045458335737618}
   - component: {fileID: 114722951815217645}
   - component: {fileID: 879160104836709948}
+  - component: {fileID: 571514396891909026}
   m_Layer: 5
   m_Name: HomePage
   m_TagString: Untagged
@@ -26488,7 +26489,7 @@ MonoBehaviour:
   _usePrefabNameAsIdentifier: 1
   _identifier: 
   _rectTransform: {fileID: 0}
-  _canvasGroup: {fileID: 0}
+  _canvasGroup: {fileID: 571514396891909026}
   _animationContainer:
     _enterAnimations: []
     _exitAnimations: []
@@ -26498,6 +26499,18 @@ MonoBehaviour:
   levelText: {fileID: 114085134620244786}
   settingsPanel: {fileID: 5533499197656650255}
   closeSettingsButton: {fileID: 5574023001112928237}
+--- !u!225 &571514396891909026
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1709254077376921}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 1
+  m_BlocksRaycasts: 1
+  m_IgnoreParentGroups: 0
 --- !u!1 &1709867586078768
 GameObject:
   m_ObjectHideFlags: 0
@@ -26533,7 +26546,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 0}
+  m_AnchoredPosition: {x: -2.4748535, y: 50.41284}
   m_SizeDelta: {x: 228, y: 54}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &114699617135816954
@@ -29655,7 +29668,7 @@ MonoBehaviour:
   layoutScaleMode: 0
   referenceSize: {x: 100, y: 100}
   referenceScale: 1
-  rectTransformSize: {x: 0, y: 0}
+  rectTransformSize: {x: 100, y: 100}
   editReferenceRect: 0
   updateWhenInvisible: 3
   allowMultipleCanvasRenderers: 1
@@ -32801,7 +32814,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 0}
+  m_AnchoredPosition: {x: -2.4748535, y: 50.41284}
   m_SizeDelta: {x: 100, y: 100}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &114880619614767448

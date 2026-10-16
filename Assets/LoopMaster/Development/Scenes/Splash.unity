@@ -79,6 +79,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 18f5bc61d2fcb61429c808292aae437a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  lobbyCamera: {fileID: 0}
+  uiCamera: {fileID: 0}
+  canvas: {fileID: 0}
 --- !u!114 &31
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -535,7 +538,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   loadingCanvasGroup: {fileID: 1897461332}
-  appLifetimeScope: {fileID: 2068627256935891466, guid: 27d05e13264a45746878259e3aa3ddcb, type: 3}
   splashLifetimeScope: {fileID: 781109414}
 --- !u!1 &1897461331
 GameObject:
