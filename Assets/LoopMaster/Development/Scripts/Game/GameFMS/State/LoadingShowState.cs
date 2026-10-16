@@ -52,6 +52,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
                 await _transitionService.ShowCampaignScreen(Context.CurrentLevel.Value, Context.CurrentLevelType.Value,
                     0, _puzzleSession.RoadCapacity, playAnimation: false);
             Context.GameplayPresenter = gamePresenter;
+            gamePresenter.BindSession(_puzzleSession);
             _puzzleSession.RoadOccupied.Subscribe(value => gamePresenter.RoadOccupied.Value = value).AddTo(ref _bag);
             await UniTask.WaitWhile(() => _transitionService.IsScreenInTransition);
             await _transitionService.HideLoadingScreen(playAnimation: true);

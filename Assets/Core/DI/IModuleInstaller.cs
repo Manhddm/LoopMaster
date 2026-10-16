@@ -1,6 +1,6 @@
 using VContainer;
 
-namespace LoopMaster.DI
+namespace Core.DI
 {
     public interface IModuleInstaller
     {

@@ -22,6 +22,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: cdd262e534126b04d9f4ac38af56fff9
+    m_Address: BoosterDatabase
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: d7837c9cec652f04fae877f1bb216c36
     m_Address: ShopSheet
     m_ReadOnly: 0

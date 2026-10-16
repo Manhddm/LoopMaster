@@ -2477,7 +2477,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 4161607090078389}
-  m_LocalEulerAnglesHint: {x: -180, y: -0.000008651422, z: -180}
+  m_LocalEulerAnglesHint: {x: -0.41099998, y: -179.99998, z: -1.5903182e-15}
 --- !u!33 &33969106005120503
 MeshFilter:
   m_ObjectHideFlags: 0
@@ -2561,7 +2561,7 @@ Transform:
   - {fileID: 4875609422105747}
   - {fileID: 4900271049623953}
   m_Father: {fileID: 4336590748365959}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: -79.99999}
 --- !u!1 &1372920208702427
 GameObject:
   m_ObjectHideFlags: 0
@@ -5059,7 +5059,7 @@ Transform:
   m_Children:
   - {fileID: 4472185465350827}
   m_Father: {fileID: 4946936116752871}
-  m_LocalEulerAnglesHint: {x: 90, y: -0, z: 0}
+  m_LocalEulerAnglesHint: {x: 90, y: 0, z: 0}
 --- !u!1 &1618682377417806
 GameObject:
   m_ObjectHideFlags: 0
@@ -5223,7 +5223,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3497b23830144329b2194143363272f9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  meshRenderer: {fileID: 23587397909062814}
+  meshRenderers:
+  - {fileID: 23642988549198181}
+  - {fileID: 23634108722742392}
+  - {fileID: 23587397909062814}
+  animation: {fileID: 111256069497284392}
+  timeToUnlock: 0
 --- !u!1 &1709867586078768
 GameObject:
   m_ObjectHideFlags: 0
@@ -7601,7 +7606,7 @@ Transform:
   - {fileID: 4161607090078389}
   - {fileID: 4946936116752871}
   m_Father: {fileID: 4025901758691103}
-  m_LocalEulerAnglesHint: {x: 0, y: -0, z: -0}
+  m_LocalEulerAnglesHint: {x: -0, y: 0, z: 0}
 --- !u!111 &111256069497284392
 Animation:
   m_ObjectHideFlags: 0
@@ -7611,7 +7616,7 @@ Animation:
   m_GameObject: {fileID: 1724804207875695}
   m_Enabled: 1
   serializedVersion: 3
-  m_Animation: {fileID: 0}
+  m_Animation: {fileID: 7400000, guid: d4362f1e5265892419b2fb37adb6275a, type: 2}
   m_Animations:
   - {fileID: 7400000, guid: d4362f1e5265892419b2fb37adb6275a, type: 2}
   - {fileID: 7400000, guid: 357b665ba98731147851b8ab19b6b354, type: 2}
@@ -7736,7 +7741,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 4161607090078389}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_LocalEulerAnglesHint: {x: 0.5759323, y: 0, z: 0}
 --- !u!33 &33632457200066912
 MeshFilter:
   m_ObjectHideFlags: 0

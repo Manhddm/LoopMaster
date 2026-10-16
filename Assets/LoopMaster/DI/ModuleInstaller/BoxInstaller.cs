@@ -1,3 +1,4 @@
+using Core.DI;
 using LoopMaster.Development.Scripts.Game.Boxs;
 using LoopMaster.Development.Scripts.Game.Factory.Box;
 using LoopMaster.Development.Scripts.Util;

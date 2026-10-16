@@ -1,3 +1,4 @@
+using Core.DI;
 using LoopMaster.Development.Scripts.Game;
 using LoopMaster.Development.Scripts.Game.Cubes;
 using LoopMaster.Development.Scripts.Game.Factory.Cube;

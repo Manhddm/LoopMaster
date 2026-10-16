@@ -2,7 +2,7 @@ using UnityEngine;
 using VContainer;
 using VContainer.Unity;
 
-namespace LoopMaster.DI
+namespace Core.DI
 {
     public static class DIExtension
     {
