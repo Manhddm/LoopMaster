@@ -1,3 +1,4 @@
+using Core.DI;
 using LoopMaster.Development.Scripts.Game.Map;
 using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Domain;
