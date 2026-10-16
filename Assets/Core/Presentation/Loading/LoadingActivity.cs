@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using Core.Shared;
 using Cysharp.Threading.Tasks;
 using LitMotion;
@@ -10,13 +11,17 @@ using VitalRouter;
 
 namespace Core.Presentation.Loading
 {
-    public class LoadingScreen : Screen<LoadingViewState>
+    public class LoadingActivity : Activity<LoadingViewState>
     {
+        [Header("Tham Chiếu UI")]
         [SerializeField] private CanvasGroup loadingCanvasGroup;
+
+        [Header("Cấu Hình Loading")]
         [SerializeField] private SerializableMotionSettings<float, NoOptions> loadSettings;
+
         [Inject] private ICommandPublisher _publisher;
         private ProgressReactiveProperty _progress;
-        
+
         public override UniTask InitializeState(LoadingViewState state, Memory<object> args)
         {
             _progress = state.Progress;
@@ -25,20 +30,20 @@ namespace Core.Presentation.Loading
 
         public async UniTask Loading()
         {
-            await UniTask.Delay(TimeSpan.FromSeconds(loadSettings.Duration == 0f ? 1f : loadSettings.Duration), ignoreTimeScale: true);
-            Debug.Log($"LoadingScreen {_progress.Value}");
+            CancellationToken token = this.GetCancellationTokenOnDestroy();
+            float duration = loadSettings.Duration <= 0f ? 1f : loadSettings.Duration;
+
+            await UniTask.Delay(TimeSpan.FromSeconds(duration), ignoreTimeScale: true, cancellationToken: token);
+
+            if (_progress != null)
+            {
+                Debug.Log($"LoadingActivity {_progress.Value}");
+            }
         }
-        // private UniTask CreateFillAnimation(float start, float end)
-        // {
-        //     var duration = (end - start) * loadSettings.Duration;
-        //     return LMotion.Create(start, end, duration)
-        //         .BindToFillAmount(progressFillerImage)
-        //         .ToUniTask();
-        // }
     }
 
     public class LoadingViewState : ViewState
     {
-        public ProgressReactiveProperty Progress { get; set; } 
+        public ProgressReactiveProperty Progress { get; set; }
     }
 }

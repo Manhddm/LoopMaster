@@ -125,31 +125,32 @@ namespace Core.Shared
             return tcs.Task;
         }
 
-        private UniTask<T> ShowActivityPresenterAsync<T, TView, TState>(string key, Func<TView, T> createFunc)
+        private async UniTask<T> ShowActivityPresenterAsync<T, TView, TState>(string key, Func<TView, T> createFunc,
+            bool playAnimation = true, bool isPooling = false, ActivityContainer container = null)
             where T : ActivityPresenter<TView, TState>
             where TView : Activity<TState>
             where TState : ViewState, new()
         {
-            var tcs = new UniTaskCompletionSource<T>();
-            var options = new ActivityOptions(key, onLoaded: (view, args) =>
+            T presenter = null;
+            var options = new ActivityOptions(key, playAnimation: playAnimation, onLoaded: (view, args) =>
             {
-                var presenter = createFunc((TView)view);
+                presenter = createFunc((TView)view);
                 _resolver.Inject(presenter);
                 presenter.Initialize();
-                tcs.TrySetResult(presenter);
-            });
-            _activityContainer.Show<TView>(options);
-            return tcs.Task;
+            }, poolingPolicy: isPooling ? PoolingPolicy.EnablePooling : PoolingPolicy.DisablePooling);
+            await (container ?? _activityContainer).ShowAsync<TView>(options);
+            return presenter;
         }
 
         // public async UniTask<GameplayPresenter> ShowCampaignScreen(string callLocation, int level, LevelType levelType)
         public async UniTask<GameplayPresenter> ShowCampaignScreen(int level, LevelType levelType, int capacity,
-            int maxCapacity)
+            int maxCapacity, bool playAnimation = false)
         {
             var presenter = await ShowScreenPresenterAsync<GameplayPresenter, GameplayScreen, GameplayScreenState>(
                 "GameplayScreen",
                 modal => new GameplayPresenter(modal, level, levelType, capacity, maxCapacity),
-                isStack: false
+                isStack: false,
+                playAnimation: playAnimation
             );
             return presenter;
         }
@@ -181,11 +182,24 @@ namespace Core.Shared
             return presenter;
         }
 
-        public async UniTask<LoadingPresenter> ShowLoadingScreen(ProgressReactiveProperty progress)
+        public async UniTask<LoadingPresenter> ShowLoadingScreen(ProgressReactiveProperty progress, bool playAnimation = true)
         {
-            var presenter = await ShowScreenPresenterAsync<LoadingPresenter, LoadingScreen, LoadingViewState>(
-                "LoadingScreen", screen => new LoadingPresenter(screen, progress), false, true);
+            var presenter = await ShowActivityPresenterAsync<LoadingPresenter, LoadingActivity, LoadingViewState>(
+                "LoadingScreen",
+                screen => new LoadingPresenter(screen, progress),
+                playAnimation: playAnimation,
+                isPooling: false,
+                container: _loadingContainer);
             return presenter;
+        }
+
+        public UniTask HideLoadingScreen(bool playAnimation = true)
+        {
+            if (_loadingContainer != null && _loadingContainer.TryGet("LoadingScreen", out _))
+            {
+                return _loadingContainer.HideAsync("LoadingScreen", playAnimation);
+            }
+            return UniTask.CompletedTask;
         }
     }
 }
