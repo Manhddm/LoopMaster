@@ -29,6 +29,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
 
         private void OnEntry()
         {
+            _transitionService.CloseAllPopup();
             _puzzleSession.IsPaused = true;
         }
 

@@ -2,10 +2,12 @@ using LoopMaster.Core.Domain;
 using LoopMaster.Development.Scripts.Input;
 using R3;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using VContainer.Unity;
 
 namespace LoopMaster.Development.Scripts.Game.GameFMS.State
 {
-    public class StartedState : BaseGameState
+    public class StartedState : BaseGameState, ITickable
     {
         private readonly ITouch _touchInput;
         private readonly PuzzleSession _session;
@@ -90,6 +92,14 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
             // _motionHandle.TryCancel();
             _touchInput.IsActive = false;
             // AudioManager.StopAllMusic();
+        }
+
+        public void Tick()
+        {
+            if (Keyboard.current.wKey.wasPressedThisFrame)
+            {
+                WinAndTakeOut(true);
+            }
         }
     }
 }

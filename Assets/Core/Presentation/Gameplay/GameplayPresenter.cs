@@ -41,5 +41,10 @@ namespace Core.Presentation.Gameplay
             RoadOccupied.Subscribe(capacity => state.CurrentCapacity.Value = capacity).AddTo(ref _bag);
             return UniTask.CompletedTask;
         }
+
+        public async UniTask MoveOut()
+        {
+            await View.MoveOut();
+        }
     }
 }

@@ -1,3 +1,5 @@
+using Core.Shared;
+using Core.UseCase.Level;
 using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Domain;
 
@@ -5,10 +7,21 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
 {
     public sealed class WonState : BaseGameState
     {
-        public WonState(GameStateMachine stateMachine, GameContext context, PuzzleSession session) : base(stateMachine, context)
+        private readonly TransitionService _transitionService;
+        private readonly LevelUseCase _levelUseCase;
+        public WonState(GameStateMachine stateMachine, GameContext context, TransitionService transitionService, LevelUseCase levelUseCase) : base(stateMachine, context)
         {
+            _levelUseCase = levelUseCase;
+            _transitionService = transitionService;
             stateMachine.Configure(GameState.Won)
-                .OnEntryAsync(OnEntry, "WonState OnEntry");
+                .OnEntryAsync(OnEntry, "WonState OnEntry")
+                .OnExitAsync(OnExit);
+        }
+
+        private UniTask OnExit()
+        {
+            _transitionService.ClosePopup();
+            return UniTask.CompletedTask;
         }
 
         private async UniTask OnEntry()
@@ -16,7 +29,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
             // Context.GameStopwatch.Stop();
             // Context.CanSuspend = false;
             // _cameraController.ShowOverview(true);
-            // Context.GameplayPresenter.MoveOut(); Todo:
+            await Context.GameplayPresenter.MoveOut();
             // _trayView.MoveOut();
             // AudioManager.PlaySound(SoundType._SFX_Prewin_Firework);
             // Context.ScreenPresenter.FadeMusic(true);
@@ -42,6 +55,10 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
                 // var winStreakModel = await _winStreakUseCase.GetModel(GameMode.Campaign);
                 // await _winStreakUseCase.IncreaseStreak(winStreakModel);
             // }
+            var winPresenter =  await _transitionService.ShowWinGameModal();
+            var model = await _levelUseCase.GetModel();
+            await _levelUseCase.IncreaseLevel(model);
+            
         }
     }
 }

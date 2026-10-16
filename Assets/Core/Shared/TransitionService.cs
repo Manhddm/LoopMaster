@@ -2,6 +2,7 @@ using System;
 using Core.Presentation.Gameplay;
 using Core.Presentation.Lobby;
 using Core.Presentation.PauseGame;
+using Core.Presentation.WinGame;
 using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Domain;
 using MXEngine.MXEngine.MVP;
@@ -165,6 +166,15 @@ namespace Core.Shared
             var presenter = await ShowModalPresenterAsync<PauseGamePresenter, PauseGameModal, PauseGameState>(
                 "PauseGameModal",
                 modal => new PauseGamePresenter(modal)
+            );
+            return presenter;
+        }
+
+        public async UniTask<WinGamePresenter> ShowWinGameModal()
+        {
+            var presenter = await ShowModalPresenterAsync<WinGamePresenter, WinGameModal, WinGameState>(
+                "WinGameModal",
+                modal => new WinGamePresenter(modal), 0f
             );
             return presenter;
         }

@@ -27,6 +27,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: 820c4df067fe7a444923f6c77d7dd7db
+    m_Address: WinGameModal
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   - m_GUID: 83389513abd6a654e9063445383ed0f2
     m_Address: GameModalBackdrop
     m_ReadOnly: 0
