@@ -1,5 +1,6 @@
 using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Domain;
+using UnityEngine;
 
 namespace LoopMaster.Development.Scripts.Game.GameFMS.State
 {
@@ -13,6 +14,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
 
         private UniTask OnEntry()
         {
+            Time.timeScale = 0.5f;
             return UniTask.CompletedTask;
         }
     }

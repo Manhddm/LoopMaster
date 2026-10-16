@@ -418,11 +418,15 @@ MonoBehaviour:
   _usePrefabNameAsIdentifier: 1
   _identifier: 
   _rectTransform: {fileID: 0}
-  _canvasGroup: {fileID: 0}
+  _canvasGroup: {fileID: 2847035450170336207}
   _renderingOrder: 0
   _animationContainer:
     _pushEnterAnimations: []
-    _pushExitAnimations: []
+    _pushExitAnimations:
+    - _partnerScreenIdentifierRegex: 
+      _assetType: 1
+      _animationBehaviour: {fileID: 0}
+      _animationObject: {fileID: 11400000, guid: 2f80e84a43697184ab88181fabda23ed, type: 2}
     _popEnterAnimations: []
     _popExitAnimations: []
   tabGroup: {fileID: 5152957119562854038}

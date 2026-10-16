@@ -155,11 +155,11 @@ namespace Core.Shared
             return presenter;
         }
 
-        public UniTask<LobbyPresenter> ShowLobbyScreen(int level)
+        public UniTask<LobbyPresenter> ShowLobbyScreen()
         {
             var presenter = ShowScreenPresenterAsync<LobbyPresenter, LobbyScreen, LobbyViewState>(
                 "LobbyScreen",
-                modal => new LobbyPresenter(modal, level)
+                modal => new LobbyPresenter(modal)
             );
             return presenter;
         }

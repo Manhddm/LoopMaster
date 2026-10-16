@@ -6,11 +6,11 @@ namespace Core.APIGateway.Level
 {
     public class LevelAPIGateway 
     {
-
+        private LevelModel _levelModel;
         public UniTask<LevelModel> GetModel()
         {
-            var levelModel = LoadFromPlayerPref();
-            return UniTask.FromResult(levelModel);
+            _levelModel ??= LoadFromPlayerPref();
+            return UniTask.FromResult(_levelModel);
         }
         public void UpdateModel(LevelModel levelModel)
         {

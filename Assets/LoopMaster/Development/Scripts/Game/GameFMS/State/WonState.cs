@@ -2,6 +2,7 @@ using Core.Shared;
 using Core.UseCase.Level;
 using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Domain;
+using LoopMaster.Development.Scripts.Util;
 
 namespace LoopMaster.Development.Scripts.Game.GameFMS.State
 {
@@ -14,14 +15,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
             _levelUseCase = levelUseCase;
             _transitionService = transitionService;
             stateMachine.Configure(GameState.Won)
-                .OnEntryAsync(OnEntry, "WonState OnEntry")
-                .OnExitAsync(OnExit);
-        }
-
-        private UniTask OnExit()
-        {
-            _transitionService.ClosePopup();
-            return UniTask.CompletedTask;
+                .OnEntryAsync(OnEntry, "WonState OnEntry");
         }
 
         private async UniTask OnEntry()
@@ -55,10 +49,21 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
                 // var winStreakModel = await _winStreakUseCase.GetModel(GameMode.Campaign);
                 // await _winStreakUseCase.IncreaseStreak(winStreakModel);
             // }
-            var winPresenter =  await _transitionService.ShowWinGameModal();
             var model = await _levelUseCase.GetModel();
             await _levelUseCase.IncreaseLevel(model);
-            
+            var winPresenter =  await _transitionService.ShowWinGameModal();
+            var claimTask = winPresenter.Claimed;
+            await UniTask.WhenAll(claimTask);
+            _transitionService.CloseAllPopup();
+            bool isLevelBackToLobby = model.CurrentLevel.Value >= GameConfig.LEVEL_BACK_TO_LOBBY;
+            if (!isLevelBackToLobby)
+            {
+                Context.OnRetry?.Invoke();
+            }
+            else
+            {
+                Context.OnBackToLobby?.Invoke();
+            }
         }
     }
 }

@@ -13,7 +13,7 @@ namespace LoopMaster.Development.Scripts.Game
     {
         public const int PerCube = 10;
         [SerializeField] private MeshRenderer meshRenderer;
-        [SerializeField] private float offsetY = 0.45f;
+        [SerializeField] private float offsetY = 0.4f;
         public Transform CachedTransform { get; private set; }
         public int Type { get; private set; }
         public int ColorId => Type > 200 ? Type - 200 : Type > 100 ? Type - 100 : Type;

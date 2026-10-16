@@ -18,7 +18,7 @@ namespace Core.Presentation.Lobby.Home
 
         public override UniTask InitializeState(HomeViewState state, Memory<object> args)
         {
-            levelText.SetText("LEVEL {0}", state.Level);
+            state.Level.SubscribeToText(levelText, x => $"Level {x}").AddTo(this);
             playButton.SubscribeToThrottleCommand(state.Play).AddTo(this);
             settingsButton.OnClickAsObservable().Subscribe(_ => settingsPanel.SetActive(true)).AddTo(this);
             closeSettingsButton.OnClickAsObservable().Subscribe(_ => settingsPanel.SetActive(false)).AddTo(this);

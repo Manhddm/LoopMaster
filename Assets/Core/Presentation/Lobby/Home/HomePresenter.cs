@@ -1,3 +1,4 @@
+using Core.Utility;
 using Cysharp.Threading.Tasks;
 using MXEngine.MXEngine.MVP;
 using R3;
@@ -6,13 +7,17 @@ namespace Core.Presentation.Lobby.Home
 {
     public sealed class HomePresenter : SheetPresenter<HomeSheet, HomeViewState>
     {
-        private readonly int _level;
         private DisposableBag _subscriptions;
         public ReactiveCommand Play { get; } = new();
-        public HomePresenter(HomeSheet view, int level) : base(view) => _level = level;
+        public ReactiveProperty<int> Level { get; } = new();
+
+        public HomePresenter(HomeSheet view) : base(view)
+        {
+            
+        }
         protected override UniTask Initialize(HomeViewState state, HomeSheet view)
         {
-            state.Level = _level;
+            Level.SubscribeToReactiveProperty(state.Level).AddTo(ref _subscriptions);
             state.Play.Subscribe(_ => Play.Execute(Unit.Default)).AddTo(ref _subscriptions);
             return UniTask.CompletedTask;
         }

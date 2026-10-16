@@ -133,31 +133,30 @@ namespace LoopMaster.Development.Scripts.Game
         {
             // _suspendUseCase.ClearModel();
             Time.timeScale = 1f;
-            // var progress = new ProgressReactiveProperty();
-            // var presenter = await _transitionService.ShowLoadingScreenBackToLobby(true, progress);
+            var progress = new ProgressReactiveProperty();
+            var presenter = await _transitionService.ShowLoadingScreen(progress);
             await UniTask.WaitWhile(() => _transitionService.IsScreenInTransition);
-
-            // await presenter.CloseAnimAsync();
 
             var unloadSceneAsync = SceneManager.UnloadSceneAsync("Gameplay");
             var loadingTask = unloadSceneAsync != null
-            ? unloadSceneAsync.ToUniTask()
-            : UniTask.CompletedTask;
-            await UniTask.WhenAll(loadingTask);
+                ? unloadSceneAsync.ToUniTask()
+                : UniTask.CompletedTask;
+            await UniTask.WhenAll(loadingTask, presenter.ShowLoadingTask());
 
             await _transitionService.BackToPreviousScreen(playAnimation: false);
-            // await presenter.OpenAnimAsync();
-            // await _transitionService.ShowLoadingScreenBackToLobby(false, progress);
+            await _transitionService.HideLoadingScreen(playAnimation: true);
         }
 
         private async UniTask OnRetry()
         {
             Time.timeScale = 1f;
-            var loadSceneAsync = SceneManager.LoadSceneAsync("Gameplay", LoadSceneMode.Additive);
             var progress = new ProgressReactiveProperty();
-            var loadingTask = loadSceneAsync.ToUniTask(progress);
             var presenter = await _transitionService.ShowLoadingScreen(progress);
             await UniTask.WaitWhile(() => _transitionService.IsScreenInTransition);
+            var loadSceneAsync = SceneManager.LoadSceneAsync("Gameplay", LoadSceneMode.Additive);
+            var loadingTask = loadSceneAsync != null
+                ? loadSceneAsync.ToUniTask(progress)
+                : UniTask.CompletedTask;
             await SceneManager.UnloadSceneAsync("Gameplay");
             await UniTask.DelayFrame(1);
             await UniTask.WhenAll(loadingTask, presenter.ShowLoadingTask());

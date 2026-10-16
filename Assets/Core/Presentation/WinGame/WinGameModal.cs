@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Core.Utility;
 using Cysharp.Threading.Tasks;
 using MXEngine.MXEngine.MVP;
 using R3;
@@ -16,6 +17,8 @@ namespace Core.Presentation.WinGame
         [SerializeField] private SkeletonGraphic skeletonGraphic;
         [SerializeField] private Image backgroundImage;
         [SerializeField] private GameObject content;
+        [SerializeField] private Button claimButton;
+        [SerializeField] private Button claimAdsButton;
         protected override void Awake()
         {
             content.SetActive(false);
@@ -25,6 +28,8 @@ namespace Core.Presentation.WinGame
 
         public override UniTask InitializeState(WinGameState state, Memory<object> args)
         {
+            claimButton.SubscribeToThrottleCommand(state.Claim).AddTo(this);
+            claimAdsButton.SubscribeToThrottleCommand(state.ClaimAds).AddTo(this);
             return UniTask.CompletedTask;
         }
         public async UniTask PlayCelebration()
@@ -59,5 +64,7 @@ namespace Core.Presentation.WinGame
     public class WinGameState : ViewState
     {
         public ReactiveCommand Play { get; } = new ReactiveCommand();
+        public ReactiveCommand Claim { get; } = new ReactiveCommand();
+        public ReactiveCommand ClaimAds { get; } = new ReactiveCommand();
     }
 }

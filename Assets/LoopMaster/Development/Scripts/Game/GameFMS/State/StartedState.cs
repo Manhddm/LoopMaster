@@ -81,7 +81,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
             {
                 StateMachine.FireAsync(GameCommand.Win);
             }
-            else if (_session.State == PuzzleState.Failed && StateMachine.State == GameState.Started)
+            else
             {
                 StateMachine.FireAsync(GameCommand.Lose);
             }
@@ -99,6 +99,10 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
             if (Keyboard.current.wKey.wasPressedThisFrame)
             {
                 WinAndTakeOut(true);
+            }
+            if (Keyboard.current.lKey.wasPressedThisFrame)
+            {
+                WinAndTakeOut(false);
             }
         }
     }
