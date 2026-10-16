@@ -52,13 +52,15 @@ namespace LoopMaster.Development.Scripts.Lobby
             presenter.Play.SubscribeAwait(LoadGameplayScene).AddTo(this);
         }
 
-        private async ValueTask LoadGameplayScene(Unit arg1, CancellationToken arg2)
+        private async ValueTask LoadGameplayScene(Unit arg1, CancellationToken token)
         {
-            await SceneManager
-                .LoadSceneAsync("LoopMaster/Development/Scenes/Gameplay", LoadSceneMode.Additive);
+            var loadSceneAsync = SceneManager.LoadSceneAsync("Gameplay", LoadSceneMode.Additive);
+            var progress = new ProgressReactiveProperty();
+            var loadingTask = loadSceneAsync.ToUniTask(progress);
+            var presenter = await _transitionService.ShowLoadingScreen(progress);
             await UniTask.WaitWhile(() => _transitionService.IsScreenInTransition);
-            lobbyCamera.enabled = false;
-            await _publisher.PublishAsync(new SceneReadyCommand());
+            await UniTask.WhenAll(loadingTask, presenter.ShowLoadingTask());
+            await _publisher.PublishAsync(new SceneReadyCommand() , token);
         }
         
     }

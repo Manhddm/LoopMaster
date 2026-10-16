@@ -132,7 +132,7 @@ namespace LoopMaster.Development.Scripts.Game
         private async UniTask OnBackToLobby()
         {
             // _suspendUseCase.ClearModel();
-            // Time.timeScale = 1f;
+            Time.timeScale = 1f;
             // var progress = new ProgressReactiveProperty();
             // var presenter = await _transitionService.ShowLoadingScreenBackToLobby(true, progress);
             await UniTask.WaitWhile(() => _transitionService.IsScreenInTransition);
@@ -154,13 +154,13 @@ namespace LoopMaster.Development.Scripts.Game
         {
             Time.timeScale = 1f;
             var loadSceneAsync = SceneManager.LoadSceneAsync("Gameplay", LoadSceneMode.Additive);
-            var loadingTask = loadSceneAsync != null
-                ? loadSceneAsync.ToUniTask()
-                : UniTask.CompletedTask;
-            await UniTask.WhenAll(loadingTask);
+            var progress = new ProgressReactiveProperty();
+            var loadingTask = loadSceneAsync.ToUniTask(progress);
+            var presenter = await _transitionService.ShowLoadingScreen(progress);
             await UniTask.WaitWhile(() => _transitionService.IsScreenInTransition);
             await SceneManager.UnloadSceneAsync("Gameplay");
             await UniTask.DelayFrame(1);
+            await UniTask.WhenAll(loadingTask, presenter.ShowLoadingTask());
             await _publisher.PublishAsync(new SceneReadyCommand());
         }
 
