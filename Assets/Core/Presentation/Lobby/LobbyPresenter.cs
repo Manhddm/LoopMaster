@@ -26,7 +26,6 @@ namespace Core.Presentation.Lobby
         protected override async UniTask Initialize(Memory<object> args, LobbyViewState state, LobbyScreen view)
         {
             var levelModel = await _levelUseCase.GetModel();
-            levelModel.CurrentLevel.Subscribe(level => _level = level).AddTo(ref _subscriptions);
             await view.TabGroup.InitializeAsync(home =>
             {
                 _home = new HomePresenter(home);
