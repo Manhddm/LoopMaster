@@ -1,4 +1,5 @@
 using System;
+using Core.Utility;
 using Cysharp.Threading.Tasks;
 using MXEngine.MXEngine.MVP;
 using R3;
@@ -14,21 +15,19 @@ namespace Core.Presentation.Lobby.Home
         [SerializeField] private TMP_Text levelText;
         [SerializeField] private GameObject settingsPanel;
         [SerializeField] private UnityEngine.UI.Button closeSettingsButton;
-        private DisposableBag _subscriptions;
 
         public override UniTask InitializeState(HomeViewState state, Memory<object> args)
         {
             levelText.SetText("LEVEL {0}", state.Level);
-            playButton.OnClickAsObservable().Subscribe(_ => state.Play.Execute(Unit.Default)).AddTo(ref _subscriptions);
-            settingsButton.OnClickAsObservable().Subscribe(_ => settingsPanel.SetActive(true)).AddTo(ref _subscriptions);
-            closeSettingsButton.OnClickAsObservable().Subscribe(_ => settingsPanel.SetActive(false)).AddTo(ref _subscriptions);
+            playButton.SubscribeToThrottleCommand(state.Play).AddTo(this);
+            settingsButton.OnClickAsObservable().Subscribe(_ => settingsPanel.SetActive(true)).AddTo(this);
+            closeSettingsButton.OnClickAsObservable().Subscribe(_ => settingsPanel.SetActive(false)).AddTo(this);
             settingsPanel.SetActive(false);
             return UniTask.CompletedTask;
         }
 
         protected override void OnDestroy()
         {
-            _subscriptions.Dispose();
             base.OnDestroy();
         }
     }

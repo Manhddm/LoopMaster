@@ -1,5 +1,6 @@
 using System;
 using Core.Presentation.Gameplay;
+using Core.Presentation.Loading;
 using Core.Presentation.Lobby;
 using Core.Presentation.PauseGame;
 using Core.Presentation.WinGame;
@@ -140,9 +141,10 @@ namespace Core.Shared
             _activityContainer.Show<TView>(options);
             return tcs.Task;
         }
-        
+
         // public async UniTask<GameplayPresenter> ShowCampaignScreen(string callLocation, int level, LevelType levelType)
-        public async UniTask<GameplayPresenter> ShowCampaignScreen(int level, LevelType levelType, int capacity, int maxCapacity)
+        public async UniTask<GameplayPresenter> ShowCampaignScreen(int level, LevelType levelType, int capacity,
+            int maxCapacity)
         {
             var presenter = await ShowScreenPresenterAsync<GameplayPresenter, GameplayScreen, GameplayScreenState>(
                 "GameplayScreen",
@@ -176,6 +178,13 @@ namespace Core.Shared
                 "WinGameModal",
                 modal => new WinGamePresenter(modal), 0f
             );
+            return presenter;
+        }
+
+        public async UniTask<LoadingPresenter> ShowLoadingScreen(ProgressReactiveProperty progress)
+        {
+            var presenter = await ShowScreenPresenterAsync<LoadingPresenter, LoadingScreen, LoadingViewState>(
+                "LoadingScreen", screen => new LoadingPresenter(screen, progress), false, true);
             return presenter;
         }
     }

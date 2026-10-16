@@ -13,7 +13,7 @@ namespace Core.Presentation.Lobby.Home
         protected override UniTask Initialize(HomeViewState state, HomeSheet view)
         {
             state.Level = _level;
-            state.Play.Take(1).Subscribe(_ => Play.Execute(Unit.Default)).AddTo(ref _subscriptions);
+            state.Play.Subscribe(_ => Play.Execute(Unit.Default)).AddTo(ref _subscriptions);
             return UniTask.CompletedTask;
         }
         protected override void OnDispose(HomeSheet view)
