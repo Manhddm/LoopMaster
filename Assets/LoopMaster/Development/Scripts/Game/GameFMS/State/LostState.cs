@@ -14,7 +14,8 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
 
         private UniTask OnEntry()
         {
-            Time.timeScale = 0.5f;
+            // Time.timeScale = 0.5f;
+            Context.OnBackToLobby?.Invoke();
             return UniTask.CompletedTask;
         }
     }

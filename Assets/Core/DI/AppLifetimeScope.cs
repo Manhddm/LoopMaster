@@ -18,6 +18,7 @@ namespace Core.DI
                 .AsImplementedInterfaces();
             builder.RegisterModuleInstallerAsset(uiNavigatorInstaller);
             builder.Register<TransitionService>(Lifetime.Singleton);
+            builder.RegisterModuleInstaller<Core.DI.ModuleInstaller.BoosterModuleInstaller>();
             builder.Register<LevelAPIGateway>(Lifetime.Singleton);
             builder.RegisterSelfAsEntryPoint<LevelUseCase>();
         }

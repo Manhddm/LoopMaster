@@ -9,8 +9,18 @@ namespace Core.Presentation.Gameplay
         public ReactiveCommand PauseCommand { get; } = new();
         public ReactiveProperty<float> Progress { get; } = new();
         public ReactiveProperty<int> CurrentCapacity { get; } = new();
-        public int MaxCapacity { get; set; }
+        public ReactiveProperty<int> MaxCapacity { get; } = new();
+        public Booster.BoosterViewState ExtraSlot { get; } = new();
         public LevelType LevelType { get; set; }
         public int CurrentLevel { get; set; }
+
+        protected override void InternalDispose()
+        {
+            PauseCommand.Dispose();
+            Progress.Dispose();
+            CurrentCapacity.Dispose();
+            MaxCapacity.Dispose();
+            ExtraSlot.Dispose();
+        }
     }
 }

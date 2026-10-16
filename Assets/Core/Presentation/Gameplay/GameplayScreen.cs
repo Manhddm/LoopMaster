@@ -17,27 +17,51 @@ namespace Core.Presentation.Gameplay
         [SerializeField] private TMP_Text textCapacity;
         [SerializeField] private Image progressBar;
         [SerializeField] private LitMotionAnimation moveOutAnimation;
+        [SerializeField] private Booster.BoosterView extraSlotButton;
+        [SerializeField] private Booster.ExtraSlotEffect extraSlotEffect;
         
         private DisposableBag _bag;
         private int _maxCapacity;
-        public override UniTask InitializeState(GameplayScreenState state, Memory<object> args)
+        private int _currentCapacity;
+        public bool CanPlayExtraSlot => extraSlotEffect != null && extraSlotEffect.isActiveAndEnabled && !extraSlotEffect.IsPlaying;
+        public override async UniTask InitializeState(GameplayScreenState state, Memory<object> args)
         {
             textCurrentLevel.text = $"{state.CurrentLevel}";
-            _maxCapacity = state.MaxCapacity;
+            _maxCapacity = state.MaxCapacity.Value;
             pauseButton.OnClickAsObservable().Subscribe(_ => state.PauseCommand.Execute(_)).AddTo(ref _bag);
             state.CurrentCapacity.Subscribe(UpdateCapacity).AddTo(ref _bag);
-            return UniTask.CompletedTask;
+            state.MaxCapacity.Subscribe(maximum =>
+            {
+                _maxCapacity = maximum;
+                UpdateCapacity(_currentCapacity);
+            }).AddTo(ref _bag);
+            if (extraSlotButton != null) await extraSlotButton.InitializeAsync(state.ExtraSlot);
         }
 
         private void UpdateCapacity(int capacity)
         {
-            textCapacity.text = $"{capacity/10}/{_maxCapacity/10}";
-            progressBar.fillAmount = capacity / (float) _maxCapacity;
+            _currentCapacity = capacity;
+            textCapacity.SetText("{0}/{1}", capacity / 10, _maxCapacity / 10);
+            progressBar.fillAmount = _maxCapacity > 0 ? capacity / (float)_maxCapacity : 0f;
         }
         protected override void OnDestroy()
         {
+            CancelExtraSlot();
             _bag.Dispose();
             // _isDisposed = true;
+        }
+        protected override void OnDisable()
+        {
+            CancelExtraSlot();
+            base.OnDisable();
+        }
+
+        public bool PlayExtraSlot(Action badge, Action impact, Action complete, Action cancel) =>
+            CanPlayExtraSlot && extraSlotEffect.Play(extraSlotButton.transform, progressBar.transform, badge, impact, complete, cancel);
+
+        public void CancelExtraSlot()
+        {
+            if (extraSlotEffect != null) extraSlotEffect.Cancel();
         }
 
         public async UniTask MoveOut()

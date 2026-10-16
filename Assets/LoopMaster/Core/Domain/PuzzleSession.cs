@@ -54,6 +54,16 @@ namespace LoopMaster.Core.Domain
         public PuzzleState State { get; private set; }
         // Sức chứa chung của toàn level; đọc các bộ đếm O(1), không cấp phát.
         public int RoadCapacity { get; set; }
+        public int Generation { get; private set; }
+
+        // Capacity is measured in slices; the HUD displays whole cube slots.
+        public bool TryAddExtraSlots(int expectedGeneration)
+        {
+            if (Generation != expectedGeneration || State != PuzzleState.Playing || IsPaused)
+                return false;
+            RoadCapacity = checked(RoadCapacity + 2 * Slice.PerCube);
+            return true;
+        }
         public ReactiveProperty<int> RoadOccupied { get; } = new();
         public int RoadReserved { get; private set; }
         public int RoadAvailable => RoadCapacity - RoadOccupied.Value - RoadReserved;
@@ -138,6 +148,7 @@ namespace LoopMaster.Core.Domain
             }
             foreach (var path in paths) path.Reset();
             RoadCapacity = roadCapacity;
+            Generation++;
             RoadOccupied.Value = RoadReserved = 0;
             _emissionOrder = 0;
             TotalUnits = _slices.Length;
@@ -629,6 +640,7 @@ namespace LoopMaster.Core.Domain
 
         public void Clear()
         {
+            Generation++;
             foreach (var slice in _slices)
                 if (slice != null) slice.ReturnToPool();
             foreach (var box in _boxes)

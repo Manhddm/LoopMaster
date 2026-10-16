@@ -21,5 +21,10 @@ namespace Core.UseCase.Level
             _levelAPIGateway.UpdateModel(levelModel);
             return UniTask.CompletedTask;
         }
+        public UniTask Update(LevelModel levelModel)
+        {
+            _levelAPIGateway.UpdateModel(levelModel);
+            return UniTask.CompletedTask;
+        }
     }
 }
