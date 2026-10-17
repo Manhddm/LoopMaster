@@ -66,11 +66,46 @@ jobs:
           targetPlatform: Android
           androidAppBundle: false
 
+
       # 5. Upload APK artifact
       - name: Upload Android build
+        id: upload_apk
         uses: actions/upload-artifact@v4
         with:
           name: LoopMaster-Android-${{ github.run_number }}
           path: build/Android
           if-no-files-found: error
           retention-days: 7
+
+      # 6. Discord - Build successful
+      - name: Notify Discord - Success
+        if: success()
+        uses: sarisia/actions-status-discord@v1
+        with:
+          webhook: ${{ secrets.DISCORD_WEBHOOK }}
+          status: Success
+          title: "LoopMaster Build #${{ github.run_number }}"
+          description: |
+            ✅ Android APK built successfully!
+
+            **Branch:** `${{ github.ref_name }}`
+            **Developer:** ${{ github.actor }}
+
+            📦 [Download APK](${{ steps.upload_apk.outputs.artifact-url }})
+
+      # 7. Discord - Build failed
+      - name: Notify Discord - Failure
+        if: failure()
+        uses: sarisia/actions-status-discord@v1
+        with:
+          webhook: ${{ secrets.DISCORD_WEBHOOK }}
+          status: Failure
+          title: "LoopMaster Build #${{ github.run_number }} Failed"
+          description: |
+            ❌ Android build failed!
+
+            **Branch:** `${{ github.ref_name }}`
+            **Developer:** ${{ github.actor }}
+
+            🔍 [View Logs](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})
+
