@@ -1,17 +1,101 @@
-name: Get Unity License
+
+name: LoopMaster Unity CI
+
 on:
-  workflow_dispatch: {}
+  pull_request:
+    branches:
+      - develop
+      - main
+
+  push:
+    branches:
+      - develop
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unity-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+  UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+  UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
 
 jobs:
-  get-license:
+  test:
+    name: Unity EditMode Tests
     runs-on: ubuntu-latest
-    steps:
-      - name: Create License File
-        id: get_license
-        uses: game-ci/unity-request-activation-file@v2
+    timeout-minutes: 60
 
-      - name: Upload License Request
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Test-${{ runner.os }}-${{ hashFiles('Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-Test-${{ runner.os }}-
+
+      - name: Run EditMode tests
+        id: tests
+        uses: game-ci/unity-test-runner@v4
+        with:
+          projectPath: .
+          unityVersion: 2022.3.62f3
+          testMode: editmode
+          githubToken: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload test results
+        if: always() && steps.tests.outcome != 'skipped'
         uses: actions/upload-artifact@v4
         with:
-          name: Unity_Activation_File
-          path: ${{ steps.get_license.outputs.filePath }}
+          name: LoopMaster-Test-Results
+          path: ${{ steps.tests.outputs.artifactsPath }}
+          if-no-files-found: warn
+          retention-days: 7
+
+  build-android:
+    name: Build Android APK
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Android-${{ runner.os }}-${{ hashFiles('Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-Android-${{ runner.os }}-
+
+      - name: Build Android APK
+        uses: game-ci/unity-builder@v4
+        with:
+          projectPath: .
+          unityVersion: 2022.3.62f3
+          targetPlatform: Android
+          androidAppBundle: false
+
+      - name: Upload Android build
+        uses: actions/upload-artifact@v4
+        with:
+          name: LoopMaster-Android-${{ github.run_number }}
+          path: build/Android
+          if-no-files-found: error
+          retention-days: 14
