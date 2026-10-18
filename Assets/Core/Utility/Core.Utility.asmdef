@@ -1,0 +1,7 @@
+{
+  "name": "Core.Utility",
+  "references": [
+    "UniTask",
+    "R3.Unity"
+  ]
+}

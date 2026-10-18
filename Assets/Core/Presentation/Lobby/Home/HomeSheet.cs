@@ -5,6 +5,7 @@ using MXEngine.MXEngine.MVP;
 using R3;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Core.Presentation.Lobby.Home
 {
@@ -18,7 +19,10 @@ namespace Core.Presentation.Lobby.Home
 
         public override UniTask InitializeState(HomeViewState state, Memory<object> args)
         {
-            state.Level.SubscribeToText(levelText, x => $"Level {x}").AddTo(this);
+            state.Level.Subscribe(levelText, static (x, text) =>
+            {
+                if (text != null) text.text = $"Level {x}";
+            }).AddTo(this);
             playButton.SubscribeToThrottleCommand(state.Play).AddTo(this);
             settingsButton.OnClickAsObservable().Subscribe(_ => settingsPanel.SetActive(true)).AddTo(this);
             closeSettingsButton.OnClickAsObservable().Subscribe(_ => settingsPanel.SetActive(false)).AddTo(this);

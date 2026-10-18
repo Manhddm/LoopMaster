@@ -1,4 +1,4 @@
-namespace LoopMaster.Core.Domain
+namespace Core.Domain.Level
 {
     public enum LevelType
     {

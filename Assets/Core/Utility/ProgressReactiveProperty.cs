@@ -1,6 +1,7 @@
-using R3;
 using System;
-namespace Core.Shared
+using R3;
+
+namespace Core.Utility
 {
     public class ProgressReactiveProperty : ReactiveProperty<float>, IProgress<float>
     {

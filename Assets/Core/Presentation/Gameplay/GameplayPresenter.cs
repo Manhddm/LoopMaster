@@ -1,9 +1,9 @@
 using System;
 using Core.Domain.Booster;
+using Core.Domain.Level;
 using Core.UseCase.Booster;
 using Core.UseCase.Level;
 using Cysharp.Threading.Tasks;
-using LoopMaster.Core.Domain;
 using MXEngine.MXEngine.MVP;
 using R3;
 using VContainer;
@@ -22,29 +22,30 @@ namespace Core.Presentation.Gameplay
         [Inject] private LevelUseCase _levelUseCase;
         [Inject] private IBoosterRepository _boosterRepository;
         public ReactiveProperty<int> RoadOccupied { get; } = new();
+        public ReactiveProperty<int> MaxCapacity { get; } = new();
         public ReactiveCommand PauseGameCommand { get; } = new();
         public ReactiveCommand<BoosterType> UseBoosterCommand { get; } = new();
-        
-        
-        
+
         private DisposableBag _bag;
         private readonly int _capacity;
         private readonly int _maxCapacity;
         private GameplayScreenState _state;
-        private PuzzleSession _session;
         private BoosterModel _extraSlot;
+        private Func<bool> _canUseExtraSlot;
+        private Func<int> _getGeneration;
+        private Func<int, bool> _tryAddExtraSlots;
         private int _generation;
         private bool _pending;
-        
-        
-        
+
         public GameplayPresenter(GameplayScreen view, int currentLevel, LevelType levelType,
-        int capacity, int maxCapacity) : base(view)
+            int capacity, int maxCapacity) : base(view)
         {
             _currentLevel = currentLevel;
             _levelType = levelType;
             _capacity = capacity;
             _maxCapacity = maxCapacity;
+            RoadOccupied.Value = capacity;
+            MaxCapacity.Value = maxCapacity;
         }
 
         protected override async UniTask Initialize(Memory<object> args, GameplayScreenState state, GameplayScreen view)
@@ -55,13 +56,13 @@ namespace Core.Presentation.Gameplay
                 view.CancelExtraSlot();
                 PauseGameCommand.Execute(x);
             }).AddTo(ref _bag);
-            
-            
+
             state.CurrentLevel = _currentLevel;
             state.LevelType = _levelType;
-            state.MaxCapacity.Value = _session != null ? _session.RoadCapacity : _maxCapacity;
+            state.MaxCapacity.Value = MaxCapacity.Value;
             state.CurrentCapacity.Value = _capacity;
             RoadOccupied.Subscribe(capacity => state.CurrentCapacity.Value = capacity).AddTo(ref _bag);
+            MaxCapacity.Subscribe(maxCapacity => state.MaxCapacity.Value = maxCapacity).AddTo(ref _bag);
             await ConfigureBoosterView(_currentLevel);
         }
 
@@ -69,6 +70,18 @@ namespace Core.Presentation.Gameplay
         {
             View.CancelExtraSlot();
             await View.MoveOut();
+        }
+
+        public void BindExtraSlot(Func<bool> canUseExtraSlot, Func<int> getGeneration, Func<int, bool> tryAddExtraSlots)
+        {
+            _canUseExtraSlot = canUseExtraSlot;
+            _getGeneration = getGeneration;
+            _tryAddExtraSlots = tryAddExtraSlots;
+        }
+
+        public void StopExtraSlot()
+        {
+            if (View != null) View.CancelExtraSlot();
         }
 
         private async UniTask ConfigureBoosterView(int currentLevel)
@@ -87,26 +100,18 @@ namespace Core.Presentation.Gameplay
             _state.ExtraSlot.UseCommand.Subscribe(_ => UseExtraSlot().Forget(Debug.LogException)).AddTo(ref _bag);
         }
 
-        public void BindSession(PuzzleSession session)
-        {
-            if (_session != null) _session.StateChanged -= OnSessionStateChanged;
-            _session = session;
-            _session.StateChanged += OnSessionStateChanged;
-            // ShowCampaignScreen may return from onLoaded, before the screen lifecycle initializes state.
-            if (_state != null) _state.MaxCapacity.Value = session.RoadCapacity;
-        }
-
         private async UniTask UseExtraSlot()
         {
-            if (_session == null || _session.State != PuzzleState.Playing || _session.IsPaused ||
+            if (_canUseExtraSlot == null || !_canUseExtraSlot() ||
                 _state.ExtraSlot.IsBusy.Value || !_state.ExtraSlot.IsUnlocked.Value ||
                 _extraSlot.Value.Value <= 0 || !View.CanPlayExtraSlot) return;
             _state.ExtraSlot.IsBusy.Value = true;
-            _generation = _session.Generation;
+            _generation = _getGeneration?.Invoke() ?? 0;
             _pending = true;
             try
             {
                 await _boosterUseCase.Spend(_extraSlot, "Gameplay.ExtraSlot");
+                UseBoosterCommand.Execute(BoosterType.ExtraSlot);
                 if (!View.PlayExtraSlot(RefreshBadge, ApplyExtraSlot, FinishExtraSlot, CancelExtraSlot))
                     CancelExtraSlot();
             }
@@ -122,13 +127,12 @@ namespace Core.Presentation.Gameplay
         private void ApplyExtraSlot()
         {
             if (!_pending) return;
-            if (!_session.TryAddExtraSlots(_generation))
+            if (_tryAddExtraSlots == null || !_tryAddExtraSlots(_generation))
             {
                 View.CancelExtraSlot();
                 return;
             }
             _pending = false;
-            _state.MaxCapacity.Value = _session.RoadCapacity;
         }
 
         private void FinishExtraSlot()
@@ -148,11 +152,6 @@ namespace Core.Presentation.Gameplay
             FinishExtraSlot();
         }
 
-        private void OnSessionStateChanged(PuzzleState state)
-        {
-            if (state != PuzzleState.Playing) View.CancelExtraSlot();
-        }
-
         protected override UniTask WillPopExit(Memory<object> args, GameplayScreenState state, GameplayScreen view)
         {
             view.CancelExtraSlot();
@@ -167,7 +166,9 @@ namespace Core.Presentation.Gameplay
 
         protected override void Dispose(GameplayScreenState state, GameplayScreen view)
         {
-            if (_session != null) _session.StateChanged -= OnSessionStateChanged;
+            _canUseExtraSlot = null;
+            _getGeneration = null;
+            _tryAddExtraSlots = null;
             _bag.Dispose();
         }
 

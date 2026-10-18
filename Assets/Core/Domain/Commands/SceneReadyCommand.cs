@@ -1,6 +1,6 @@
 using VitalRouter;
 
-namespace LoopMaster.Development.Scripts.Command
+namespace Core.Domain.Commands
 {
     public struct SceneReadyCommand : ICommand
     {
