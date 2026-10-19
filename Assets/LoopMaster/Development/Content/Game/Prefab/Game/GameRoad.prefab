@@ -50,11 +50,11 @@ MonoBehaviour:
   _roadMat: {fileID: 2100000, guid: 7da4bc75fb583744f9c25499bc9594b8, type: 2}
   _roadWallMatLight: {fileID: 2100000, guid: 893833a7ab0f7054486ead41bb5cefea, type: 2}
   _roadMatLight: {fileID: 2100000, guid: 1a5f22603fc03654dac9d4061c728796, type: 2}
-  roadWidth: 1.05
-  wallWidth: 0.08
+  roadWidth: 0.735
+  wallWidth: 0.056
   wallHeight: 0.15
   verticalOffset: -0.1
-  textureLength: 1
+  textureLength: 0.7
   sampleDistance: 0.2
   mesh: {fileID: 0}
 --- !u!33 &33618682377417806

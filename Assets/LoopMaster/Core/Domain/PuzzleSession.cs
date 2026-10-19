@@ -33,6 +33,18 @@ namespace LoopMaster.Core.Domain
         public readonly List<(int CubeType, int SliceCount)> EmittedCubes = new();
         public readonly List<Slice> ActiveSlices = new();
         public readonly Dictionary<Box, int> CommittedSlicesByTarget = new();
+
+        public void Reset()
+        {
+            SourceBox = null;
+            ColorId = 0;
+            EmissionOrder = 0;
+            TotalSlicesSent = 0;
+            RemainingSlicesAfterSend = 0;
+            EmittedCubes.Clear();
+            ActiveSlices.Clear();
+            CommittedSlicesByTarget.Clear();
+        }
     }
 
     /// <summary>Điều phối việc chuyển lát giữa các khay và chuyển động trên ray; cấp phát bộ đệm khi tải màn.</summary>
@@ -58,6 +70,7 @@ namespace LoopMaster.Core.Domain
         private readonly ISliceFactory _sliceFactory;
         private MapBuilder _layout;
         private bool _checkingCompletion;
+        private readonly UndoMoveRecord _cachedUndoRecord = new();
         private UndoMoveRecord _lastUndoRecord;
         private bool _isWaitingUndoRescue;
         private float _undoRescueTimer;
@@ -246,30 +259,32 @@ namespace LoopMaster.Core.Domain
             amount = Math.Min(amount, RoadAvailable);
             if (amount <= 0) return MoveResult.PathFull;
 
-            // Ghi nhận UndoMoveRecord trước khi phát
-            var record = new UndoMoveRecord
-            {
-                SourceBox = source,
-                ColorId = color,
-                EmissionOrder = _emissionOrder + 1,
-                TotalSlicesSent = amount,
-                RemainingSlicesAfterSend = source.StoredSlices - amount,
-            };
+            // Ghi nhận UndoMoveRecord trước khi phát (tái sử dụng instance để tránh GC Allocation)
+            _cachedUndoRecord.Reset();
+            _cachedUndoRecord.SourceBox = source;
+            _cachedUndoRecord.ColorId = color;
+            _cachedUndoRecord.EmissionOrder = _emissionOrder + 1;
+            _cachedUndoRecord.TotalSlicesSent = amount;
+            _cachedUndoRecord.RemainingSlicesAfterSend = source.StoredSlices - amount;
 
             int remainingToEmit = amount;
-            var cubesToRecord = new List<(int CubeType, int SliceCount)>();
-            for (int i = source.Count - 1; i >= 0 && remainingToEmit > 0; i--)
+            int startIndex = source.Count - 1;
+            while (startIndex >= 0 && remainingToEmit > 0)
+            {
+                remainingToEmit -= source.Cubes[startIndex].SliceCount;
+                startIndex--;
+            }
+            startIndex++;
+
+            remainingToEmit = amount;
+            for (int i = startIndex; i < source.Count; i++)
             {
                 var cube = source.Cubes[i];
                 int take = Math.Min(remainingToEmit, cube.SliceCount);
-                cubesToRecord.Add((cube.Type, take));
+                _cachedUndoRecord.EmittedCubes.Add((cube.Type, take));
                 remainingToEmit -= take;
             }
-            for (int i = cubesToRecord.Count - 1; i >= 0; i--)
-            {
-                record.EmittedCubes.Add(cubesToRecord[i]);
-            }
-            _lastUndoRecord = record;
+            _lastUndoRecord = _cachedUndoRecord;
 
             // Giữ chỗ trên ray cho cả nhóm ngay khi nhấn. Các lát chưa phát vẫn nằm trong khối nguồn.
             source.PendingEmission = amount;
@@ -284,6 +299,7 @@ namespace LoopMaster.Core.Domain
         {
             if (IsPaused || deltaTime <= 0 || float.IsNaN(deltaTime) || float.IsInfinity(deltaTime)) return;
 
+            // Cập nhật trạng thái CanUseUndo theo thời gian thực khi lát/khối đang di chuyển
             CanUseUndo.Value = CanUndo();
 
             if (_isWaitingUndoRescue)
