@@ -1,5 +1,6 @@
 using System;
 using Core.Domain.Booster;
+using Core.Domain.Commands;
 using Core.Domain.Level;
 using Core.UseCase.Booster;
 using Core.UseCase.Level;
@@ -31,6 +32,7 @@ namespace Core.Presentation.Gameplay
         private readonly int _maxCapacity;
         private GameplayScreenState _state;
         private BoosterModel _extraSlot;
+        private BoosterModel _swap;
         private Func<bool> _canUseExtraSlot;
         private Func<int> _getGeneration;
         private Func<int, bool> _tryAddExtraSlots;
@@ -53,6 +55,7 @@ namespace Core.Presentation.Gameplay
             _state = state;
             state.PauseCommand.Subscribe(x =>
             {
+                if (_publisher != null) _publisher.Publish(new CancelBoosterCommand { Type = BoosterType.Swap });
                 view.CancelExtraSlot();
                 PauseGameCommand.Execute(x);
             }).AddTo(ref _bag);
@@ -68,6 +71,7 @@ namespace Core.Presentation.Gameplay
 
         public async UniTask MoveOut()
         {
+            if (_publisher != null) _publisher.Publish(new CancelBoosterCommand { Type = BoosterType.Swap });
             View.CancelExtraSlot();
             await View.MoveOut();
         }
@@ -98,6 +102,21 @@ namespace Core.Presentation.Gameplay
                 if (!_pending) _state.ExtraSlot.Amount.Value = amount;
             }).AddTo(ref _bag);
             _state.ExtraSlot.UseCommand.Subscribe(_ => UseExtraSlot().Forget(Debug.LogException)).AddTo(ref _bag);
+
+            _swap = await _boosterUseCase.GetBooster(BoosterType.Swap);
+            var swapData = boosterDatabase.GetByType(BoosterType.Swap);
+            _state.Swap.Data = swapData;
+            _state.Swap.BoosterType = BoosterType.Swap;
+            _state.Swap.IsUnlocked.Value = currentLevel >= swapData.LevelUnlock;
+            _swap.Value.Subscribe(amount =>
+            {
+                _state.Swap.Amount.Value = amount;
+            }).AddTo(ref _bag);
+            _state.Swap.UseCommand.Subscribe(_ =>
+            {
+                if (_state.Swap.IsBusy.Value || !_state.Swap.IsUnlocked.Value || _swap.Value.Value <= 0) return;
+                if (_publisher != null) _publisher.Publish(new ToggleBoosterCommand { Type = BoosterType.Swap });
+            }).AddTo(ref _bag);
         }
 
         private async UniTask UseExtraSlot()
@@ -154,18 +173,21 @@ namespace Core.Presentation.Gameplay
 
         protected override UniTask WillPopExit(Memory<object> args, GameplayScreenState state, GameplayScreen view)
         {
+            if (_publisher != null) _publisher.Publish(new CancelBoosterCommand { Type = BoosterType.Swap });
             view.CancelExtraSlot();
             return UniTask.CompletedTask;
         }
 
         protected override UniTask WillPushExit(Memory<object> args, GameplayScreenState state, GameplayScreen view)
         {
+            if (_publisher != null) _publisher.Publish(new CancelBoosterCommand { Type = BoosterType.Swap });
             view.CancelExtraSlot();
             return UniTask.CompletedTask;
         }
 
         protected override void Dispose(GameplayScreenState state, GameplayScreen view)
         {
+            if (_publisher != null) _publisher.Publish(new CancelBoosterCommand { Type = BoosterType.Swap });
             _canUseExtraSlot = null;
             _getGeneration = null;
             _tryAddExtraSlots = null;
@@ -175,6 +197,7 @@ namespace Core.Presentation.Gameplay
         public override void Dispose()
         {
             if (IsDisposed) return;
+            if (_publisher != null) _publisher.Publish(new CancelBoosterCommand { Type = BoosterType.Swap });
             if (View != null) View.CancelExtraSlot();
             base.Dispose();
         }

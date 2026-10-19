@@ -72,7 +72,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!1 &6
 GameObject:
   m_ObjectHideFlags: 0
@@ -797,7 +797,7 @@ Camera:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 5}
-  m_Enabled: 1
+  m_Enabled: 0
   serializedVersion: 2
   m_ClearFlags: 3
   m_BackGroundColor: {r: 0.20784314, g: 0.17254902, b: 0.58431375, a: 0}
@@ -1137,15 +1137,15 @@ SpriteRenderer:
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
-  m_Sprite: {fileID: 21300000, guid: a1bc0827741101247baf9ad6be2353f5, type: 2}
+  m_Sprite: {fileID: 21300000, guid: 4befc349d44316549b15499f85678c5f, type: 3}
   m_Color: {r: 0.19215687, g: 0.16078432, b: 0.5137255, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
-  m_Size: {x: 0.16, y: 0.16}
+  m_Size: {x: 1.82, y: 2.17}
   m_AdaptiveModeThreshold: 0.5
   m_SpriteTileMode: 0
-  m_WasSpriteAssigned: 0
+  m_WasSpriteAssigned: 1
   m_MaskInteraction: 0
   m_SpriteSortPoint: 0
 --- !u!212 &56
@@ -1567,6 +1567,8 @@ MonoBehaviour:
   - Name: Decor11
     Prefab: {fileID: 1709254077376921, guid: 5d6f8aed804a0354d9cc627b8f14f3f9, type: 3}
   generatedRoot: {fileID: 0}
+  topCamera: {fileID: 47}
+  gameBgDark: {fileID: 12}
 --- !u!114 &322043258
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1584,6 +1586,7 @@ MonoBehaviour:
   m_RequiresOpaqueTextureOption: 2
   m_CameraType: 0
   m_Cameras:
+  - {fileID: 47}
   - {fileID: 45}
   m_RendererIndex: -1
   m_VolumeLayerMask:
@@ -2046,7 +2049,7 @@ MonoBehaviour:
   m_RenderShadows: 1
   m_RequiresDepthTextureOption: 2
   m_RequiresOpaqueTextureOption: 2
-  m_CameraType: 0
+  m_CameraType: 1
   m_Cameras: []
   m_RendererIndex: -1
   m_VolumeLayerMask:

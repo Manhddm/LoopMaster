@@ -107,6 +107,67 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
             return cube;
         }
 
+        private static readonly List<Cube> SwapBuffer = new List<Cube>(3);
+
+        public bool CanSwap
+        {
+            get
+            {
+                // Box phải đang rảnh, không bị khóa rule đặc biệt và có từ 2 cube trở lên
+                if (IsLocked ||IsCompleted || IsEmitting || ReservedSlices > 0 || HasUnsupportedRules || Count <= 1)
+                    return false;
+
+                // Không đảo nếu TopCube đang bị lẻ lát (chưa đủ 10 lát) để tránh lệch vị trí đáy
+                if (TopCube != null && TopCube.SliceCount != Slice.PerCube)
+                    return false;
+
+                int firstColor = Cubes[0].ColorId;
+                bool hasDifferentColor = false;
+
+                for (int i = 0; i < Count; i++)
+                {
+                    var cube = Cubes[i];
+                    if (cube.IsFixed || cube.NumLock > 0 || cube.GroupKeyId != 0 || cube.Type > 200)
+                        return false;
+
+                    if (cube.ColorId != firstColor)
+                        hasDifferentColor = true;
+                }
+
+                // Chi tiết 2: Có từ 2 cube trở lên nhưng đồng màu thì bỏ qua
+                return hasDifferentColor;
+            }
+        }
+
+        public bool CanShuffle => CanSwap;
+
+        internal bool TrySwapCubes()
+        {
+            if (!CanSwap) return false;
+
+            // Chia nguyên lấy số lượng bên trên: 4 -> 2, 3 -> 1, 2 -> 1, 6 -> 3
+            int topCount = Count / 2;
+            int splitIndex = Count - topCount;
+
+            SwapBuffer.Clear();
+            for (int i = splitIndex; i < Count; i++)
+                SwapBuffer.Add(Cubes[i]);
+
+            // Đưa cụm bên trên xuống đáy box (index 0), giữ nguyên trạng thái các cube
+            Cubes.RemoveRange(splitIndex, topCount);
+            Cubes.InsertRange(0, SwapBuffer);
+            SwapBuffer.Clear();
+
+            // Cập nhật lại SlotIndex và vị trí 3D cho từng cube
+            for (int i = 0; i < Count; i++)
+                Cubes[i].UpdateSlotAfterSwap(i);
+
+            // Chi tiết 1: Chỉ khi nào đảo Secret lên vị trí TopCube (Count - 1) thì mới mở
+            RevealExposedCube();
+            return true;
+        }
+        
+
         private void RevealExposedCube()
         {
             if (TopCube != null) TopCube.IsSecret.Value = false;

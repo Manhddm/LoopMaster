@@ -64,6 +64,37 @@ namespace LoopMaster.Core.Domain
             RoadCapacity = checked(RoadCapacity + 2 * Slice.PerCube);
             return true;
         }
+
+        public bool HasAnySwapableBox()
+        {
+            if (State != PuzzleState.Playing) return false;
+            for (int i = 0; i < _boxes.Length; i++)
+            {
+                if (_boxes[i] != null && _boxes[i].CanSwap)
+                    return true;
+            }
+            return false;
+        }
+
+        public bool HasAnyShuffleableBox() => HasAnySwapableBox();
+
+        public bool TrySwapBox(Box box, int expectedGeneration)
+        {
+            if (Generation != expectedGeneration || State != PuzzleState.Playing)
+                return false;
+            if (box == null || (uint)box.Id >= (uint)_boxes.Length || _boxes[box.Id] != box)
+                return false;
+            if (!box.TrySwapCubes())
+                return false;
+
+            CompleteBoxesThatAreReady(box);
+            EvaluateWinOrLoss();
+            ValidateInvariantsInDevelopmentBuild();
+            return true;
+        }
+
+        public bool TryShuffleBox(Box box, int expectedGeneration) => TrySwapBox(box, expectedGeneration);
+
         public ReactiveProperty<int> RoadOccupied { get; } = new();
         public int RoadReserved { get; private set; }
         public int RoadAvailable => RoadCapacity - RoadOccupied.Value - RoadReserved;

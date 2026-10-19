@@ -11,6 +11,7 @@ namespace Core.Presentation.Gameplay
         public ReactiveProperty<int> CurrentCapacity { get; } = new();
         public ReactiveProperty<int> MaxCapacity { get; } = new();
         public Booster.BoosterViewState ExtraSlot { get; } = new();
+        public Booster.BoosterViewState Swap { get; } = new();
         public LevelType LevelType { get; set; }
         public int CurrentLevel { get; set; }
 
@@ -21,6 +22,7 @@ namespace Core.Presentation.Gameplay
             CurrentCapacity.Dispose();
             MaxCapacity.Dispose();
             ExtraSlot.Dispose();
+            Swap.Dispose();
         }
     }
 }

@@ -18,6 +18,7 @@ namespace Core.Presentation.Gameplay
         [SerializeField] private Image progressBar;
         [SerializeField] private LitMotionAnimation moveOutAnimation;
         [SerializeField] private Booster.BoosterView extraSlotButton;
+        [SerializeField] private Booster.BoosterView swapButton;
         [SerializeField] private Booster.ExtraSlotEffect extraSlotEffect;
         
         private DisposableBag _bag;
@@ -36,6 +37,7 @@ namespace Core.Presentation.Gameplay
                 UpdateCapacity(_currentCapacity);
             }).AddTo(ref _bag);
             if (extraSlotButton != null) await extraSlotButton.InitializeAsync(state.ExtraSlot);
+            if (swapButton != null) await swapButton.InitializeAsync(state.Swap);
         }
 
         private void UpdateCapacity(int capacity)

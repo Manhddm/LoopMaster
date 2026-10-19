@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using LitMotion;
 using LoopMaster.Core.Actor.Box;
 using LoopMaster.Core.Actor.Cube;
 using LoopMaster.Core.Data;
@@ -37,6 +38,8 @@ namespace LoopMaster.Development.Scripts.Game.Map
         [SerializeField] private GameRoad roadPrefab;
         [SerializeField] private List<MapPrefabEntry> mapPrefabs = new List<MapPrefabEntry>();
         [SerializeField, HideInInspector] private Transform generatedRoot;
+        [SerializeField] private Camera topCamera;
+        [SerializeField] private GameObject gameBgDark;
 
         private LevelDatabase _levelDatabase;
         private ICubeFactory _cubeFactory;
@@ -82,6 +85,78 @@ namespace LoopMaster.Development.Scripts.Game.Map
         // Gameplay takes ownership after a successful bind. Preview keeps ownership here.
         internal void TransferCubeOwnershipToSession() => _builtCubes.Clear();
 
+        private SpriteRenderer[] _dimmerSprites;
+        private float[] _initialDimmerAlphas;
+        private MotionHandle _dimmerFadeMotion;
+
+        public void SetDimmerActive(bool active)
+        {
+            _dimmerFadeMotion.TryCancel();
+            if (gameBgDark != null) gameBgDark.SetActive(active);
+        }
+
+        public void FadeDimmer(bool active, float duration = 0.25f)
+        {
+            if (gameBgDark == null) return;
+            _dimmerFadeMotion.TryCancel();
+
+            if (_dimmerSprites == null || _dimmerSprites.Length == 0)
+            {
+                _dimmerSprites = gameBgDark.GetComponentsInChildren<SpriteRenderer>(true);
+                _initialDimmerAlphas = new float[_dimmerSprites.Length];
+                for (int i = 0; i < _dimmerSprites.Length; i++)
+                {
+                    _initialDimmerAlphas[i] = _dimmerSprites[i] != null ? _dimmerSprites[i].color.a : 1f;
+                }
+            }
+
+            if (active)
+            {
+                gameBgDark.SetActive(true);
+                _dimmerFadeMotion = LMotion.Create(0f, 1f, duration)
+                    .WithEase(Ease.OutQuad)
+                    .Bind(t =>
+                    {
+                        for (int i = 0; i < _dimmerSprites.Length; i++)
+                        {
+                            if (_dimmerSprites[i] == null) continue;
+                            var c = _dimmerSprites[i].color;
+                            c.a = _initialDimmerAlphas[i] * t;
+                            _dimmerSprites[i].color = c;
+                        }
+                    });
+            }
+            else
+            {
+                float currentT = 1f;
+                if (_dimmerSprites.Length > 0 && _dimmerSprites[0] != null && _initialDimmerAlphas[0] > 0.001f)
+                {
+                    currentT = Mathf.Clamp01(_dimmerSprites[0].color.a / _initialDimmerAlphas[0]);
+                }
+                _dimmerFadeMotion = LMotion.Create(currentT, 0f, duration)
+                    .WithEase(Ease.OutQuad)
+                    .WithOnComplete(() =>
+                    {
+                        if (gameBgDark != null) gameBgDark.SetActive(false);
+                    })
+                    .Bind(t =>
+                    {
+                        for (int i = 0; i < _dimmerSprites.Length; i++)
+                        {
+                            if (_dimmerSprites[i] == null) continue;
+                            var c = _dimmerSprites[i].color;
+                            c.a = _initialDimmerAlphas[i] * t;
+                            _dimmerSprites[i].color = c;
+                        }
+                    });
+            }
+        }
+
+        public void SetTopCameraActive(bool active)
+        {
+            if (topCamera != null) topCamera.enabled = active;
+        }
+
         [Inject]
         private void Construct(LevelDatabase levelDatabase, ICubeFactory cubeFactory, Camera mainCamera, IBoxLockFactory boxLockFactory)
         {
@@ -117,7 +192,11 @@ namespace LoopMaster.Development.Scripts.Game.Map
         public void BuildFromData(LevelGameData levelData)
         {
             int cubeCount = ValidateLevel(levelData);
-            if (_mainCamera != null) _mainCamera.orthographicSize = levelData.Size;
+            if (_mainCamera != null)
+            {
+                _mainCamera.orthographicSize = levelData.Size;
+                if (topCamera != null) topCamera.orthographicSize = levelData.Size;
+            }
             EnsureCapacity(_builtBoxes, levelData.Boxes.Count);
             EnsureCapacity(_builtCubes, cubeCount);
             EnsureCapacity(_builtMapItems, levelData.MapData != null ? levelData.MapData.Count : 0);
@@ -382,6 +461,8 @@ namespace LoopMaster.Development.Scripts.Game.Map
         [ContextMenu("Clear")]
         public void Clear()
         {
+            SetDimmerActive(false);
+            SetTopCameraActive(false);
             Cleared?.Invoke();
             if (generatedRoot != null)
                 generatedRoot.gameObject.SetActive(false);

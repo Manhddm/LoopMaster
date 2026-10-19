@@ -1,5 +1,9 @@
 using System;
 using System.Collections.Generic;
+using Core.Domain.Booster;
+using Core.Domain.Commands;
+using Core.UseCase.Booster;
+using Cysharp.Threading.Tasks;
 using LoopMaster.Development.Scripts.Game.GameFMS;
 using LoopMaster.Core.Actor.Box;
 using LoopMaster.Core.Actor.Path;
@@ -23,6 +27,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
         private readonly ITouch _touch;
         private readonly ICubeFinishFactory _cubeFinishFactory;
         private readonly PuzzleSession _session;
+        private readonly BoosterUseCase _boosterUseCase;
         private IDisposable _touchSubscription;
         private readonly GameStateMachine _machine;
         // private readonly GameplayInputSettings _inputSettings;
@@ -35,8 +40,17 @@ namespace LoopMaster.Development.Scripts.Game.Map
         public ReactiveProperty<int> RoadOccupied { get; } = new ReactiveProperty<int>();
         private DisposableBag _bag;
 
+        private const int DefaultLayer = 0;
+        private const int HighlightLayer = 6; // Khớp với CullingMask = 64 của TopCamera trong Gameplay.unity
+        private bool _isSelectingSwap;
+        private Action<Boxs.Box> _onSwapBoxSelected;
+
+        public bool IsSelectingSwap => _isSelectingSwap;
+        public bool IsSelectingShuffle => _isSelectingSwap;
+
         public BoardController(MapBuilder mapBuilder, ITouch touch, Camera camera,
             PuzzleSession session, ICubeFinishFactory cubeFinishFactory,
+            BoosterUseCase boosterUseCase = null,
             GameStateMachine machine = null)
         {
             _mapBuilder = mapBuilder;
@@ -44,6 +58,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
             _camera = camera;
             _session = session;
             _cubeFinishFactory = cubeFinishFactory;
+            _boosterUseCase = boosterUseCase;
             _machine = machine;
             _session.RoadOccupied.Subscribe(value => RoadOccupied.Value = value).AddTo(ref _bag);
             // _inputSettings = inputSettings ?? new GameplayInputSettings();
@@ -117,7 +132,74 @@ namespace LoopMaster.Development.Scripts.Game.Map
 
         public void RefreshInputState() => _touch.IsActive = !_disposed &&
             (_machine == null || _machine.State == GameState.Started) &&
-            _session.State == PuzzleState.Playing && !_session.IsPaused;
+            _session.State == PuzzleState.Playing && (!_session.IsPaused || _isSelectingSwap);
+
+        public bool BeginSwapSelection(Action<Boxs.Box> onBoxSelected = null)
+        {
+            if (_disposed || _session.State != PuzzleState.Playing || _session.IsPaused || !_session.HasAnySwapableBox())
+                return false;
+
+            _isSelectingSwap = true;
+            _onSwapBoxSelected = onBoxSelected;
+
+            // Chi tiết 3: Dừng toàn bộ Slice trên đường ray
+            _session.IsPaused = true;
+
+            // Bật tấm chắn mờ 3D (fade mượt) và TopCamera (Overlay Highlight)
+            _mapBuilder.FadeDimmer(true);
+            _mapBuilder.SetTopCameraActive(true);
+
+            // Đưa các Box hợp lệ và toàn bộ Cube bên trong sang Layer 6 (TopCamera)
+            SetSwapHighlightLayers(true);
+            RefreshInputState();
+            return true;
+        }
+
+        public bool BeginShuffleSelection(Action<Boxs.Box> onBoxSelected = null) => BeginSwapSelection(onBoxSelected);
+
+        public void EndSwapSelection()
+        {
+            if (!_isSelectingSwap) return;
+            _isSelectingSwap = false;
+            _onSwapBoxSelected = null;
+
+            // Tắt tấm chắn mờ 3D và TopCamera
+            _mapBuilder.FadeDimmer(false);
+            _mapBuilder.SetTopCameraActive(false);
+
+            SetSwapHighlightLayers(false);
+
+            // Cho phép các Slice chạy tiếp nếu game vẫn đang ở StartedState
+            if (_machine == null || _machine.State == GameState.Started)
+                _session.IsPaused = false;
+
+            RefreshInputState();
+        }
+
+        public void EndShuffleSelection() => EndSwapSelection();
+
+        private void SetSwapHighlightLayers(bool highlight)
+        {
+            foreach (var box in _session.Boxes)
+            {
+                if (box == null) continue;
+                int targetLayer = (highlight && box.CanSwap) ? HighlightLayer : DefaultLayer;
+                SetLayerRecursively(box.gameObject, targetLayer);
+                for (int i = 0; i < box.Cubes.Count; i++)
+                {
+                    var cube = box.Cubes[i];
+                    if (cube != null) SetLayerRecursively(cube.gameObject, targetLayer);
+                }
+            }
+        }
+
+        private static void SetLayerRecursively(GameObject obj, int layer)
+        {
+            obj.layer = layer;
+            var tr = obj.transform;
+            for (int i = 0; i < tr.childCount; i++)
+                SetLayerRecursively(tr.GetChild(i).gameObject, layer);
+        }
 
         public MoveResult TrySend(int boxId)
         {
@@ -158,11 +240,55 @@ namespace LoopMaster.Development.Scripts.Game.Map
                 if (candidateBox != null && candidateBox.Path != null && hit.distance < boxDistance)
                 { boxView = candidateBox; boxDistance = hit.distance; }
             }
-            if (boxView != null && boxView.Path != null) TrySend(boxView);
+            if (boxView == null || boxView.Path == null) return;
+
+            if (_isSelectingSwap)
+            {
+                if (boxView.CanSwap)
+                {
+                    if (_onSwapBoxSelected != null)
+                        _onSwapBoxSelected.Invoke(boxView);
+                    else
+                        ExecuteSwapAsync(boxView).Forget();
+                }
+                else
+                {
+                    Reject(boxView, MoveResult.Blocked); // Nháy đỏ nếu bấm vào box không hợp lệ
+                }
+                return;
+            }
+
+            TrySend(boxView);
+        }
+
+        private async UniTaskVoid ExecuteSwapAsync(Boxs.Box box)
+        {
+            int generation = _session.Generation;
+            if (!_session.TrySwapBox(box, generation))
+            {
+                Reject(box, MoveResult.Blocked);
+                return;
+            }
+
+            if (_boosterUseCase != null)
+            {
+                try
+                {
+                    var swapModel = await _boosterUseCase.GetBooster(BoosterType.Swap);
+                    await _boosterUseCase.Spend(swapModel, "Gameplay.Swap");
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogException(ex);
+                }
+            }
+
+            EndSwapSelection();
         }
 
         private void ClearBindings()
         {
+            EndSwapSelection();
             _touch.IsActive = false;
             if (_feedbackCube != null) _feedbackCube.ClearRejectedFeedback();
             _feedbackCube = null;
@@ -170,6 +296,33 @@ namespace LoopMaster.Development.Scripts.Game.Map
                 if (finish != null) finish.ReturnToPool();
             _finishViews.Clear();
             _session.Clear();
+        }
+
+        [Route]
+        private void OnToggleBooster(ToggleBoosterCommand command)
+        {
+            if (command.Type == BoosterType.Swap)
+            {
+                if (_isSelectingSwap)
+                {
+                    EndSwapSelection();
+                }
+                else
+                {
+                    if (_session.State != PuzzleState.Playing || _session.IsPaused || !_session.HasAnySwapableBox())
+                        return;
+                    BeginSwapSelection();
+                }
+            }
+        }
+
+        [Route]
+        private void OnCancelBooster(CancelBoosterCommand command)
+        {
+            if (command.Type == BoosterType.Swap)
+            {
+                EndSwapSelection();
+            }
         }
 
         [Route]
