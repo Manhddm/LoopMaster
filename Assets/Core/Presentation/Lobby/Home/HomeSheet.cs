@@ -1,4 +1,5 @@
 using System;
+using Core.Presentation.Currency;
 using Core.Utility;
 using Cysharp.Threading.Tasks;
 using MXEngine.MXEngine.MVP;
@@ -16,6 +17,9 @@ namespace Core.Presentation.Lobby.Home
         [SerializeField] private TMP_Text levelText;
         [SerializeField] private GameObject settingsPanel;
         [SerializeField] private UnityEngine.UI.Button closeSettingsButton;
+        [SerializeField] private CurrencyView currencyView;
+
+        public CurrencyView CurrencyView => currencyView;
 
         public override UniTask InitializeState(HomeViewState state, Memory<object> args)
         {

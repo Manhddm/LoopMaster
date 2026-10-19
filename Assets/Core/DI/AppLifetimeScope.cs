@@ -18,6 +18,7 @@ namespace Core.DI
             builder.RegisterModuleInstallerAsset(uiNavigatorInstaller);
             builder.Register<TransitionService>(Lifetime.Singleton);
             builder.RegisterModuleInstaller<Core.DI.ModuleInstaller.BoosterModuleInstaller>();
+            builder.RegisterModuleInstaller<Core.DI.ModuleInstaller.CurrencyModuleInstaller>();
             builder.Register<LevelAPIGateway>(Lifetime.Singleton);
             builder.RegisterSelfAsEntryPoint<LevelUseCase>();
         }

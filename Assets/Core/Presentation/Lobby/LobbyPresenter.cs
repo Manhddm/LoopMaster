@@ -1,5 +1,7 @@
 using System;
 using Core.APIGateway.Level;
+using Core.Domain.Currency;
+using Core.Presentation.Currency;
 using Core.Presentation.Lobby.Home;
 using Core.Presentation.Lobby.Shop;
 using Core.UseCase.Level;
@@ -15,8 +17,10 @@ namespace Core.Presentation.Lobby
     {
         private HomePresenter _home;
         private SheetPresenter<ShopSheet, ViewState> _shop;
+        private CurrencyPresenter _currencyPresenter;
         private DisposableBag _subscriptions;
         [Inject] private LevelUseCase _levelUseCase;
+        [Inject] private CurrencyPresenterFactory _currencyPresenterFactory;
         public ReactiveCommand Play { get; } = new();
 
         public LobbyPresenter(LobbyScreen view) : base(view)
@@ -32,6 +36,14 @@ namespace Core.Presentation.Lobby
                 _home.Initialize();
                 _home.Play.Subscribe(_ => Play.Execute(Unit.Default)).AddTo(ref _subscriptions);
                 levelModel.CurrentLevel.SubscribeToReactiveProperty(_home.Level).AddTo(ref _subscriptions);
+                if (home.CurrencyView != null && _currencyPresenterFactory != null)
+                {
+                    _currencyPresenter = _currencyPresenterFactory.Create(
+                        home.CurrencyView,
+                        CurrencyType.Gold,
+                        () => SelectTabAsync(0, state).Forget(UnityEngine.Debug.LogException));
+                    _currencyPresenter.Initialize();
+                }
             }, shop =>
             {
                 _shop = new SheetPresenter<ShopSheet, ViewState>(shop);
@@ -55,6 +67,7 @@ namespace Core.Presentation.Lobby
         protected override void Dispose(LobbyViewState state, LobbyScreen view)
         {
             _subscriptions.Dispose();
+            _currencyPresenter?.Dispose();
             _home?.Dispose();
             _shop?.Dispose();
             Play.Dispose();
