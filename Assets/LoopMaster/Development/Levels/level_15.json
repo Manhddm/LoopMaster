@@ -2,7 +2,7 @@
   "Version": 4,
   "HardLevel": 1,
   "Size": 9.0,
-  "PathLength": 6,
+  "PathLength": 5,
   "PathSectionDistance": 0.20000000298023224,
   "Boxes": [
     {
@@ -68,7 +68,7 @@
           "GroupKeyId": 0
         },
         {
-          "Type": 5,
+          "Type": 2,
           "IsSecret": 1,
           "GroupKeyId": 0
         },
@@ -105,7 +105,7 @@
       ],
       "Cubes": [
         {
-          "Type": 1,
+          "Type": 5,
           "IsSecret": 1,
           "GroupKeyId": 0
         },
@@ -194,8 +194,8 @@
           "GroupKeyId": 0
         },
         {
-          "Type": 4,
-          "IsSecret": 0,
+          "Type": 1,
+          "IsSecret": 1,
           "GroupKeyId": 0
         },
         {
@@ -232,7 +232,7 @@
       "Cubes": [
         {
           "Type": 4,
-          "IsSecret": 0,
+          "IsSecret": 1,
           "GroupKeyId": 0
         },
         {
@@ -242,11 +242,11 @@
         },
         {
           "Type": 4,
-          "IsSecret": 0,
+          "IsSecret": 1,
           "GroupKeyId": 0
         },
         {
-          "Type": 2,
+          "Type": 5,
           "IsSecret": 0,
           "GroupKeyId": 0
         }
@@ -274,7 +274,7 @@
       "Cubes": [
         {
           "Type": 5,
-          "IsSecret": 0,
+          "IsSecret": 1,
           "GroupKeyId": 0
         },
         {
@@ -284,11 +284,11 @@
         },
         {
           "Type": 5,
-          "IsSecret": 0,
+          "IsSecret": 1,
           "GroupKeyId": 0
         },
         {
-          "Type": 1,
+          "Type": 4,
           "IsSecret": 0,
           "GroupKeyId": 0
         }
@@ -315,13 +315,13 @@
       ],
       "Cubes": [
         {
-          "Type": 4,
+          "Type": 1,
           "IsSecret": 1,
           "GroupKeyId": 0
         },
         {
-          "Type": 5,
-          "IsSecret": 0,
+          "Type": 4,
+          "IsSecret": 1,
           "GroupKeyId": 0
         },
         {
@@ -344,7 +344,7 @@
   ],
   "Paths": [
     {
-      "IsCircle": 0,
+      "IsCircle": 1,
       "ControlPoints": [
         {
           "Position": [
@@ -489,12 +489,12 @@
             1.200000286102295
           ],
           "InTangent": [
-            -3.299999952316284,
+            -3.200000047683716,
             0.20000000298023224,
             1.200000286102295
           ],
           "OutTangent": [
-            -2.299999952316284,
+            -2.200000047683716,
             0.20000000298023224,
             1.200000286102295
           ]
@@ -502,7 +502,80 @@
       ]
     }
   ],
-  "MapData": [],
+  "MapData": [
+    {
+      "Name": "Decor4",
+      "Position": [
+        -1.2100000381469727,
+        0.0,
+        -7.329999923706055
+      ],
+      "Rotation": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "Scale": [
+        0.800000011920929,
+        0.800000011920929,
+        0.800000011920929
+      ]
+    },
+    {
+      "Name": "Decor1",
+      "Position": [
+        -4.300000190734863,
+        0.0,
+        -7.039999961853027
+      ],
+      "Rotation": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "Scale": [
+        0.7400000095367432,
+        0.7400000095367432,
+        0.7400000095367432
+      ]
+    },
+    {
+      "Name": "Decor1",
+      "Position": [
+        4.110000133514404,
+        0.0,
+        7.179999828338623
+      ],
+      "Rotation": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "Scale": [
+        0.6800000071525574,
+        0.6800000071525574,
+        0.6800000071525574
+      ]
+    },
+    {
+      "Name": "Decor4",
+      "Position": [
+        -0.6000000238418579,
+        0.0,
+        7.329999923706055
+      ],
+      "Rotation": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "Scale": [
+        0.800000011920929,
+        0.800000011920929,
+        0.800000011920929
+      ]
+    }
+  ],
   "Groups": [],
   "Covers": []
 }

@@ -1,10 +1,14 @@
 {
+  "Version": 4,
   "HardLevel": 0,
   "Size": 10.0,
   "PathLength": 6,
+  "PathSectionDistance": 0.20000000298023224,
   "Boxes": [
     {
+      "BoxType": 0,
       "PathIndex": 67,
+      "PathIndexV2": 0,
       "Position": [
         -2.8399999141693115,
         0.0,
@@ -38,10 +42,15 @@
         }
       ],
       "LockColor": 0,
-      "IsEnterOnly": 0
+      "IsEnterOnly": 0,
+      "NumLock": 0,
+      "LimitedColor": 0,
+      "IsAdjacentLocked": 0
     },
     {
+      "BoxType": 0,
       "PathIndex": 1,
+      "PathIndexV2": 0,
       "Position": [
         1.6299999952316284,
         0.0,
@@ -75,10 +84,15 @@
         }
       ],
       "LockColor": 0,
-      "IsEnterOnly": 0
+      "IsEnterOnly": 0,
+      "NumLock": 0,
+      "LimitedColor": 0,
+      "IsAdjacentLocked": 0
     },
     {
+      "BoxType": 0,
       "PathIndex": 5,
+      "PathIndexV2": 0,
       "Position": [
         2.809999942779541,
         0.0,
@@ -102,10 +116,15 @@
         }
       ],
       "LockColor": 0,
-      "IsEnterOnly": 0
+      "IsEnterOnly": 0,
+      "NumLock": 0,
+      "LimitedColor": 0,
+      "IsAdjacentLocked": 0
     },
     {
+      "BoxType": 0,
       "PathIndex": 30,
+      "PathIndexV2": 0,
       "Position": [
         -2.119999885559082,
         0.0,
@@ -129,10 +148,15 @@
         }
       ],
       "LockColor": 0,
-      "IsEnterOnly": 0
+      "IsEnterOnly": 0,
+      "NumLock": 0,
+      "LimitedColor": 0,
+      "IsAdjacentLocked": 0
     },
     {
+      "BoxType": 0,
       "PathIndex": 31,
+      "PathIndexV2": 0,
       "Position": [
         1.6481328010559082,
         0.0,
@@ -166,10 +190,15 @@
         }
       ],
       "LockColor": 0,
-      "IsEnterOnly": 0
+      "IsEnterOnly": 0,
+      "NumLock": 0,
+      "LimitedColor": 0,
+      "IsAdjacentLocked": 0
     },
     {
+      "BoxType": 0,
       "PathIndex": 61,
+      "PathIndexV2": 0,
       "Position": [
         -1.5099999904632568,
         0.0,
@@ -203,12 +232,15 @@
         }
       ],
       "LockColor": 0,
-      "IsEnterOnly": 0
+      "IsEnterOnly": 0,
+      "NumLock": 0,
+      "LimitedColor": 0,
+      "IsAdjacentLocked": 0
     }
   ],
   "Paths": [
     {
-      "IsCircle": 0,
+      "IsCircle": 1,
       "ControlPoints": [
         {
           "Position": [
@@ -472,18 +504,129 @@
             2.5999999046325684
           ],
           "InTangent": [
-            -0.4535541832447052,
+            -0.4535542130470276,
             0.20000000298023224,
-            2.9535534381866455
+            2.9535529613494873
           ],
           "OutTangent": [
-            0.2535535395145416,
+            0.25355350971221924,
             0.20000000298023224,
-            2.246446371078491
+            2.246445894241333
           ]
         }
       ]
     }
   ],
-  "MapData": []
+  "MapData": [
+    {
+      "Name": "Decor7",
+      "Position": [
+        4.909999847412109,
+        0.0,
+        -6.050000190734863
+      ],
+      "Rotation": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "Scale": [
+        0.8799999952316284,
+        0.8799999952316284,
+        0.8799999952316284
+      ]
+    },
+    {
+      "Name": "Decor4",
+      "Position": [
+        -4.099999904632568,
+        0.0,
+        -7.170000076293945
+      ],
+      "Rotation": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "Scale": [
+        0.6999999284744263,
+        0.6999999284744263,
+        0.6999999284744263
+      ]
+    },
+    {
+      "Name": "Decor4",
+      "Position": [
+        -3.169999837875366,
+        0.0,
+        -7.170000076293945
+      ],
+      "Rotation": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "Scale": [
+        0.6999999284744263,
+        0.6999999284744263,
+        0.6999999284744263
+      ]
+    },
+    {
+      "Name": "Decor4",
+      "Position": [
+        -1.399999976158142,
+        0.0,
+        8.170000076293945
+      ],
+      "Rotation": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "Scale": [
+        0.75,
+        0.75,
+        0.75
+      ]
+    },
+    {
+      "Name": "Decor1",
+      "Position": [
+        5.159999847412109,
+        0.0,
+        7.300000190734863
+      ],
+      "Rotation": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "Scale": [
+        0.8299999237060547,
+        0.8299999237060547,
+        0.8299999237060547
+      ]
+    },
+    {
+      "Name": "Decor6",
+      "Position": [
+        -4.340000152587891,
+        0.0,
+        6.170000076293945
+      ],
+      "Rotation": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "Scale": [
+        -0.8500000238418579,
+        0.8500000238418579,
+        0.8500000238418579
+      ]
+    }
+  ],
+  "Groups": [],
+  "Covers": []
 }

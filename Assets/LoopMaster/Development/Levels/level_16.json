@@ -1,10 +1,14 @@
 {
+  "Version": 4,
   "HardLevel": 0,
   "Size": 10.0,
   "PathLength": 7,
+  "PathSectionDistance": 0.20000000298023224,
   "Boxes": [
     {
+      "BoxType": 0,
       "PathIndex": 80,
+      "PathIndexV2": 0,
       "Position": [
         0.800000011920929,
         0.0,
@@ -28,10 +32,15 @@
         }
       ],
       "LockColor": 0,
-      "IsEnterOnly": 0
+      "IsEnterOnly": 0,
+      "NumLock": 0,
+      "LimitedColor": 0,
+      "IsAdjacentLocked": 0
     },
     {
+      "BoxType": 0,
       "PathIndex": 7,
+      "PathIndexV2": 0,
       "Position": [
         -0.800000011920929,
         0.0,
@@ -55,10 +64,15 @@
         }
       ],
       "LockColor": 0,
-      "IsEnterOnly": 0
+      "IsEnterOnly": 0,
+      "NumLock": 0,
+      "LimitedColor": 0,
+      "IsAdjacentLocked": 0
     },
     {
+      "BoxType": 0,
       "PathIndex": 19,
+      "PathIndexV2": 0,
       "Position": [
         -1.2599999904632568,
         0.0,
@@ -92,10 +106,15 @@
         }
       ],
       "LockColor": 0,
-      "IsEnterOnly": 0
+      "IsEnterOnly": 0,
+      "NumLock": 0,
+      "LimitedColor": 0,
+      "IsAdjacentLocked": 0
     },
     {
+      "BoxType": 0,
       "PathIndex": 68,
+      "PathIndexV2": 0,
       "Position": [
         1.2599999904632568,
         0.0,
@@ -129,10 +148,15 @@
         }
       ],
       "LockColor": 0,
-      "IsEnterOnly": 0
+      "IsEnterOnly": 0,
+      "NumLock": 0,
+      "LimitedColor": 0,
+      "IsAdjacentLocked": 0
     },
     {
+      "BoxType": 0,
       "PathIndex": 40,
+      "PathIndexV2": 0,
       "Position": [
         -1.600000023841858,
         0.0,
@@ -166,10 +190,15 @@
         }
       ],
       "LockColor": 0,
-      "IsEnterOnly": 0
+      "IsEnterOnly": 0,
+      "NumLock": 0,
+      "LimitedColor": 0,
+      "IsAdjacentLocked": 0
     },
     {
+      "BoxType": 0,
       "PathIndex": 48,
+      "PathIndexV2": 0,
       "Position": [
         1.600000023841858,
         0.0,
@@ -203,10 +232,15 @@
         }
       ],
       "LockColor": 0,
-      "IsEnterOnly": 0
+      "IsEnterOnly": 0,
+      "NumLock": 0,
+      "LimitedColor": 0,
+      "IsAdjacentLocked": 0
     },
     {
+      "BoxType": 0,
       "PathIndex": 44,
+      "PathIndexV2": 0,
       "Position": [
         0.0,
         0.0,
@@ -240,7 +274,10 @@
         }
       ],
       "LockColor": 0,
-      "IsEnterOnly": 0
+      "IsEnterOnly": 0,
+      "NumLock": 0,
+      "LimitedColor": 0,
+      "IsAdjacentLocked": 0
     }
   ],
   "Paths": [
@@ -388,6 +425,44 @@
         1.0,
         1.0
       ]
+    },
+    {
+      "Name": "Decor9",
+      "Position": [
+        3.9100000858306885,
+        0.0,
+        3.9600000381469727
+      ],
+      "Rotation": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "Scale": [
+        0.699999988079071,
+        0.699999988079071,
+        0.699999988079071
+      ]
+    },
+    {
+      "Name": "Decor9",
+      "Position": [
+        -3.9100000858306885,
+        0.0,
+        3.9600000381469727
+      ],
+      "Rotation": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "Scale": [
+        0.699999988079071,
+        0.699999988079071,
+        0.699999988079071
+      ]
     }
-  ]
+  ],
+  "Groups": [],
+  "Covers": []
 }
