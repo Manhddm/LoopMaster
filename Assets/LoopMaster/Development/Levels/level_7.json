@@ -21,13 +21,8 @@
       ],
       "Cubes": [
         {
-          "Type": 5,
-          "IsSecret": 1,
-          "GroupKeyId": 0
-        },
-        {
-          "Type": 5,
-          "IsSecret": 1,
+          "Type": 3,
+          "IsSecret": 0,
           "GroupKeyId": 0
         },
         {
@@ -36,7 +31,12 @@
           "GroupKeyId": 0
         },
         {
-          "Type": 3,
+          "Type": 4,
+          "IsSecret": 0,
+          "GroupKeyId": 0
+        },
+        {
+          "Type": 5,
           "IsSecret": 0,
           "GroupKeyId": 0
         }
@@ -63,22 +63,22 @@
       ],
       "Cubes": [
         {
-          "Type": 4,
+          "Type": 5,
           "IsSecret": 1,
           "GroupKeyId": 0
         },
         {
           "Type": 4,
           "IsSecret": 1,
-          "GroupKeyId": 0
-        },
-        {
-          "Type": 2,
-          "IsSecret": 0,
           "GroupKeyId": 0
         },
         {
           "Type": 1,
+          "IsSecret": 0,
+          "GroupKeyId": 0
+        },
+        {
+          "Type": 6,
           "IsSecret": 0,
           "GroupKeyId": 0
         }
@@ -110,17 +110,17 @@
           "GroupKeyId": 0
         },
         {
-          "Type": 6,
+          "Type": 3,
           "IsSecret": 1,
           "GroupKeyId": 0
         },
         {
           "Type": 3,
-          "IsSecret": 0,
+          "IsSecret": 1,
           "GroupKeyId": 0
         },
         {
-          "Type": 2,
+          "Type": 1,
           "IsSecret": 0,
           "GroupKeyId": 0
         }
@@ -147,22 +147,22 @@
       ],
       "Cubes": [
         {
-          "Type": 2,
-          "IsSecret": 0,
-          "GroupKeyId": 0
-        },
-        {
-          "Type": 2,
-          "IsSecret": 0,
-          "GroupKeyId": 0
-        },
-        {
-          "Type": 4,
+          "Type": 5,
           "IsSecret": 0,
           "GroupKeyId": 0
         },
         {
           "Type": 6,
+          "IsSecret": 0,
+          "GroupKeyId": 0
+        },
+        {
+          "Type": 1,
+          "IsSecret": 0,
+          "GroupKeyId": 0
+        },
+        {
+          "Type": 2,
           "IsSecret": 0,
           "GroupKeyId": 0
         }
@@ -189,12 +189,12 @@
       ],
       "Cubes": [
         {
-          "Type": 1,
+          "Type": 4,
           "IsSecret": 0,
           "GroupKeyId": 0
         },
         {
-          "Type": 1,
+          "Type": 6,
           "IsSecret": 0,
           "GroupKeyId": 0
         },
@@ -231,22 +231,22 @@
       ],
       "Cubes": [
         {
-          "Type": 3,
+          "Type": 2,
+          "IsSecret": 0,
+          "GroupKeyId": 0
+        },
+        {
+          "Type": 2,
+          "IsSecret": 0,
+          "GroupKeyId": 0
+        },
+        {
+          "Type": 2,
           "IsSecret": 0,
           "GroupKeyId": 0
         },
         {
           "Type": 3,
-          "IsSecret": 0,
-          "GroupKeyId": 0
-        },
-        {
-          "Type": 6,
-          "IsSecret": 0,
-          "GroupKeyId": 0
-        },
-        {
-          "Type": 5,
           "IsSecret": 0,
           "GroupKeyId": 0
         }
@@ -260,7 +260,7 @@
   ],
   "Paths": [
     {
-      "IsCircle": 0,
+      "IsCircle": 1,
       "ControlPoints": [
         {
           "Position": [
@@ -418,7 +418,116 @@
       ]
     }
   ],
-  "MapData": [],
+  "MapData": [
+    {
+      "Name": "Decor10",
+      "Position": [
+        4.179999828338623,
+        0.0,
+        6.320000171661377
+      ],
+      "Rotation": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "Scale": [
+        0.699999988079071,
+        0.699999988079071,
+        0.699999988079071
+      ]
+    },
+    {
+      "Name": "Decor4",
+      "Position": [
+        0.5699999928474426,
+        0.0,
+        7.690000057220459
+      ],
+      "Rotation": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "Scale": [
+        0.800000011920929,
+        0.800000011920929,
+        0.800000011920929
+      ]
+    },
+    {
+      "Name": "Decor4",
+      "Position": [
+        -3.9800000190734863,
+        0.0,
+        -4.039999961853027
+      ],
+      "Rotation": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "Scale": [
+        0.8337917923927307,
+        0.8337917923927307,
+        0.8337917923927307
+      ]
+    },
+    {
+      "Name": "Decor11",
+      "Position": [
+        3.7799999713897705,
+        0.0,
+        -6.380000114440918
+      ],
+      "Rotation": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "Scale": [
+        0.699999988079071,
+        0.699999988079071,
+        0.699999988079071
+      ]
+    },
+    {
+      "Name": "Decor1",
+      "Position": [
+        -4.130000114440918,
+        0.0,
+        -5.820000171661377
+      ],
+      "Rotation": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "Scale": [
+        0.7068749666213989,
+        0.7068749666213989,
+        0.7068749666213989
+      ]
+    },
+    {
+      "Name": "Decor2",
+      "Position": [
+        -4.519999980926514,
+        0.0,
+        5.320000171661377
+      ],
+      "Rotation": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "Scale": [
+        0.628125011920929,
+        0.628125011920929,
+        0.628125011920929
+      ]
+    }
+  ],
   "Groups": [],
   "Covers": []
 }

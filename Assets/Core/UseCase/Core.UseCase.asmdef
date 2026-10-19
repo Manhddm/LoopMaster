@@ -1,0 +1,12 @@
+{
+  "name": "Core.UseCase",
+  "references": [
+    "Core.Domain",
+    "Core.APIGateway",
+    "Core.Repository",
+    "Core.Utility",
+    "UniTask",
+    "VitalRouter",
+    "VitalRouter.Unity"
+  ]
+}

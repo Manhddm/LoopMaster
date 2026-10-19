@@ -1,6 +1,6 @@
 using System;
 using System.Threading;
-using Core.Shared;
+using Core.Utility;
 using Cysharp.Threading.Tasks;
 using LitMotion;
 using LitMotion.Extensions;

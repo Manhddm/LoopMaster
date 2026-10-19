@@ -52,11 +52,30 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
                 await _transitionService.ShowCampaignScreen(Context.CurrentLevel.Value, Context.CurrentLevelType.Value,
                     0, _puzzleSession.RoadCapacity, playAnimation: false);
             Context.GameplayPresenter = gamePresenter;
-            gamePresenter.BindSession(_puzzleSession);
+            gamePresenter.MaxCapacity.Value = _puzzleSession.RoadCapacity;
+            gamePresenter.BindExtraSlot(
+                () => _puzzleSession.State == PuzzleState.Playing && !_puzzleSession.IsPaused,
+                () => _puzzleSession.Generation,
+                generation =>
+                {
+                    if (!_puzzleSession.TryAddExtraSlots(generation)) return false;
+                    gamePresenter.MaxCapacity.Value = _puzzleSession.RoadCapacity;
+                    return true;
+                });
+            _puzzleSession.StateChanged -= OnSessionStateChanged;
+            _puzzleSession.StateChanged += OnSessionStateChanged;
             _puzzleSession.RoadOccupied.Subscribe(value => gamePresenter.RoadOccupied.Value = value).AddTo(ref _bag);
             await UniTask.WaitWhile(() => _transitionService.IsScreenInTransition);
             await _transitionService.HideLoadingScreen(playAnimation: true);
             StateMachine.Fire(GameCommand.WaitForInput);
+        }
+
+        private void OnSessionStateChanged(PuzzleState state)
+        {
+            if (state != PuzzleState.Playing)
+            {
+                Context.GameplayPresenter?.StopExtraSlot();
+            }
         }
 
         private void BuildMap()
@@ -67,6 +86,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
 
         public void Dispose()
         {
+            if (_puzzleSession != null) _puzzleSession.StateChanged -= OnSessionStateChanged;
             _bag.Dispose();
         }
     }

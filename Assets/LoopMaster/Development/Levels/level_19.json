@@ -2,7 +2,7 @@
   "Version": 4,
   "HardLevel": 0,
   "Size": 10.0,
-  "PathLength": 6,
+  "PathLength": 5,
   "PathSectionDistance": 0.20000000298023224,
   "Boxes": [
     {
@@ -36,7 +36,7 @@
           "GroupKeyId": 0
         },
         {
-          "Type": 4,
+          "Type": 2,
           "IsSecret": 0,
           "GroupKeyId": 0
         }
@@ -147,7 +147,7 @@
           "GroupKeyId": 0
         },
         {
-          "Type": 2,
+          "Type": 4,
           "IsSecret": 1,
           "GroupKeyId": 0
         },
@@ -366,7 +366,7 @@
   ],
   "Paths": [
     {
-      "IsCircle": 0,
+      "IsCircle": 1,
       "ControlPoints": [
         {
           "Position": [
@@ -524,7 +524,44 @@
       ]
     }
   ],
-  "MapData": [],
+  "MapData": [
+    {
+      "Name": "Decor4",
+      "Position": [
+        4.239999771118164,
+        0.0,
+        -7.550000190734863
+      ],
+      "Rotation": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "Scale": [
+        0.7900000214576721,
+        0.7900000214576721,
+        0.7900000214576721
+      ]
+    },
+    {
+      "Name": "Decor10",
+      "Position": [
+        -4.228766918182373,
+        0.0,
+        5.349999904632568
+      ],
+      "Rotation": [
+        -0.0,
+        0.0,
+        0.0
+      ],
+      "Scale": [
+        0.699999988079071,
+        0.699999988079071,
+        0.699999988079071
+      ]
+    }
+  ],
   "Groups": [],
   "Covers": []
 }

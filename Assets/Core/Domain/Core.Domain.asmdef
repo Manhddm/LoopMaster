@@ -1,0 +1,10 @@
+{
+  "name": "Core.Domain",
+  "references": [
+    "Core.Utility",
+    "UniTask",
+    "UniTask.Addressables",
+    "VitalRouter",
+    "Unity.Addressables"
+  ]
+}

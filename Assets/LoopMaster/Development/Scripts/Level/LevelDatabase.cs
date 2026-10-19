@@ -6,6 +6,7 @@ using LoopMaster.Core.Data;
 using UnityEngine;
 using UnityEngine.AddressableAssets;
 #if UNITY_EDITOR
+using Sirenix.OdinInspector;
 using System.Globalization;
 using System.IO;
 using UnityEditor;
@@ -61,6 +62,11 @@ namespace LoopMaster.Scripts.Level
             }
         }
 #if UNITY_EDITOR
+        [Button]
+        private async UniTask<LevelGameData> LoadCheck(int level)
+        {
+            return await GetLevelAsync(level);
+        }
         [ContextMenu("Add Level File")]
         private void AddLevelFile()
         {

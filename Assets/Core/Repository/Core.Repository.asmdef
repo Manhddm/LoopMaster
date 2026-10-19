@@ -1,0 +1,11 @@
+{
+  "name": "Core.Repository",
+  "references": [
+    "Core.Domain",
+    "UniTask",
+    "UniTask.Addressables",
+    "Unity.Addressables",
+    "Unity.ResourceManager",
+    "VContainer"
+  ]
+}

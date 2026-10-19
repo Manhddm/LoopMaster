@@ -1,4 +1,6 @@
 using System;
+using System.Threading;
+using Cysharp.Threading.Tasks;
 using R3;
 using UnityEngine.UI;
 
@@ -42,6 +44,10 @@ namespace Core.Utility
             return source
                 .ThrottleFirst(TimeSpan.FromSeconds(0.5f), UnityTimeProvider.UpdateIgnoreTimeScale)
                 .Subscribe(command, static (x, target) => target.Execute(x));
+        }
+        public static UniTask<T> ToNextValueUniTask<T>(this Observable<T> source, CancellationToken token = default)
+        {
+            return source.AsSystemObservable().ToUniTask(true, token);
         }
     }
 }

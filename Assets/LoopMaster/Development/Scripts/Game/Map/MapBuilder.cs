@@ -206,12 +206,26 @@ namespace LoopMaster.Development.Scripts.Game.Map
         private GameObject GetMapPrefab(string itemName)
         {
             if (mapPrefabs != null)
+            {
                 for (var i = 0; i < mapPrefabs.Count; i++)
                 {
                     var entry = mapPrefabs[i];
-                    if (string.Equals(entry.Name, itemName, StringComparison.Ordinal))
+                    if (string.Equals(entry.Name, itemName, StringComparison.OrdinalIgnoreCase))
                         return entry.Prefab;
                 }
+
+                // Fallback: match with "Blue" suffix or check prefab asset name directly
+                var blueName = itemName + "Blue";
+                for (var i = 0; i < mapPrefabs.Count; i++)
+                {
+                    var entry = mapPrefabs[i];
+                    if (string.Equals(entry.Name, blueName, StringComparison.OrdinalIgnoreCase))
+                        return entry.Prefab;
+                    if (entry.Prefab != null && (string.Equals(entry.Prefab.name, itemName, StringComparison.OrdinalIgnoreCase) ||
+                                                 string.Equals(entry.Prefab.name, blueName, StringComparison.OrdinalIgnoreCase)))
+                        return entry.Prefab;
+                }
+            }
             return null;
         }
 
@@ -230,7 +244,16 @@ namespace LoopMaster.Development.Scripts.Game.Map
                     throw new FormatException($"MapData[{i}] has an invalid name or transform.");
 
                 if (GetMapPrefab(item.Name) == null)
-                    throw new InvalidOperationException($"Assign a map prefab named '{item.Name}' to MapBuilder.");
+                {
+                    // Only Enter and Exit are gameplay-critical portals
+                    if (string.Equals(item.Name, "Enter", StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(item.Name, "Exit", StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new InvalidOperationException($"Assign a map prefab named '{item.Name}' to MapBuilder.");
+                    }
+
+                    Debug.LogWarning($"Optional map item prefab '{item.Name}' is not assigned to MapBuilder and will be skipped.");
+                }
             }
         }
 
@@ -242,7 +265,11 @@ namespace LoopMaster.Development.Scripts.Game.Map
             for (var i = 0; i < items.Count; i++)
             {
                 var item = items[i];
-                var instance = Instantiate(GetMapPrefab(item.Name), generatedRoot, false);
+                var prefab = GetMapPrefab(item.Name);
+                if (prefab == null)
+                    continue;
+
+                var instance = Instantiate(prefab, generatedRoot, false);
                 _builtMapItems.Add(instance);
                 instance.name = item.Name;
                 var itemTransform = instance.transform;

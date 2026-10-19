@@ -2,7 +2,7 @@
   "Version": 4,
   "HardLevel": 0,
   "Size": 9.0,
-  "PathLength": 6,
+  "PathLength": 7,
   "PathSectionDistance": 0.20000000298023224,
   "Boxes": [
     {
@@ -21,7 +21,7 @@
       ],
       "Cubes": [
         {
-          "Type": 4,
+          "Type": 7,
           "IsSecret": 1,
           "GroupKeyId": 0
         },
@@ -68,7 +68,7 @@
           "GroupKeyId": 0
         },
         {
-          "Type": 1,
+          "Type": 5,
           "IsSecret": 1,
           "GroupKeyId": 0
         },
@@ -78,7 +78,7 @@
           "GroupKeyId": 0
         },
         {
-          "Type": 5,
+          "Type": 4,
           "IsSecret": 0,
           "GroupKeyId": 0
         }
@@ -110,7 +110,7 @@
           "GroupKeyId": 0
         },
         {
-          "Type": 5,
+          "Type": 1,
           "IsSecret": 1,
           "GroupKeyId": 0
         },
@@ -125,7 +125,7 @@
           "GroupKeyId": 0
         }
       ],
-      "LockColor": 0,
+      "LockColor": 2,
       "IsEnterOnly": 0,
       "NumLock": 0,
       "LimitedColor": 0,
@@ -147,12 +147,12 @@
       ],
       "Cubes": [
         {
-          "Type": 5,
+          "Type": 2,
           "IsSecret": 1,
           "GroupKeyId": 0
         },
         {
-          "Type": 2,
+          "Type": 5,
           "IsSecret": 1,
           "GroupKeyId": 0
         },
@@ -189,12 +189,12 @@
       ],
       "Cubes": [
         {
-          "Type": 7,
+          "Type": 1,
           "IsSecret": 1,
           "GroupKeyId": 0
         },
         {
-          "Type": 1,
+          "Type": 4,
           "IsSecret": 1,
           "GroupKeyId": 0
         },
@@ -273,22 +273,22 @@
       ],
       "Cubes": [
         {
-          "Type": 6,
-          "IsSecret": 0,
-          "GroupKeyId": 0
-        },
-        {
-          "Type": 6,
-          "IsSecret": 0,
-          "GroupKeyId": 0
-        },
-        {
           "Type": 4,
           "IsSecret": 0,
           "GroupKeyId": 0
         },
         {
-          "Type": 4,
+          "Type": 6,
+          "IsSecret": 0,
+          "GroupKeyId": 0
+        },
+        {
+          "Type": 5,
+          "IsSecret": 0,
+          "GroupKeyId": 0
+        },
+        {
+          "Type": 6,
           "IsSecret": 0,
           "GroupKeyId": 0
         }
@@ -302,7 +302,7 @@
   ],
   "Paths": [
     {
-      "IsCircle": 0,
+      "IsCircle": 1,
       "ControlPoints": [
         {
           "Position": [

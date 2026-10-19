@@ -35,7 +35,7 @@ namespace LoopMaster.Development.Scripts.MapMaker
         [SerializeField] private bool loop = true;
         [SerializeField] private bool rotateAlongPath = true;
         [OnValueChanged("LoadLevelByIndex")] 
-        [SerializeField, Min(1), Range(1, 50)]
+        [SerializeField, Min(1), Range(1, 200)]
         private int levelIndex;
         
         private float _progress;

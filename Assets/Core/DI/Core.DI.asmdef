@@ -1,0 +1,17 @@
+{
+  "name": "Core.DI",
+  "references": [
+    "Core.APIGateway",
+    "Core.Domain",
+    "Core.Presentation",
+    "Core.Repository",
+    "Core.Shared",
+    "Core.UseCase",
+    "Core.Utility",
+    "UniTask",
+    "VContainer",
+    "VitalRouter",
+    "VitalRouter.Unity",
+    "ZBase.UnityScreenNavigator"
+  ]
+}
