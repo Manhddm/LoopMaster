@@ -1,14 +1,18 @@
 using System;
+using System.Collections.Generic;
+using System.Threading;
+using Cysharp.Threading.Tasks;
+using LitMotion;
 using LoopMaster.Core.Actor.Box;
-using LoopMaster.Development.Scripts.Game.Boxs;
+using LoopMaster.Core.Actor.Path;
+using LoopMaster.Core.Data;
 using LoopMaster.Development.Scripts.Game;
+using LoopMaster.Development.Scripts.Game.Boxs;
+using LoopMaster.Development.Scripts.Game.Command;
+using LoopMaster.Development.Scripts.Game.Cubes;
 using LoopMaster.Development.Scripts.Game.Factory.Cube;
 using LoopMaster.Development.Scripts.Game.Factory.Slice;
 using LoopMaster.Development.Scripts.Game.Map;
-using System.Collections.Generic;
-using LoopMaster.Core.Actor.Path;
-using LoopMaster.Core.Data;
-using LoopMaster.Development.Scripts.Game.Command;
 using R3;
 using UnityEngine;
 using VContainer;
@@ -18,6 +22,18 @@ namespace LoopMaster.Core.Domain
 {
     public enum PuzzleState { Empty, Playing, Won, Failed }
     public enum MoveResult { Accepted, NotPlaying, InvalidBox, Blocked, HiddenOrFixed, PathFull }
+
+    public sealed class UndoMoveRecord
+    {
+        public Box SourceBox;
+        public int ColorId;
+        public long EmissionOrder;
+        public int TotalSlicesSent;
+        public int RemainingSlicesAfterSend;
+        public readonly List<(int CubeType, int SliceCount)> EmittedCubes = new();
+        public readonly List<Slice> ActiveSlices = new();
+        public readonly Dictionary<Box, int> CommittedSlicesByTarget = new();
+    }
 
     /// <summary>Điều phối việc chuyển lát giữa các khay và chuyển động trên ray; cấp phát bộ đệm khi tải màn.</summary>
     public sealed class PuzzleSession
@@ -42,6 +58,13 @@ namespace LoopMaster.Core.Domain
         private readonly ISliceFactory _sliceFactory;
         private MapBuilder _layout;
         private bool _checkingCompletion;
+        private UndoMoveRecord _lastUndoRecord;
+        private bool _isWaitingUndoRescue;
+        private float _undoRescueTimer;
+        public const float UndoRescueDuration = 5f;
+
+        public ReactiveProperty<bool> IsWaitingUndoRescue { get; } = new(false);
+        public ReactiveProperty<bool> CanUseUndo { get; } = new(false);
 
         public PuzzleSession(ICubeFactory cubeFactory, ISliceFactory sliceFactory)
         {
@@ -62,6 +85,12 @@ namespace LoopMaster.Core.Domain
             if (Generation != expectedGeneration || State != PuzzleState.Playing || IsPaused)
                 return false;
             RoadCapacity = checked(RoadCapacity + 2 * Slice.PerCube);
+            if (_isWaitingUndoRescue)
+            {
+                _isWaitingUndoRescue = false;
+                IsWaitingUndoRescue.Value = false;
+                _undoRescueTimer = 0f;
+            }
             return true;
         }
 
@@ -87,6 +116,7 @@ namespace LoopMaster.Core.Domain
             if (!box.TrySwapCubes())
                 return false;
 
+            _lastUndoRecord = null;
             CompleteBoxesThatAreReady(box);
             EvaluateWinOrLoss();
             ValidateInvariantsInDevelopmentBuild();
@@ -215,6 +245,32 @@ namespace LoopMaster.Core.Domain
             // Chỉ lấy phần vừa chỗ trống trên đường; phần thừa vẫn nằm lại trong hộp nguồn.
             amount = Math.Min(amount, RoadAvailable);
             if (amount <= 0) return MoveResult.PathFull;
+
+            // Ghi nhận UndoMoveRecord trước khi phát
+            var record = new UndoMoveRecord
+            {
+                SourceBox = source,
+                ColorId = color,
+                EmissionOrder = _emissionOrder + 1,
+                TotalSlicesSent = amount,
+                RemainingSlicesAfterSend = source.StoredSlices - amount,
+            };
+
+            int remainingToEmit = amount;
+            var cubesToRecord = new List<(int CubeType, int SliceCount)>();
+            for (int i = source.Count - 1; i >= 0 && remainingToEmit > 0; i--)
+            {
+                var cube = source.Cubes[i];
+                int take = Math.Min(remainingToEmit, cube.SliceCount);
+                cubesToRecord.Add((cube.Type, take));
+                remainingToEmit -= take;
+            }
+            for (int i = cubesToRecord.Count - 1; i >= 0; i--)
+            {
+                record.EmittedCubes.Add(cubesToRecord[i]);
+            }
+            _lastUndoRecord = record;
+
             // Giữ chỗ trên ray cho cả nhóm ngay khi nhấn. Các lát chưa phát vẫn nằm trong khối nguồn.
             source.PendingEmission = amount;
             source.EmissionOrder = ++_emissionOrder;
@@ -227,6 +283,21 @@ namespace LoopMaster.Core.Domain
         public void Tick(float deltaTime)
         {
             if (IsPaused || deltaTime <= 0 || float.IsNaN(deltaTime) || float.IsInfinity(deltaTime)) return;
+
+            CanUseUndo.Value = CanUndo();
+
+            if (_isWaitingUndoRescue)
+            {
+                _undoRescueTimer -= deltaTime;
+                if (_undoRescueTimer <= 0f)
+                {
+                    _isWaitingUndoRescue = false;
+                    IsWaitingUndoRescue.Value = false;
+                    ChangePuzzleState(PuzzleState.Failed);
+                    return;
+                }
+            }
+
             // Chia frame dài thành các bước nhỏ để không bỏ qua khoảng trống hoặc đảo thứ tự lát.
             while (deltaTime > 0)
             {
@@ -283,6 +354,12 @@ namespace LoopMaster.Core.Domain
                 if (box.TopCube == null || box.TopCube.SliceCount == Slice.PerCube)
                     box.AddReceivingCube(_cubeFactory.Create(slice.Type, _layout));
                 box.CommitSlice();
+                if (_lastUndoRecord != null && _lastUndoRecord.ActiveSlices.Remove(slice))
+                {
+                    if (!_lastUndoRecord.CommittedSlicesByTarget.ContainsKey(box))
+                        _lastUndoRecord.CommittedSlicesByTarget[box] = 0;
+                    _lastUndoRecord.CommittedSlicesByTarget[box]++;
+                }
                 slice.Deactivate();
                 CompleteBoxesThatAreReady(box);
             }
@@ -487,6 +564,10 @@ namespace LoopMaster.Core.Domain
             var slice = _slices[free];
             _sliceFactory.Configure(slice, cube.Type);
             slice.BeginEmission(cube.Type, source, slot);
+            if (_lastUndoRecord != null && _lastUndoRecord.SourceBox == source && _lastUndoRecord.EmissionOrder == source.EmissionOrder)
+            {
+                _lastUndoRecord.ActiveSlices.Add(slice);
+            }
             source.EmissionCooldown = SliceSpacing / PathSpeed;
             var emptiedCube = source.PopSlice();
             if (emptiedCube != null) emptiedCube.ReturnToPool();
@@ -567,32 +648,287 @@ namespace LoopMaster.Core.Domain
 
         private void EvaluateWinOrLoss()
         {
-            if (State != PuzzleState.Playing) return;
-            if (CompletedUnits == TotalUnits) { ChangePuzzleState(PuzzleState.Won); return; }
+            if (State != PuzzleState.Playing && !_isWaitingUndoRescue) return;
+            if (CompletedUnits == TotalUnits)
+            {
+                if (_isWaitingUndoRescue)
+                {
+                    _isWaitingUndoRescue = false;
+                    IsWaitingUndoRescue.Value = false;
+                }
+                ChangePuzzleState(PuzzleState.Won);
+                return;
+            }
             if (HasUnsupportedRules) return;
             // Đợi các lát đang phát/đang nhận xong rồi mới xét kẹt, vì chúng còn có thể mở chỗ.
             for (int i = 0; i < _boxes.Length; i++) if (_boxes[i].IsEmitting) return;
             for (int i = 0; i < _slices.Length; i++)
                 if (_slices[i].Location == SliceLocation.Receiving) return;
-            // Chỉ thua khi sức chứa chung đã đầy và không path nào có thể trả lát về khay.
-            if (RoadOccupied.Value < RoadCapacity || RoadReserved > 0) return;
-            for (int i = 0; i < _slices.Length; i++)
+
+            // Kiểm tra điều kiện kẹt: đường ray đầy và không khay nào nhận được
+            bool isJammed = false;
+            if (RoadOccupied.Value >= RoadCapacity && RoadReserved <= 0)
             {
-                var slice = _slices[i];
-                if (slice.Location != SliceLocation.OnPath) continue;
-                for (int b = 0; b < _boxes.Length; b++)
-                    if (_boxes[b].Path == slice.Path && _boxes[b].CanReceiveColor(slice.ColorId)) return;
+                bool anyCanReceive = false;
+                for (int i = 0; i < _slices.Length; i++)
+                {
+                    var slice = _slices[i];
+                    if (slice.Location != SliceLocation.OnPath) continue;
+                    for (int b = 0; b < _boxes.Length; b++)
+                    {
+                        if (_boxes[b].Path == slice.Path && _boxes[b].CanReceiveColor(slice.ColorId))
+                        {
+                            anyCanReceive = true;
+                            break;
+                        }
+                    }
+                    if (anyCanReceive) break;
+                }
+                if (!anyCanReceive)
+                    isJammed = true;
             }
-            ChangePuzzleState(PuzzleState.Failed);
+
+            if (isJammed)
+            {
+                if (CanUndo())
+                {
+                    if (!_isWaitingUndoRescue)
+                    {
+                        _isWaitingUndoRescue = true;
+                        IsWaitingUndoRescue.Value = true;
+                        _undoRescueTimer = UndoRescueDuration;
+                    }
+                }
+                else
+                {
+                    if (_isWaitingUndoRescue)
+                    {
+                        _isWaitingUndoRescue = false;
+                        IsWaitingUndoRescue.Value = false;
+                    }
+                    ChangePuzzleState(PuzzleState.Failed);
+                }
+            }
+            else
+            {
+                if (_isWaitingUndoRescue)
+                {
+                    _isWaitingUndoRescue = false;
+                    IsWaitingUndoRescue.Value = false;
+                }
+            }
         }
 
         private void ChangePuzzleState(PuzzleState state)
         {
             if (State == state) return;
             State = state;
+            if (state != PuzzleState.Playing)
+            {
+                _isWaitingUndoRescue = false;
+                IsWaitingUndoRescue.Value = false;
+                CanUseUndo.Value = false;
+            }
             StateChanged?.Invoke(state);
             if (state == PuzzleState.Playing || state == PuzzleState.Empty) return;
             WonCommand.Execute(state == PuzzleState.Won);
+        }
+
+        public bool CanUndo()
+        {
+            if (_lastUndoRecord == null || _lastUndoRecord.SourceBox == null)
+                return false;
+
+            if (State != PuzzleState.Playing && !_isWaitingUndoRescue)
+                return false;
+
+            var source = _lastUndoRecord.SourceBox;
+            if (source.IsCompleted || source.IsLocked)
+                return false;
+
+            // Điều kiện: Khay A chưa có màu khác đi vào (chưa nhận thêm lát nào và không có lát đang đặt chỗ)
+            int currentUnemittedFromRecord = source.PendingEmission;
+            int currentBaseSlices = source.StoredSlices - currentUnemittedFromRecord;
+            if (source.ReservedSlices > 0 || currentBaseSlices != _lastUndoRecord.RemainingSlicesAfterSend)
+                return false;
+
+            // Điều kiện: Không có Khay B nào nhận lát của đợt này mà đã đóng nắp (IsCompleted)
+            foreach (var kvp in _lastUndoRecord.CommittedSlicesByTarget)
+            {
+                if (kvp.Key != null && kvp.Key.IsCompleted)
+                    return false;
+            }
+
+            return true;
+        }
+
+        public async UniTask<bool> ExecuteUndoWithAnimationAsync(MapBuilder layout = null, CancellationToken cancellationToken = default)
+        {
+            if (!CanUndo()) return false;
+
+            var record = _lastUndoRecord;
+            _lastUndoRecord = null;
+            CanUseUndo.Value = false;
+
+            if (_isWaitingUndoRescue)
+            {
+                _isWaitingUndoRescue = false;
+                IsWaitingUndoRescue.Value = false;
+                _undoRescueTimer = 0f;
+            }
+
+            var source = record.SourceBox;
+            var emptiedCubes = new List<Cube>();
+
+            // 1. Tạm dừng di chuyển: Hủy số lượng lát đang chờ nhả tại Khay A
+            int cancelledPending = source.CancelPendingEmission();
+            source.Path.Reserved -= cancelledPending;
+            RoadReserved -= cancelledPending;
+
+            // Thu hồi các lát chưa phát còn nằm trong Khay A (nếu có)
+            source.RemoveUnemittedSlices(record.RemainingSlicesAfterSend, emptiedCubes);
+
+            // 2. Chạy hiệu ứng Fade Out / Scale Out (0.2s) cho các Slice trên ray và Cube nhận ở Khay B
+            var fadeOutTasks = new List<UniTask>();
+
+            for (int i = 0; i < record.ActiveSlices.Count; i++)
+            {
+                var slice = record.ActiveSlices[i];
+                if (slice != null && slice.gameObject.activeInHierarchy)
+                {
+                    var tr = slice.CachedTransform;
+                    var task = LMotion.Create(tr.localScale, Vector3.zero, 0.2f)
+                        .WithEase(Ease.InQuad)
+                        .WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
+                        .Bind(tr, static (s, t) => { if (t != null) t.localScale = s; })
+                        .ToUniTask(cancellationToken);
+                    fadeOutTasks.Add(task);
+                }
+            }
+
+            foreach (var kvp in record.CommittedSlicesByTarget)
+            {
+                var targetBox = kvp.Key;
+                if (targetBox != null && targetBox.TopCube != null && targetBox.TopCube.gameObject.activeInHierarchy)
+                {
+                    var tr = targetBox.TopCube.CachedTransform;
+                    var task = LMotion.Create(tr.localScale, Vector3.zero, 0.2f)
+                        .WithEase(Ease.InQuad)
+                        .WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
+                        .Bind(tr, static (s, t) => { if (t != null) t.localScale = s; })
+                        .ToUniTask(cancellationToken);
+                    fadeOutTasks.Add(task);
+                }
+            }
+
+            try
+            {
+                if (fadeOutTasks.Count > 0)
+                {
+                    await UniTask.WhenAll(fadeOutTasks);
+                }
+            }
+            catch (OperationCanceledException) { }
+
+            // 3. Thu hồi Slice về pool, giảm các bộ đếm Road
+            for (int i = 0; i < record.ActiveSlices.Count; i++)
+            {
+                var slice = record.ActiveSlices[i];
+                if (slice == null) continue;
+
+                if (slice.Location == SliceLocation.Emitting)
+                {
+                    source.CancelEmittingSlice();
+                    slice.Path.Reserved--;
+                    RoadReserved--;
+                    slice.Deactivate();
+                }
+                else if (slice.Location == SliceLocation.OnPath)
+                {
+                    slice.Path.Occupied--;
+                    RoadOccupied.Value--;
+                    slice.Deactivate();
+                }
+                else if (slice.Location == SliceLocation.Receiving)
+                {
+                    slice.Target.CancelReservedSlice();
+                    slice.Deactivate();
+                }
+            }
+
+            // Thu hồi committed slices ở các khay đích
+            foreach (var kvp in record.CommittedSlicesByTarget)
+            {
+                var targetBox = kvp.Key;
+                int count = kvp.Value;
+                if (targetBox != null)
+                {
+                    targetBox.RemoveCommittedSlices(count, emptiedCubes);
+                    if (targetBox.TopCube != null)
+                    {
+                        targetBox.TopCube.SetSliceCount(targetBox.TopCube.SliceCount);
+                    }
+                }
+            }
+
+            for (int i = 0; i < emptiedCubes.Count; i++)
+            {
+                emptiedCubes[i].ReturnToPool();
+            }
+            emptiedCubes.Clear();
+
+            if (source.Path.EmittingBox == source && !source.IsEmitting)
+            {
+                source.Path.EmittingBox = null;
+            }
+
+            // 4. Khôi phục Cube tại Khay A và Scale/Fade In (0.25s Ease.OutBack)
+            var restoredCubes = new List<Cube>();
+            var targetLayout = layout != null ? layout : _layout;
+            for (int i = 0; i < record.EmittedCubes.Count; i++)
+            {
+                var (cubeType, sliceCount) = record.EmittedCubes[i];
+                var cube = _cubeFactory.Create(cubeType, targetLayout);
+                source.RestoreCubeFromUndo(cube, sliceCount);
+                restoredCubes.Add(cube);
+            }
+
+            var fadeInTasks = new List<UniTask>();
+            for (int i = 0; i < restoredCubes.Count; i++)
+            {
+                var cube = restoredCubes[i];
+                var tr = cube.CachedTransform;
+                Vector3 targetScale = tr.localScale;
+                tr.localScale = Vector3.zero;
+
+                var task = LMotion.Create(Vector3.zero, targetScale, 0.25f)
+                    .WithEase(Ease.OutBack)
+                    .WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
+                    .Bind(tr, static (s, t) => { if (t != null) t.localScale = s; })
+                    .ToUniTask(cancellationToken);
+                fadeInTasks.Add(task);
+            }
+
+            try
+            {
+                if (fadeInTasks.Count > 0)
+                {
+                    await UniTask.WhenAll(fadeInTasks);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                for (int i = 0; i < restoredCubes.Count; i++)
+                {
+                    var cube = restoredCubes[i];
+                    if (cube != null)
+                        cube.SetSliceCount(cube.SliceCount);
+                }
+            }
+
+            EvaluateWinOrLoss();
+            ValidateInvariantsInDevelopmentBuild();
+            return true;
         }
 
         #endregion
@@ -672,6 +1008,11 @@ namespace LoopMaster.Core.Domain
         public void Clear()
         {
             Generation++;
+            _lastUndoRecord = null;
+            _isWaitingUndoRescue = false;
+            IsWaitingUndoRescue.Value = false;
+            CanUseUndo.Value = false;
+            _undoRescueTimer = 0f;
             foreach (var slice in _slices)
                 if (slice != null) slice.ReturnToPool();
             foreach (var box in _boxes)

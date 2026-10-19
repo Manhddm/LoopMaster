@@ -17,6 +17,7 @@ namespace Core.Presentation.Gameplay
         [SerializeField] private TMP_Text textCapacity;
         [SerializeField] private Image progressBar;
         [SerializeField] private LitMotionAnimation moveOutAnimation;
+        [SerializeField] private Booster.BoosterView undoButton;
         [SerializeField] private Booster.BoosterView extraSlotButton;
         [SerializeField] private Booster.BoosterView swapButton;
         [SerializeField] private Booster.ExtraSlotEffect extraSlotEffect;
@@ -36,6 +37,7 @@ namespace Core.Presentation.Gameplay
                 _maxCapacity = maximum;
                 UpdateCapacity(_currentCapacity);
             }).AddTo(ref _bag);
+            if (undoButton != null) await undoButton.InitializeAsync(state.Undo);
             if (extraSlotButton != null) await extraSlotButton.InitializeAsync(state.ExtraSlot);
             if (swapButton != null) await swapButton.InitializeAsync(state.Swap);
         }

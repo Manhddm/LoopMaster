@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Core.Domain.Booster;
 using Core.Domain.Commands;
 using Core.UseCase.Booster;
@@ -35,6 +36,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
         private readonly List<CubeFinish> _finishViews = new();
         private Cube _feedbackCube;
         private bool _started, _disposed;
+        private bool _isExecutingUndo;
         public PuzzleSession Session => _session;
         public event Action<MoveResult> MoveRejected;
         public ReactiveProperty<int> RoadOccupied { get; } = new ReactiveProperty<int>();
@@ -131,6 +133,8 @@ namespace LoopMaster.Development.Scripts.Game.Map
         }
 
         public void RefreshInputState() => _touch.IsActive = !_disposed &&
+            !_isExecutingUndo &&
+            !_session.IsWaitingUndoRescue.Value &&
             (_machine == null || _machine.State == GameState.Started) &&
             _session.State == PuzzleState.Playing && (!_session.IsPaused || _isSelectingSwap);
 
@@ -199,6 +203,26 @@ namespace LoopMaster.Development.Scripts.Game.Map
             var tr = obj.transform;
             for (int i = 0; i < tr.childCount; i++)
                 SetLayerRecursively(tr.GetChild(i).gameObject, layer);
+        }
+
+        public async UniTask<bool> TryExecuteUndoAsync(CancellationToken cancellationToken = default)
+        {
+            if (_disposed || _isExecutingUndo || !_session.CanUndo())
+                return false;
+
+            _isExecutingUndo = true;
+            RefreshInputState();
+
+            try
+            {
+                await _session.ExecuteUndoWithAnimationAsync(_mapBuilder, cancellationToken);
+                return true;
+            }
+            finally
+            {
+                _isExecutingUndo = false;
+                RefreshInputState();
+            }
         }
 
         public MoveResult TrySend(int boxId)
