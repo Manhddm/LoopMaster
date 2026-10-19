@@ -1544,6 +1544,28 @@ MonoBehaviour:
     Prefab: {fileID: 1709254077376921, guid: 5879c4709d44e6841a3c6355275e324e, type: 3}
   - Name: Exit
     Prefab: {fileID: 1709254077376921, guid: 011dd3edce1dc12498b449da0751cf45, type: 3}
+  - Name: Decor1
+    Prefab: {fileID: 1709254077376921, guid: cab83f88f2bd36c4985d5d4d335eb6e8, type: 3}
+  - Name: Decor2
+    Prefab: {fileID: 1709254077376921, guid: 7f238a6fb14f7e149b74b7a29fcfa86f, type: 3}
+  - Name: Decor3
+    Prefab: {fileID: 1709254077376921, guid: a955a273c9276a94c93dcde21b66049c, type: 3}
+  - Name: Decor4
+    Prefab: {fileID: 1709254077376921, guid: f2f9df7486c13f54fa1d26d95a5d55cd, type: 3}
+  - Name: Decor5
+    Prefab: {fileID: 1709254077376921, guid: 296a3af7c45dfcd4483946e96101b6b1, type: 3}
+  - Name: Decor6
+    Prefab: {fileID: 1709254077376921, guid: 1654cb73bdf690a4faf4b49620527d43, type: 3}
+  - Name: Decor7
+    Prefab: {fileID: 1709254077376921, guid: 21ac69caebd69324fadb92b652f36b0a, type: 3}
+  - Name: Decor8
+    Prefab: {fileID: 1709254077376921, guid: c66f07c23d7b645458ec266f217a202c, type: 3}
+  - Name: Decor9
+    Prefab: {fileID: 1709254077376921, guid: 7eef1871fc89eb549bbe4dbd287dcfd5, type: 3}
+  - Name: Decor10
+    Prefab: {fileID: 1709254077376921, guid: 8b1f5805dcfd65a4fb284bee989584ec, type: 3}
+  - Name: Decor11
+    Prefab: {fileID: 1709254077376921, guid: 5d6f8aed804a0354d9cc627b8f14f3f9, type: 3}
   generatedRoot: {fileID: 0}
 --- !u!114 &322043258
 MonoBehaviour:
