@@ -1,6 +1,7 @@
 using System;
 using LoopMaster.Core.Actor.Path;
 using Unity.Mathematics;
+using UnityEngine;
 using UnityEngine.Splines;
 
 namespace LoopMaster.Development.Scripts.Game.Factory.Path
@@ -23,9 +24,18 @@ namespace LoopMaster.Development.Scripts.Game.Factory.Path
                     throw new FormatException("Path contains an invalid control point.");
             }
 
-            bool closed = path.IsCircle == 1 || path.ControlPoints[0].Position ==  path.ControlPoints[^1].Position;
-            bool repeatedEnd = closed &&
-                (points[0].Position - points[points.Count - 1].Position).sqrMagnitude < 1e-10f;
+            Vector3 p0 = points[0].Position;
+            Vector3 pEnd = points[points.Count - 1].Position;
+            float dx = p0.x - pEnd.x;
+            float dz = p0.z - pEnd.z;
+            float sqrDistXZ = dx * dx + dz * dz;
+            float sqrDist3D = (p0 - pEnd).sqrMagnitude;
+
+            bool closed = path.IsCircle == 1 || path.ControlPoints[0].Position == path.ControlPoints[^1].Position;
+            // Dữ liệu float từ file JSON thường có sai số làm tròn (đặc biệt ở trục Y),
+            // nên nếu đường khép kín có điểm đầu và điểm cuối gần nhau (sqrDist < 0.05 hoặc XZ < 0.01)
+            // thì điểm cuối chắc chắn là điểm lặp lại để đóng vòng.
+            bool repeatedEnd = closed && (sqrDist3D < 0.05f || sqrDistXZ < 0.01f);
             int count = repeatedEnd ? points.Count - 1 : points.Count;
             if (count < 2)
                 throw new FormatException("A path requires at least two distinct control points.");
@@ -36,9 +46,13 @@ namespace LoopMaster.Development.Scripts.Game.Factory.Path
                 var point = points[i];
                 // JSON handles are absolute; Unity tangents are relative to each knot.
                 var incoming = i == 0 && repeatedEnd ? points[points.Count - 1] : point;
-                knots[i] = new BezierKnot(point.Position,
-                    incoming.InTangent - point.Position,
-                    point.OutTangent - point.Position, quaternion.identity);
+                Vector3 position = point.Position;
+                if (i == 0 && repeatedEnd && Mathf.Abs(position.y - incoming.Position.y) < 0.1f)
+                    position.y = incoming.Position.y;
+
+                knots[i] = new BezierKnot(position,
+                    incoming.InTangent - position,
+                    point.OutTangent - position, quaternion.identity);
             }
             // BezierKnot construction uses Broken tangents, preserving both source handles.
             var spline = new Spline(knots, closed);
