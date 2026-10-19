@@ -2766,6 +2766,7 @@ GameObject:
   - component: {fileID: 222450889307774998}
   - component: {fileID: 225007271993718322}
   - component: {fileID: 114133854062310043}
+  - component: {fileID: 114888888888888801}
   m_Layer: 5
   m_Name: CoinHud
   m_TagString: Untagged
@@ -2858,6 +2859,24 @@ MonoBehaviour:
   m_OnClick:
     m_PersistentCalls:
       m_Calls: []
+--- !u!114 &114888888888888801
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1060945828524476}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ebe1ddf78a614176a46d9c3f99ee1c49, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  amountText: {fileID: 114562080017223558}
+  addMoreButton: {fileID: 114133854062310043}
+  icon: {fileID: 114329075794784248}
+  receiveParticle: {fileID: 198545683990359770}
+  sfxPanel: {fileID: 224000342987746139}
+  panelCanvas: {fileID: 0}
 --- !u!1 &1061268324235159
 GameObject:
   m_ObjectHideFlags: 0
@@ -20355,7 +20374,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 0}
+  m_Sprite: {fileID: 21300000, guid: 889db0df8fc92574cb89835d59ce259b, type: 2}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -26499,6 +26518,7 @@ MonoBehaviour:
   levelText: {fileID: 114085134620244786}
   settingsPanel: {fileID: 5533499197656650255}
   closeSettingsButton: {fileID: 5574023001112928237}
+  currencyView: {fileID: 114888888888888801}
 --- !u!225 &571514396891909026
 CanvasGroup:
   m_ObjectHideFlags: 0

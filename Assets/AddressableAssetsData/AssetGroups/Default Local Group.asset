@@ -32,6 +32,11 @@ MonoBehaviour:
     m_ReadOnly: 0
     m_SerializedLabels: []
     FlaggedDuringContentUpdateRestriction: 0
+  - m_GUID: e7b8a9c0d1e2f3a4b5c6d7e8f9a0b1c2
+    m_Address: CurrencyDatabase
+    m_ReadOnly: 0
+    m_SerializedLabels: []
+    FlaggedDuringContentUpdateRestriction: 0
   m_ReadOnly: 0
   m_Settings: {fileID: 11400000, guid: 06011a2e38065ca49af5e0a9f74021cf, type: 2}
   m_SchemaSet:

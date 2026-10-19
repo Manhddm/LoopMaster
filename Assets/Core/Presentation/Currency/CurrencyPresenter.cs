@@ -40,9 +40,12 @@ namespace Core.Presentation.Currency
         protected override async UniTask Initialize(CurrencyViewState state, CurrencyView view)
         {
             MapTo(_commandSubscribable);
-            var currencyDatabase = _currencyRepository.Get();
-            var currency = currencyDatabase.GetByType(_currencyType);
-            state.Icon = currency.Icon;
+            var currencyDatabase = await _currencyRepository.GetAsync();
+            var currency = currencyDatabase != null ? currencyDatabase.GetByType(_currencyType) : null;
+            if (currency != null)
+            {
+                state.Icon = currency.Icon;
+            }
             var currencyModel = await _currencyUseCase.GetModel(_currencyType);
             currencyModel.Value
                      .SubscribeToReactiveProperty(state.Amount)
