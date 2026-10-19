@@ -107,6 +107,67 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
             return cube;
         }
 
+        private static readonly List<Cube> SwapBuffer = new List<Cube>(3);
+
+        public bool CanSwap
+        {
+            get
+            {
+                // Box phải đang rảnh, không bị khóa rule đặc biệt và có từ 2 cube trở lên
+                if (IsLocked ||IsCompleted || IsEmitting || ReservedSlices > 0 || HasUnsupportedRules || Count <= 1)
+                    return false;
+
+                // Không đảo nếu TopCube đang bị lẻ lát (chưa đủ 10 lát) để tránh lệch vị trí đáy
+                if (TopCube != null && TopCube.SliceCount != Slice.PerCube)
+                    return false;
+
+                int firstColor = Cubes[0].ColorId;
+                bool hasDifferentColor = false;
+
+                for (int i = 0; i < Count; i++)
+                {
+                    var cube = Cubes[i];
+                    if (cube.IsFixed || cube.NumLock > 0 || cube.GroupKeyId != 0 || cube.Type > 200)
+                        return false;
+
+                    if (cube.ColorId != firstColor)
+                        hasDifferentColor = true;
+                }
+
+                // Chi tiết 2: Có từ 2 cube trở lên nhưng đồng màu thì bỏ qua
+                return hasDifferentColor;
+            }
+        }
+
+        public bool CanShuffle => CanSwap;
+
+        internal bool TrySwapCubes()
+        {
+            if (!CanSwap) return false;
+
+            // Chia nguyên lấy số lượng bên trên: 4 -> 2, 3 -> 1, 2 -> 1, 6 -> 3
+            int topCount = Count / 2;
+            int splitIndex = Count - topCount;
+
+            SwapBuffer.Clear();
+            for (int i = splitIndex; i < Count; i++)
+                SwapBuffer.Add(Cubes[i]);
+
+            // Đưa cụm bên trên xuống đáy box (index 0), giữ nguyên trạng thái các cube
+            Cubes.RemoveRange(splitIndex, topCount);
+            Cubes.InsertRange(0, SwapBuffer);
+            SwapBuffer.Clear();
+
+            // Cập nhật lại SlotIndex và vị trí 3D cho từng cube
+            for (int i = 0; i < Count; i++)
+                Cubes[i].UpdateSlotAfterSwap(i);
+
+            // Chi tiết 1: Chỉ khi nào đảo Secret lên vị trí TopCube (Count - 1) thì mới mở
+            RevealExposedCube();
+            return true;
+        }
+        
+
         private void RevealExposedCube()
         {
             if (TopCube != null) TopCube.IsSecret.Value = false;
@@ -125,6 +186,96 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
             StoredSlices++;
             ReservedSlices--;
             if (ReservedSlices == 0) ReservedColor = 0;
+        }
+
+        /// <summary>
+        /// Hủy số lượng lát đang chờ phát ra (PendingEmission) khi Undo.
+        /// </summary>
+        internal int CancelPendingEmission()
+        {
+            int cancelled = PendingEmission;
+            PendingEmission = 0;
+            return cancelled;
+        }
+
+        /// <summary>
+        /// Giảm một lát đang ở trạng thái Emitting khi Slice trên ray bị thu hồi bởi Undo.
+        /// </summary>
+        internal void CancelEmittingSlice()
+        {
+            if (EmittingSlices > 0)
+                EmittingSlices--;
+        }
+
+        /// <summary>
+        /// Hủy đặt chỗ (Reserve) cho 1 lát đang bay vào (Receiving) nhưng bị Undo thu hồi.
+        /// </summary>
+        internal void CancelReservedSlice()
+        {
+            if (ReservedSlices > 0)
+            {
+                ReservedSlices--;
+                if (ReservedSlices == 0)
+                    ReservedColor = 0;
+            }
+        }
+
+        /// <summary>
+        /// Thu hồi một số lượng lát đã Commit vào khay đích (Khay B).
+        /// Trả về danh sách các Cube bị rút cạn (SliceCount == 0) để trả về Pool.
+        /// </summary>
+        internal void RemoveCommittedSlices(int slicesToRemove, List<Cube> emptiedCubes)
+        {
+            while (slicesToRemove > 0 && Count > 0)
+            {
+                var top = TopCube;
+                int take = Mathf.Min(slicesToRemove, top.SliceCount);
+                top.SetSliceCount(top.SliceCount - take);
+                StoredSlices -= take;
+                slicesToRemove -= take;
+
+                if (top.SliceCount <= 0)
+                {
+                    Cubes.RemoveAt(Count - 1);
+                    emptiedCubes.Add(top);
+                }
+            }
+            if (ReservedSlices == 0)
+                ReservedColor = 0;
+        }
+
+        /// <summary>
+        /// Thu hồi các lát chưa kịp nhả còn nằm trong Khay A vượt quá RemainingSlicesAfterSend khi Undo.
+        /// </summary>
+        internal void RemoveUnemittedSlices(int remainingSlicesAfterSend, List<Cube> emptiedCubes)
+        {
+            while (StoredSlices > remainingSlicesAfterSend && Count > 0)
+            {
+                var top = TopCube;
+                int excess = StoredSlices - remainingSlicesAfterSend;
+                int take = Mathf.Min(excess, top.SliceCount);
+                top.SetSliceCount(top.SliceCount - take);
+                StoredSlices -= take;
+
+                if (top.SliceCount <= 0)
+                {
+                    Cubes.RemoveAt(Count - 1);
+                    emptiedCubes.Add(top);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Khôi phục lại 1 Cube vào đỉnh Khay A khi Undo.
+        /// Cube bên dưới giữ nguyên trạng thái (không che lại Secret).
+        /// </summary>
+        internal void RestoreCubeFromUndo(Cube cube, int sliceCount)
+        {
+            int slotIndex = Count;
+            Cubes.Add(cube);
+            cube.Attach(this, slotIndex);
+            cube.SetSliceCount(sliceCount);
+            StoredSlices += sliceCount;
         }
 
         internal bool TryComplete()

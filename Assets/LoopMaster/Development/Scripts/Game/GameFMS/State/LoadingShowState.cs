@@ -13,6 +13,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
         [Inject] private TransitionService _transitionService;
         [Inject] private PuzzleSession _puzzleSession;
         [Inject] private MapBuilder _mapBuilder;
+        [Inject] private BoardController _boardController;
         private DisposableBag _bag;
         public LoadingShowState(GameStateMachine machine, GameContext context) : base(machine, context)
         {
@@ -62,6 +63,10 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
                     gamePresenter.MaxCapacity.Value = _puzzleSession.RoadCapacity;
                     return true;
                 });
+            gamePresenter.BindUndo(
+                () => _puzzleSession.CanUndo(),
+                ct => _boardController.TryExecuteUndoAsync(ct)
+            );
             _puzzleSession.StateChanged -= OnSessionStateChanged;
             _puzzleSession.StateChanged += OnSessionStateChanged;
             _puzzleSession.RoadOccupied.Subscribe(value => gamePresenter.RoadOccupied.Value = value).AddTo(ref _bag);

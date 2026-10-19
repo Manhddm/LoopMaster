@@ -1,5 +1,7 @@
 using System;
+using System.Threading;
 using Core.Domain.Booster;
+using Core.Domain.Commands;
 using Core.Domain.Level;
 using Core.UseCase.Booster;
 using Core.UseCase.Level;
@@ -31,9 +33,13 @@ namespace Core.Presentation.Gameplay
         private readonly int _maxCapacity;
         private GameplayScreenState _state;
         private BoosterModel _extraSlot;
+        private BoosterModel _swap;
+        private BoosterModel _undo;
         private Func<bool> _canUseExtraSlot;
         private Func<int> _getGeneration;
         private Func<int, bool> _tryAddExtraSlots;
+        private Func<bool> _canUseUndo;
+        private Func<CancellationToken, UniTask<bool>> _tryExecuteUndoAsync;
         private int _generation;
         private bool _pending;
 
@@ -53,6 +59,7 @@ namespace Core.Presentation.Gameplay
             _state = state;
             state.PauseCommand.Subscribe(x =>
             {
+                if (_publisher != null) _publisher.Publish(new CancelBoosterCommand { Type = BoosterType.Swap });
                 view.CancelExtraSlot();
                 PauseGameCommand.Execute(x);
             }).AddTo(ref _bag);
@@ -68,6 +75,7 @@ namespace Core.Presentation.Gameplay
 
         public async UniTask MoveOut()
         {
+            if (_publisher != null) _publisher.Publish(new CancelBoosterCommand { Type = BoosterType.Swap });
             View.CancelExtraSlot();
             await View.MoveOut();
         }
@@ -79,6 +87,12 @@ namespace Core.Presentation.Gameplay
             _tryAddExtraSlots = tryAddExtraSlots;
         }
 
+        public void BindUndo(Func<bool> canUseUndo, Func<CancellationToken, UniTask<bool>> tryExecuteUndoAsync)
+        {
+            _canUseUndo = canUseUndo;
+            _tryExecuteUndoAsync = tryExecuteUndoAsync;
+        }
+
         public void StopExtraSlot()
         {
             if (View != null) View.CancelExtraSlot();
@@ -87,6 +101,17 @@ namespace Core.Presentation.Gameplay
         private async UniTask ConfigureBoosterView(int currentLevel)
         {
             var boosterDatabase = await _boosterRepository.GetAsync();
+            _undo = await _boosterUseCase.GetBooster(BoosterType.Undo);
+            var undoData = boosterDatabase.GetByType(BoosterType.Undo);
+            _state.Undo.Data = undoData;
+            _state.Undo.BoosterType = BoosterType.Undo;
+            _state.Undo.IsUnlocked.Value = currentLevel >= undoData.LevelUnlock;
+            _undo.Value.Subscribe(amount =>
+            {
+                _state.Undo.Amount.Value = amount;
+            }).AddTo(ref _bag);
+            _state.Undo.UseCommand.Subscribe(_ => UseUndoAsync().Forget()).AddTo(ref _bag);
+
             _extraSlot = await _boosterUseCase.GetBooster(BoosterType.ExtraSlot);
             var data = boosterDatabase.GetByType(BoosterType.ExtraSlot);
             _state.ExtraSlot.Data = data;
@@ -97,7 +122,47 @@ namespace Core.Presentation.Gameplay
                 // Inventory changes immediately; the visual badge changes at 0.13s.
                 if (!_pending) _state.ExtraSlot.Amount.Value = amount;
             }).AddTo(ref _bag);
-            _state.ExtraSlot.UseCommand.Subscribe(_ => UseExtraSlot().Forget(Debug.LogException)).AddTo(ref _bag);
+            _state.ExtraSlot.UseCommand.Subscribe(_ => UseExtraSlot().Forget()).AddTo(ref _bag);
+
+            _swap = await _boosterUseCase.GetBooster(BoosterType.Swap);
+            var swapData = boosterDatabase.GetByType(BoosterType.Swap);
+            _state.Swap.Data = swapData;
+            _state.Swap.BoosterType = BoosterType.Swap;
+            _state.Swap.IsUnlocked.Value = currentLevel >= swapData.LevelUnlock;
+            _swap.Value.Subscribe(amount =>
+            {
+                _state.Swap.Amount.Value = amount;
+            }).AddTo(ref _bag);
+            _state.Swap.UseCommand.Subscribe(_ =>
+            {
+                if (_state.Swap.IsBusy.Value || !_state.Swap.IsUnlocked.Value || _swap.Value.Value <= 0) return;
+                if (_publisher != null) _publisher.Publish(new ToggleBoosterCommand { Type = BoosterType.Swap });
+            }).AddTo(ref _bag);
+        }
+
+        private async UniTaskVoid UseUndoAsync()
+        {
+            if (_state.Undo.IsBusy.Value || !_state.Undo.IsUnlocked.Value || _undo.Value.Value <= 0)
+                return;
+
+            if (_canUseUndo == null || !_canUseUndo() || _tryExecuteUndoAsync == null)
+                return;
+
+            _state.Undo.IsBusy.Value = true;
+            try
+            {
+                bool success = await _tryExecuteUndoAsync(View.GetCancellationTokenOnDestroy());
+                if (success)
+                {
+                    await _boosterUseCase.Spend(_undo, "Gameplay.Undo");
+                    UseBoosterCommand.Execute(BoosterType.Undo);
+                }
+            }
+            finally
+            {
+                if (!IsDisposed)
+                    _state.Undo.IsBusy.Value = false;
+            }
         }
 
         private async UniTask UseExtraSlot()
@@ -154,27 +219,33 @@ namespace Core.Presentation.Gameplay
 
         protected override UniTask WillPopExit(Memory<object> args, GameplayScreenState state, GameplayScreen view)
         {
+            if (_publisher != null) _publisher.Publish(new CancelBoosterCommand { Type = BoosterType.Swap });
             view.CancelExtraSlot();
             return UniTask.CompletedTask;
         }
 
         protected override UniTask WillPushExit(Memory<object> args, GameplayScreenState state, GameplayScreen view)
         {
+            if (_publisher != null) _publisher.Publish(new CancelBoosterCommand { Type = BoosterType.Swap });
             view.CancelExtraSlot();
             return UniTask.CompletedTask;
         }
 
         protected override void Dispose(GameplayScreenState state, GameplayScreen view)
         {
+            if (_publisher != null) _publisher.Publish(new CancelBoosterCommand { Type = BoosterType.Swap });
             _canUseExtraSlot = null;
             _getGeneration = null;
             _tryAddExtraSlots = null;
+            _canUseUndo = null;
+            _tryExecuteUndoAsync = null;
             _bag.Dispose();
         }
 
         public override void Dispose()
         {
             if (IsDisposed) return;
+            if (_publisher != null) _publisher.Publish(new CancelBoosterCommand { Type = BoosterType.Swap });
             if (View != null) View.CancelExtraSlot();
             base.Dispose();
         }

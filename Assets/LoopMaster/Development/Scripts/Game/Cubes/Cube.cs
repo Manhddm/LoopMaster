@@ -76,6 +76,14 @@ namespace LoopMaster.Development.Scripts.Game.Cubes
             if (_layout != null && Box != null)
                 CachedTransform.SetPositionAndRotation(_layout.GetFilledCubeWorldPosition(Box, this), Box.transform.rotation);
         }
+
+        internal void UpdateSlotAfterSwap(int newSlotIndex)
+        {
+            SlotIndex = newSlotIndex;
+            RefreshPose();
+        }
+
+        internal void UpdateSlotAfterShuffle(int newSlotIndex) => UpdateSlotAfterSwap(newSlotIndex);
         public Material Material 
         {
             get => meshRenderer.sharedMaterial;
@@ -117,6 +125,12 @@ namespace LoopMaster.Development.Scripts.Game.Cubes
             _secretSprite = secretSprite;
             IsSecret.Value = secret;
             RefreshVisual(secret);
+        }
+        public void UpdateSlotAfterShuffle(int newSlotIndex, bool updateImmediatePose = true)
+        {
+            SlotIndex = newSlotIndex;
+            if (updateImmediatePose)
+                RefreshPose();
         }
 
         private void RefreshVisual(bool secret)
