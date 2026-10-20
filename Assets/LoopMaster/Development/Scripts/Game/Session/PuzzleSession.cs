@@ -44,9 +44,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
         public PathLane GetLane(PathRuntime path) => _road.GetLane(path);
         public PathLane GetLane(int index) => _road.GetLane(index);
         public ReadOnlySpan<PathLane> Lanes => _road.Lanes;
-        private float[] _pathTravel = Array.Empty<float>();
-        private float[] _leaderGap = Array.Empty<float>();
-        private int[] _leaders = Array.Empty<int>();
+        private readonly PathTrafficSystem _traffic = new();
         [Inject] private readonly ICommandPublisher _publisher;
         private readonly ICubeFactory _cubeFactory;
         private readonly ISliceFactory _sliceFactory;
@@ -171,9 +169,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
             _isBound = true;
             _layout = layout;
             _slices = new Slice[totalSlices];
-            _pathTravel = new float[totalSlices];
-            _leaderGap = new float[totalSlices];
-            _leaders = new int[totalSlices];
+            _traffic.Initialize(totalSlices);
             _boxes = new Box[boxes.Count];
             // Nhận quyền sở hữu trước khi làm nóng pool; nếu lỗi, Clear vẫn trả được mọi khối đã tạo.
             for (int i = 0; i < _boxes.Length; i++) _boxes[i] = boxes[i];
@@ -312,7 +308,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
         {
             SelectEmittingBoxForEachPath();
             CommitFinishedReceivingSlices(deltaTime);
-            CalculateAllowedSliceTravel(deltaTime * PathSpeed);
+            _traffic.CalculateAllowedSliceTravel(_slices, _road, deltaTime * PathSpeed);
             MoveSlicesAlongPathOrBeginReceiving();
             FinishSlicesEnteringPath(deltaTime);
             StartNextSliceEmissionOnEachPath(deltaTime);
@@ -346,7 +342,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
                 var slice = _slices[i];
                 if (slice.Location != SliceLocation.OnPath) continue;
                 var path = slice.Path;
-                float travel = _pathTravel[i];
+                float travel = _traffic.GetSliceAllowedTravel(i);
                 var receiver = FindNearestBoxThatCanReceiveColor(slice.Path, slice.Distance, slice.ColorId,
                     travel);
                 if (receiver != null) BeginReceivingSlice(slice, receiver);
@@ -359,62 +355,6 @@ namespace LoopMaster.Development.Scripts.Game.Session
                     slice.Distance = path.Wrap(slice.Distance + travel);
                     slice.Travelled += travel;
                 }
-            }
-        }
-
-        private float LimitSliceTravelAtEmissionGate(Slice slice, float travel)
-        {
-            // Khi có khay đang phát lát, giữ các lát khác trước miệng phát một khoảng SliceSpacing.
-            var path = slice.Path;
-            var lane = GetLane(path);
-            if (lane == null || lane.EmittingBox == null) return travel;
-            var source = lane.EmittingBox;
-            float toPort = path.Wrap(source.PortDistance - slice.Distance);
-            // Lát đã đi qua cổng lúc cổng đóng vẫn được tiếp tục chạy.
-            if (toPort <= DistanceTolerance || slice.GatePassOrder == source.EmissionOrder) return travel;
-            return Math.Min(travel, Math.Max(0, toPort - SliceSpacing*3));
-        }
-
-        private void CalculateAllowedSliceTravel(float travel)
-        {
-            // _leaders[i] là lát gần nhất phía trước lát i trên cùng ray, kể cả khi qua điểm nối vòng.
-            // _pathTravel[i] bắt đầu từ tốc độ thường rồi bị giới hạn bởi cổng và khoảng cách tới leader.
-            int count = 0;
-            for (int i = 0; i < _slices.Length; i++)
-            {
-                var slice = _slices[i];
-                _leaders[i] = -1;
-                if (slice.Location != SliceLocation.OnPath) { _pathTravel[i] = 0; continue; }
-                count++;
-                var path = slice.Path;
-                _pathTravel[i] = LimitSliceTravelAtEmissionGate(slice, travel);
-                float gap = path.Length;
-                for (int j = 0; j < _slices.Length; j++)
-                {
-                    var leader = _slices[j];
-                    if (j == i || leader.Location != SliceLocation.OnPath || leader.Path != slice.Path) continue;
-                    float candidate = path.Wrap(leader.Distance - slice.Distance);
-                    if (candidate <= DistanceTolerance && j > i) continue;
-                    if (candidate >= gap) continue;
-                    gap = candidate;
-                    _leaders[i] = j;
-                }
-                _leaderGap[i] = Math.Max(0, gap - SliceSpacing);
-            }
-            // Truyền giới hạn tốc độ từ lát phía trước về các lát phía sau, không phụ thuộc ID.
-            for (int pass = 0; pass < count; pass++)
-            {
-                bool changed = false;
-                for (int i = 0; i < _slices.Length; i++)
-                {
-                    int leader = _leaders[i];
-                    if (leader < 0) continue;
-                    float allowed = _leaderGap[i] + _pathTravel[leader];
-                    if (allowed >= _pathTravel[i]) continue;
-                    _pathTravel[i] = allowed;
-                    changed = true;
-                }
-                if (!changed) break;
             }
         }
 
@@ -502,7 +442,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
                 if (slice.Path != source.Path) continue;
                 float position;
                 if (slice.Location == SliceLocation.OnPath)
-                    position = slice.Distance + LimitSliceTravelAtEmissionGate(slice, PathSpeed * EmissionDuration);
+                    position = slice.Distance + _traffic.LimitSliceTravelAtEmissionGate(slice, PathSpeed * EmissionDuration, _road);
                 else if (slice.Location == SliceLocation.Emitting)
                     position = slice.Distance + PathSpeed * slice.EmissionTime;
                 else continue;
@@ -745,9 +685,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
             _emissionOrder = 0;
             _slices = Array.Empty<Slice>();
             _paths = Array.Empty<PathRuntime>();
-            _pathTravel = Array.Empty<float>();
-            _leaderGap = Array.Empty<float>();
-            _leaders = Array.Empty<int>();
+            _traffic.Reset();
             TotalUnits = CompletedUnits = CompletedBoxes = 0;
             HasUnsupportedRules = false;
             _isBound = false;
