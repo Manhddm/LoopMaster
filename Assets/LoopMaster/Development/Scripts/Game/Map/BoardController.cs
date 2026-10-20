@@ -126,28 +126,33 @@ namespace LoopMaster.Development.Scripts.Game.Map
             if (_disposed) return;
             if (_feedbackCube != null && !_feedbackCube.AdvanceRejectedFeedback(Time.unscaledDeltaTime))
                 _feedbackCube = null;
-            if (_machine == null || _machine.State == GameState.Started) _session.Tick(Time.deltaTime);
+            if ((_machine == null || _machine.State == GameState.Started) && !_isSelectingSwap) _session.Tick(Time.deltaTime);
             // This only evaluates moving actor poses. No state copies, ID mapping or list rebuilding.
             foreach (var slice in _session.Slices) slice.UpdatePose(_mapBuilder);
             RefreshInputState();
         }
 
+        public bool CanUseBooster => !_disposed && !_isSelectingSwap && !_isExecutingUndo &&
+            !_session.IsWaitingUndoRescue.Value &&
+            (_machine == null || _machine.State == GameState.Started) &&
+            _session.State.CurrentValue == PuzzleState.Playing;
+
         public void RefreshInputState() => _touch.IsActive = !_disposed &&
             !_isExecutingUndo &&
             !_session.IsWaitingUndoRescue.Value &&
             (_machine == null || _machine.State == GameState.Started) &&
-            _session.State == PuzzleState.Playing && (!_session.IsPaused || _isSelectingSwap);
+            _session.State.CurrentValue == PuzzleState.Playing;
 
         public bool BeginSwapSelection(Action<Boxs.Box> onBoxSelected = null)
         {
-            if (_disposed || _session.State != PuzzleState.Playing || _session.IsPaused || !_session.HasAnySwapableBox())
+            if (_disposed || _session.State.CurrentValue != PuzzleState.Playing || !_session.HasAnySwapableBox())
                 return false;
 
             _isSelectingSwap = true;
             _onSwapBoxSelected = onBoxSelected;
 
             // Chi tiết 3: Dừng toàn bộ Slice trên đường ray
-            _session.IsPaused = true;
+
 
             // Bật tấm chắn mờ 3D (fade mượt) và TopCamera (Overlay Highlight)
             _mapBuilder.FadeDimmer(true);
@@ -173,9 +178,9 @@ namespace LoopMaster.Development.Scripts.Game.Map
 
             SetSwapHighlightLayers(false);
 
-            // Cho phép các Slice chạy tiếp nếu game vẫn đang ở StartedState
-            if (_machine == null || _machine.State == GameState.Started)
-                _session.IsPaused = false;
+
+
+
 
             RefreshInputState();
         }
@@ -333,7 +338,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
                 }
                 else
                 {
-                    if (_session.State != PuzzleState.Playing || _session.IsPaused || !_session.HasAnySwapableBox())
+                    if (_session.State.CurrentValue != PuzzleState.Playing || !_session.HasAnySwapableBox())
                         return;
                     BeginSwapSelection();
                 }

@@ -31,7 +31,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
         private void OnEntry()
         {
             _transitionService.CloseAllPopup();
-            _puzzleSession.IsPaused = true;
+
         }
 
         private async UniTask OnActivateAsync()
@@ -55,7 +55,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
             Context.GameplayPresenter = gamePresenter;
             gamePresenter.MaxCapacity.Value = _puzzleSession.RoadCapacity;
             gamePresenter.BindExtraSlot(
-                () => _puzzleSession.State == PuzzleState.Playing && !_puzzleSession.IsPaused,
+                () => _boardController.CanUseBooster,
                 () => _puzzleSession.Generation,
                 generation =>
                 {
@@ -67,8 +67,8 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
                 () => _puzzleSession.CanUndo(),
                 ct => _boardController.TryExecuteUndoAsync(ct)
             );
-            _puzzleSession.StateChanged -= OnSessionStateChanged;
-            _puzzleSession.StateChanged += OnSessionStateChanged;
+
+            _puzzleSession.State.Subscribe(OnSessionStateChanged).AddTo(ref _bag);
             _puzzleSession.RoadOccupied.Subscribe(value => gamePresenter.RoadOccupied.Value = value).AddTo(ref _bag);
             await UniTask.WaitWhile(() => _transitionService.IsScreenInTransition);
             await _transitionService.HideLoadingScreen(playAnimation: true);
@@ -91,7 +91,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
 
         public void Dispose()
         {
-            if (_puzzleSession != null) _puzzleSession.StateChanged -= OnSessionStateChanged;
+
             _bag.Dispose();
         }
     }

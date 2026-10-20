@@ -20,7 +20,7 @@ using VitalRouter;
 
 namespace LoopMaster.Core.Domain
 {
-    public enum PuzzleState { Empty, Playing, Won, Failed }
+    public enum PuzzleState { Playing, Won, Failed }
     public enum MoveResult { Accepted, NotPlaying, InvalidBox, Blocked, HiddenOrFixed, PathFull }
 
     public sealed class UndoMoveRecord
@@ -79,15 +79,18 @@ namespace LoopMaster.Core.Domain
         public ReactiveProperty<bool> IsWaitingUndoRescue { get; } = new(false);
         public ReactiveProperty<bool> CanUseUndo { get; } = new(false);
 
-        public PuzzleSession(ICubeFactory cubeFactory, ISliceFactory sliceFactory)
+        public PuzzleSession(ICubeFactory cubeFactory, ISliceFactory sliceFactory, ICommandPublisher publisher = null)
         {
             _cubeFactory = cubeFactory;
             _sliceFactory = sliceFactory;
+            _publisher = publisher;
         }
         public ReadOnlySpan<Slice> Slices => _slices;
         public ReadOnlySpan<Box> Boxes => _boxes;
         public ReadOnlySpan<PathRuntime> Paths => _paths;
-        public PuzzleState State { get; private set; }
+        private readonly ReactiveProperty<PuzzleState> _state = new(PuzzleState.Playing);
+        public ReadOnlyReactiveProperty<PuzzleState> State => _state;
+        private bool _isBound;
         // Sức chứa chung của toàn level; đọc các bộ đếm O(1), không cấp phát.
         public int RoadCapacity { get; set; }
         public int Generation { get; private set; }
@@ -95,7 +98,7 @@ namespace LoopMaster.Core.Domain
         // Capacity is measured in slices; the HUD displays whole cube slots.
         public bool TryAddExtraSlots(int expectedGeneration)
         {
-            if (Generation != expectedGeneration || State != PuzzleState.Playing || IsPaused)
+            if (Generation != expectedGeneration || State.CurrentValue != PuzzleState.Playing)
                 return false;
             RoadCapacity = checked(RoadCapacity + 2 * Slice.PerCube);
             if (_isWaitingUndoRescue)
@@ -109,7 +112,7 @@ namespace LoopMaster.Core.Domain
 
         public bool HasAnySwapableBox()
         {
-            if (State != PuzzleState.Playing) return false;
+            if (State.CurrentValue != PuzzleState.Playing) return false;
             for (int i = 0; i < _boxes.Length; i++)
             {
                 if (_boxes[i] != null && _boxes[i].CanSwap)
@@ -122,7 +125,7 @@ namespace LoopMaster.Core.Domain
 
         public bool TrySwapBox(Box box, int expectedGeneration)
         {
-            if (Generation != expectedGeneration || State != PuzzleState.Playing)
+            if (Generation != expectedGeneration || State.CurrentValue != PuzzleState.Playing)
                 return false;
             if (box == null || (uint)box.Id >= (uint)_boxes.Length || _boxes[box.Id] != box)
                 return false;
@@ -146,9 +149,9 @@ namespace LoopMaster.Core.Domain
         public int CompletedUnits { get; private set; }
         public int CompletedBoxes { get; private set; }
         public bool HasUnsupportedRules { get; private set; }
-        public bool IsPaused { get; set; }
-        public event Action<PuzzleState> StateChanged;
-        public ReactiveCommand<bool> WonCommand { get; } = new ReactiveCommand<bool>();
+
+
+
 
         #endregion
 
@@ -189,7 +192,8 @@ namespace LoopMaster.Core.Domain
                 totalSlots = checked(totalSlots + GetBoxCapacityInCubes(data.BoxType));
             }
             int totalSlices = checked(totalCubes * Slice.PerCube);
-            if (State != PuzzleState.Empty) throw new InvalidOperationException("Clear the previous session before binding a new map.");
+            if (_isBound) throw new InvalidOperationException("Clear the previous session before binding a new map.");
+            _isBound = true;
             _layout = layout;
             _slices = new Slice[totalSlices];
             _pathTravel = new float[totalSlices];
@@ -228,7 +232,7 @@ namespace LoopMaster.Core.Domain
             TotalUnits = _slices.Length;
             CompletedUnits = CompletedBoxes = 0;
             HasUnsupportedRules = unsupported;
-            IsPaused = false;
+
             ChangePuzzleState(PuzzleState.Playing);
             for (int i = 0; i < _boxes.Length; i++) CompleteBoxesThatAreReady(_boxes[i]);
             EvaluateWinOrLoss();
@@ -239,14 +243,14 @@ namespace LoopMaster.Core.Domain
 
         public MoveResult TrySend(int boxId)
         {
-            if (State != PuzzleState.Playing || IsPaused) return MoveResult.NotPlaying;
+            if (State.CurrentValue != PuzzleState.Playing) return MoveResult.NotPlaying;
             if ((uint)boxId >= (uint)_boxes.Length) return MoveResult.InvalidBox;
             return TrySend(_boxes[boxId]);
         }
 
         public MoveResult TrySend(Box source)
         {
-            if (State != PuzzleState.Playing || IsPaused) return MoveResult.NotPlaying;
+            if (State.CurrentValue != PuzzleState.Playing) return MoveResult.NotPlaying;
             if (source == null || (uint)source.Id >= (uint)_boxes.Length || _boxes[source.Id] != source)
                 return MoveResult.InvalidBox;
             if (!source.CanSend) return MoveResult.Blocked;
@@ -297,7 +301,7 @@ namespace LoopMaster.Core.Domain
 
         public void Tick(float deltaTime)
         {
-            if (IsPaused || deltaTime <= 0 || float.IsNaN(deltaTime) || float.IsInfinity(deltaTime)) return;
+            if (deltaTime <= 0 || float.IsNaN(deltaTime) || float.IsInfinity(deltaTime)) return;
 
             // Cập nhật trạng thái CanUseUndo theo thời gian thực khi lát/khối đang di chuyển
             CanUseUndo.Value = CanUndo();
@@ -329,7 +333,7 @@ namespace LoopMaster.Core.Domain
             if (colorId <= 0) return;
             UnlockBoxesWithColor(colorId);
             CompleteBoxesThatAreReady(null);
-            if (State == PuzzleState.Playing) EvaluateWinOrLoss();
+            if (State.CurrentValue == PuzzleState.Playing) EvaluateWinOrLoss();
         }
 
         private void UnlockBoxesWithColor(int colorId)
@@ -657,14 +661,14 @@ namespace LoopMaster.Core.Domain
             box.ReleaseCubes();
             UnlockBoxesWithColor(box.CompletedColor);
             // Lỗi hiệu ứng không được đảo ngược tiến độ hoặc thao tác mở khóa.
-            try { _publisher.Publish(command); }
+            if (_publisher != null) try { _publisher.Publish(command); }
             catch (Exception error) { Debug.LogException(error); }
             return true;
         }
 
         private void EvaluateWinOrLoss()
         {
-            if (State != PuzzleState.Playing && !_isWaitingUndoRescue) return;
+            if (State.CurrentValue != PuzzleState.Playing && !_isWaitingUndoRescue) return;
             if (CompletedUnits == TotalUnits)
             {
                 if (_isWaitingUndoRescue)
@@ -737,17 +741,17 @@ namespace LoopMaster.Core.Domain
 
         private void ChangePuzzleState(PuzzleState state)
         {
-            if (State == state) return;
-            State = state;
+            if (_state.Value == state) return;
+            _state.Value = state;
             if (state != PuzzleState.Playing)
             {
                 _isWaitingUndoRescue = false;
                 IsWaitingUndoRescue.Value = false;
                 CanUseUndo.Value = false;
             }
-            StateChanged?.Invoke(state);
-            if (state == PuzzleState.Playing || state == PuzzleState.Empty) return;
-            WonCommand.Execute(state == PuzzleState.Won);
+
+
+
         }
 
         public bool CanUndo()
@@ -755,7 +759,7 @@ namespace LoopMaster.Core.Domain
             if (_lastUndoRecord == null || _lastUndoRecord.SourceBox == null)
                 return false;
 
-            if (State != PuzzleState.Playing && !_isWaitingUndoRescue)
+            if (State.CurrentValue != PuzzleState.Playing && !_isWaitingUndoRescue)
                 return false;
 
             var source = _lastUndoRecord.SourceBox;
@@ -1048,8 +1052,9 @@ namespace LoopMaster.Core.Domain
             _leaders = Array.Empty<int>();
             TotalUnits = CompletedUnits = CompletedBoxes = 0;
             RoadCapacity = RoadOccupied.Value = RoadReserved = 0;
-            HasUnsupportedRules = IsPaused = false;
-            ChangePuzzleState(PuzzleState.Empty);
+            HasUnsupportedRules = false;
+            _isBound = false;
+            ChangePuzzleState(PuzzleState.Playing);
         }
 
         #endregion
