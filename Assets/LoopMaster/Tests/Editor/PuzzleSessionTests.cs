@@ -1,3 +1,4 @@
+using LoopMaster.Development.Scripts.Game.Session;
 using System;
 using System.Collections.Generic;
 using NUnit.Framework;
@@ -189,7 +190,7 @@ namespace LoopMaster.Tests.Editor
             Assert.AreEqual(MoveResult.Accepted, _session.TrySend(0));
             Assert.AreEqual(MoveResult.Accepted, _session.TrySend(1));
 
-            Assert.AreEqual(box0, path.EmittingBox);
+            Assert.AreEqual(box0, _session.GetLane(path).EmittingBox);
             Assert.Greater(box1.EmissionOrder, box0.EmissionOrder);
 
             StepSimulationUntil(() => box0.PendingEmission == 0 && !box0.IsEmitting);

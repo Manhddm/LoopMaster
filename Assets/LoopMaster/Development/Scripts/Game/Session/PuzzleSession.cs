@@ -18,7 +18,7 @@ using UnityEngine;
 using VContainer;
 using VitalRouter;
 
-namespace LoopMaster.Core.Domain
+namespace LoopMaster.Development.Scripts.Game.Session
 {
     public enum PuzzleState { Playing, Won, Failed }
     public enum MoveResult { Accepted, NotPlaying, InvalidBox, Blocked, HiddenOrFixed, PathFull }
@@ -62,6 +62,15 @@ namespace LoopMaster.Core.Domain
         private Slice[] _slices = Array.Empty<Slice>();
         private Box[] _boxes = Array.Empty<Box>();
         private PathRuntime[] _paths = Array.Empty<PathRuntime>();
+        private PathLane[] _lanes = Array.Empty<PathLane>();
+        private readonly Dictionary<PathRuntime, PathLane> _laneByPath = new();
+
+        public PathLane GetLane(PathRuntime path)
+        {
+            if (path != null && _laneByPath.TryGetValue(path, out var lane))
+                return lane;
+            return null;
+        }
         private float[] _pathTravel = Array.Empty<float>();
         private float[] _leaderGap = Array.Empty<float>();
         private int[] _leaders = Array.Empty<int>();
@@ -203,6 +212,14 @@ namespace LoopMaster.Core.Domain
             // Nhận quyền sở hữu trước khi làm nóng pool; nếu lỗi, Clear vẫn trả được mọi khối đã tạo.
             for (int i = 0; i < _boxes.Length; i++) _boxes[i] = boxes[i];
             _paths = paths;
+            _lanes = new PathLane[paths.Length];
+            _laneByPath.Clear();
+            for (int i = 0; i < paths.Length; i++)
+            {
+                var lane = new PathLane(paths[i]);
+                _lanes[i] = lane;
+                _laneByPath[paths[i]] = lane;
+            }
             _cubeFactory.Prewarm(Math.Max(0, Math.Min(totalSlices, totalSlots) - totalCubes));
             _sliceFactory.Prewarm(totalSlices);
             bool unsupported = groupBlocked;
@@ -224,7 +241,7 @@ namespace LoopMaster.Core.Domain
                 if (layout != null) slice.CachedTransform.SetParent(layout.GeneratedRoot, false);
                 slice.Deactivate();
             }
-            foreach (var path in paths) path.Reset();
+            for (int i = 0; i < _lanes.Length; i++) _lanes[i].Reset();
             RoadCapacity = roadCapacity;
             Generation++;
             RoadOccupied.Value = RoadReserved = 0;
@@ -259,6 +276,7 @@ namespace LoopMaster.Core.Domain
             var destination = FindNearestBoxThatCanReceiveColor(source.Path, source.PortDistance, color, float.MaxValue);
             int amount = destination != null ? Math.Min(groupSlices, destination.AvailableSlices) : groupSlices;
             var path = source.Path;
+            var lane = GetLane(path);
             // Chỉ lấy phần vừa chỗ trống trên đường; phần thừa vẫn nằm lại trong hộp nguồn.
             amount = Math.Min(amount, RoadAvailable);
             if (amount <= 0) return MoveResult.PathFull;
@@ -294,7 +312,7 @@ namespace LoopMaster.Core.Domain
             source.PendingEmission = amount;
             source.EmissionOrder = ++_emissionOrder;
             source.EmissionCooldown = 0;
-            path.Reserved += amount;
+            if (lane != null) lane.Reserved += amount;
             RoadReserved += amount;
             return MoveResult.Accepted;
         }
@@ -399,8 +417,9 @@ namespace LoopMaster.Core.Domain
                 if (receiver != null) BeginReceivingSlice(slice, receiver);
                 else
                 {
-                    if (slice.GatePassOrder != 0 && path.EmittingBox != null &&
-                        path.Wrap(path.EmittingBox.PortDistance - slice.Distance) <= travel)
+                    var lane = GetLane(path);
+                    if (slice.GatePassOrder != 0 && lane?.EmittingBox != null &&
+                        path.Wrap(lane.EmittingBox.PortDistance - slice.Distance) <= travel)
                         slice.GatePassOrder = 0;
                     slice.Distance = path.Wrap(slice.Distance + travel);
                     slice.Travelled += travel;
@@ -412,8 +431,9 @@ namespace LoopMaster.Core.Domain
         {
             // Khi có khay đang phát lát, giữ các lát khác trước miệng phát một khoảng SliceSpacing.
             var path = slice.Path;
-            if (path.EmittingBox == null) return travel;
-            var source = path.EmittingBox;
+            var lane = GetLane(path);
+            if (lane == null || lane.EmittingBox == null) return travel;
+            var source = lane.EmittingBox;
             float toPort = path.Wrap(source.PortDistance - slice.Distance);
             // Lát đã đi qua cổng lúc cổng đóng vẫn được tiếp tục chạy.
             if (toPort <= DistanceTolerance || slice.GatePassOrder == source.EmissionOrder) return travel;
@@ -480,8 +500,12 @@ namespace LoopMaster.Core.Domain
                 if (!HasSpaceForLandingSlice(slice)) { slice.EmissionTime = EmissionDuration; continue; }
                 var path = slice.Path;
                 var source = slice.Source;
-                path.Reserved--;
-                path.Occupied++;
+                var lane = GetLane(path);
+                if (lane != null)
+                {
+                    lane.Reserved--;
+                    lane.Occupied++;
+                }
                 RoadReserved--;
                 RoadOccupied.Value++;
                 source.EmittingSlices--;
@@ -495,24 +519,25 @@ namespace LoopMaster.Core.Domain
         private void SelectEmittingBoxForEachPath()
         {
             // Mỗi ray chỉ có một khay được phát lát tại một thời điểm; chọn theo thứ tự nhấn.
-            for (int p = 0; p < _paths.Length; p++)
+            for (int p = 0; p < _lanes.Length; p++)
             {
-                var path = _paths[p];
-                if (path.EmittingBox != null && !path.EmittingBox.IsEmitting)
-                    path.EmittingBox = null;
-                if (path.EmittingBox == null)
+                var lane = _lanes[p];
+                var path = lane.Path;
+                if (lane.EmittingBox != null && !lane.EmittingBox.IsEmitting)
+                    lane.EmittingBox = null;
+                if (lane.EmittingBox == null)
                 {
                     long order = long.MaxValue;
                     for (int b = 0; b < _boxes.Length; b++)
                     {
                         var box = _boxes[b];
                         if (box.Path != path || box.PendingEmission == 0 || box.EmissionOrder >= order) continue;
-                        path.EmittingBox = box;
+                        lane.EmittingBox = box;
                         order = box.EmissionOrder;
                     }
-                    if (path.EmittingBox != null)
+                    if (lane.EmittingBox != null)
                     {
-                        var source = path.EmittingBox;
+                        var source = lane.EmittingBox;
                         for (int i = 0; i < _slices.Length; i++)
                         {
                             var slice = _slices[i];
@@ -528,11 +553,11 @@ namespace LoopMaster.Core.Domain
         private void StartNextSliceEmissionOnEachPath(float deltaTime)
         {
             // Chỉ phát lát tiếp theo khi hết cooldown và còn khoảng trống ở miệng ray.
-            for (int p = 0; p < _paths.Length; p++)
+            for (int p = 0; p < _lanes.Length; p++)
             {
-                var path = _paths[p];
-                if (path.EmittingBox == null) continue;
-                var source = path.EmittingBox;
+                var lane = _lanes[p];
+                if (lane.EmittingBox == null) continue;
+                var source = lane.EmittingBox;
                 source.EmissionCooldown = Math.Max(0, source.EmissionCooldown - deltaTime);
                 if (source.PendingEmission == 0 || source.EmissionCooldown > DistanceTolerance ||
                     !HasSpaceToEmitNextSlice(source)) continue;
@@ -619,7 +644,8 @@ namespace LoopMaster.Core.Domain
         private void BeginReceivingSlice(Slice slice, Box target)
         {
             // Lát rời ray ngay khi bắt đầu hút vào khay; thời gian nhận được xử lý ở bước sau.
-            slice.Path.Occupied--;
+            var lane = GetLane(slice.Path);
+            if (lane != null) lane.Occupied--;
             RoadOccupied.Value--;
             slice.BeginReceive(target);
         }
@@ -802,7 +828,7 @@ namespace LoopMaster.Core.Domain
 
             // 1. Tạm dừng di chuyển: Hủy số lượng lát đang chờ nhả tại Khay A
             int cancelledPending = source.CancelPendingEmission();
-            source.Path.Reserved -= cancelledPending;
+            var sourceLane = GetLane(source.Path); if (sourceLane != null) sourceLane.Reserved -= cancelledPending;
             RoadReserved -= cancelledPending;
 
             // Thu hồi các lát chưa phát còn nằm trong Khay A (nếu có)
@@ -859,13 +885,13 @@ namespace LoopMaster.Core.Domain
                 if (slice.Location == SliceLocation.Emitting)
                 {
                     source.CancelEmittingSlice();
-                    slice.Path.Reserved--;
+                    var sliceLane = GetLane(slice.Path); if (sliceLane != null) sliceLane.Reserved--;
                     RoadReserved--;
                     slice.Deactivate();
                 }
                 else if (slice.Location == SliceLocation.OnPath)
                 {
-                    slice.Path.Occupied--;
+                    var sliceLane = GetLane(slice.Path); if (sliceLane != null) sliceLane.Occupied--;
                     RoadOccupied.Value--;
                     slice.Deactivate();
                 }
@@ -897,9 +923,9 @@ namespace LoopMaster.Core.Domain
             }
             emptiedCubes.Clear();
 
-            if (source.Path.EmittingBox == source && !source.IsEmitting)
+            if (sourceLane != null && sourceLane.EmittingBox == source && !source.IsEmitting)
             {
-                source.Path.EmittingBox = null;
+                sourceLane.EmittingBox = null;
             }
 
             // 4. Khôi phục Cube tại Khay A và Scale/Fade In (0.25s Ease.OutBack)
@@ -1001,11 +1027,12 @@ namespace LoopMaster.Core.Domain
                 conserved++;
             }
             int roadOccupied = 0, roadReserved = 0;
-            for (int p = 0; p < _paths.Length; p++)
+            for (int p = 0; p < _lanes.Length; p++)
             {
                 // Reserved gồm lát còn chờ trong khay và lát đang bay lên ray; Occupied chỉ gồm lát trên ray.
                 int occupied = 0, reserved = 0;
-                var path = _paths[p];
+                var lane = _lanes[p];
+                var path = lane.Path;
                 for (int b = 0; b < _boxes.Length; b++)
                     if (_boxes[b].Path == path) reserved += _boxes[b].PendingEmission;
                 for (int s = 0; s < _slices.Length; s++)
@@ -1015,7 +1042,7 @@ namespace LoopMaster.Core.Domain
                     if (slice.Location == SliceLocation.OnPath) occupied++;
                     else if (slice.Location == SliceLocation.Emitting) reserved++;
                 }
-                if (occupied != path.Occupied || reserved != path.Reserved)
+                if (occupied != lane.Occupied || reserved != lane.Reserved)
                     throw new InvalidOperationException("Path occupancy/reservation mismatch.");
                 roadOccupied += occupied;
                 roadReserved += reserved;
@@ -1041,7 +1068,9 @@ namespace LoopMaster.Core.Domain
                 box.ReleaseCubes();
                 box.ResetState();
             }
-            foreach (var path in _paths) path.Reset();
+            for (int i = 0; i < _lanes.Length; i++) _lanes[i].Reset();
+            _lanes = Array.Empty<PathLane>();
+            _laneByPath.Clear();
             _boxes = Array.Empty<Box>();
             _layout = null;
             _emissionOrder = 0;
