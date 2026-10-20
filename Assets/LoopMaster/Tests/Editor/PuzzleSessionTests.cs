@@ -242,7 +242,7 @@ namespace LoopMaster.Tests.Editor
             var path = new PathRuntime(spline);
             var paths = new[] { path };
 
-            var box0 = CreateBox(0, BoxType.Normal, new[] { 1 });
+            var box0 = CreateBox(0, BoxType.Normal, new[] { 2, 1 });
             var box1 = CreateBox(1, BoxType.Normal, new[] { 2, 2, 2, 2 });
             var boxes = new[] { box0, box1 };
 
@@ -253,7 +253,7 @@ namespace LoopMaster.Tests.Editor
             };
 
             var level = CreateLevel(1,
-                (BoxType.Normal, new[] { 1 }, 0),
+                (BoxType.Normal, new[] { 2, 1 }, 0),
                 (BoxType.Normal, new[] { 2, 2, 2, 2 }, 1)
             );
 

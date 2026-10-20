@@ -16,7 +16,12 @@ namespace LoopMaster.Development.Scripts.Game
         public const int PerCube = 10;
         [SerializeField] private MeshRenderer meshRenderer;
         [SerializeField] private float offsetY = 0.4f;
-        public Transform CachedTransform { get; private set; }
+        private Transform _cachedTransform;
+        public Transform CachedTransform
+        {
+            get => _cachedTransform != null ? _cachedTransform : (_cachedTransform = transform);
+            private set => _cachedTransform = value;
+        }
         public int Type { get; private set; }
         public int ColorId => Type > 200 ? Type - 200 : Type > 100 ? Type - 100 : Type;
         public PathRuntime Path { get; internal set; }
@@ -30,7 +35,7 @@ namespace LoopMaster.Development.Scripts.Game
         public SliceLocation Location { get; internal set; }
         internal long GatePassOrder;
         private bool _returned;
-        private Vector3 _initialScale;
+        private Vector3 _initialScale = Vector3.one;
         private readonly ManualMotionDispatcher _motionDispatcher = new ManualMotionDispatcher();
         private MotionHandle _jumpMotion;
         private MotionHandle _jumpScaleMotion;

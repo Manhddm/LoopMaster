@@ -2,14 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using LitMotion;
 using LoopMaster.Core.Actor.Box;
 using LoopMaster.Core.Actor.Path;
 using LoopMaster.Core.Data;
-using LoopMaster.Development.Scripts.Game;
 using LoopMaster.Development.Scripts.Game.Boxs;
-using LoopMaster.Development.Scripts.Game.Command;
-using LoopMaster.Development.Scripts.Game.Cubes;
 using LoopMaster.Development.Scripts.Game.Factory.Cube;
 using LoopMaster.Development.Scripts.Game.Factory.Slice;
 using LoopMaster.Development.Scripts.Game.Map;
@@ -23,39 +19,75 @@ namespace LoopMaster.Development.Scripts.Game.Session
     public enum PuzzleState { Playing, Won, Failed }
     public enum MoveResult { Accepted, NotPlaying, InvalidBox, Blocked, HiddenOrFixed, PathFull }
 
-    /// <summary>Điều phối việc chuyển lát giữa các khay và chuyển động trên ray; cấp phát bộ đệm khi tải màn.</summary>
+    /// <summary>
+    /// Điều phối chính (Coordinator) của phiên giải đố: kết nối RoadLedger, PathTrafficSystem,
+    /// SliceConveyor, PuzzleRuleEvaluator và PuzzleUndoService để vận hành gameplay.
+    /// </summary>
     public sealed class PuzzleSession
     {
-        #region Dữ liệu và trạng thái
+        #region Hằng số và trường dữ liệu
 
         public const float PathSpeed = 3f;
         public const float ReceiveDuration = 0.25f;
-        public const float SliceSpacing = .15f;
-        public const float EmissionDuration = .25f;
-        private const float SimulationStep = SliceSpacing / PathSpeed * .5f;
-        private const float DistanceTolerance = .00001f;
+        public const float EmissionDuration = 0.25f;
+        public const float SliceSpacing = PathTrafficSystem.SliceSpacing;
+        private const float SimulationStep = SliceSpacing / PathSpeed * 0.5f;
+
         private long _emissionOrder;
-        private Slice[] _slices = Array.Empty<Slice>();
         private Box[] _boxes = Array.Empty<Box>();
         private PathRuntime[] _paths = Array.Empty<PathRuntime>();
-        private readonly RoadLedger _road = new();
-        public RoadLedger Road => _road;
 
-        public PathLane GetLane(PathRuntime path) => _road.GetLane(path);
-        public PathLane GetLane(int index) => _road.GetLane(index);
-        public ReadOnlySpan<PathLane> Lanes => _road.Lanes;
-        private readonly PathTrafficSystem _traffic = new();
         [Inject] private readonly ICommandPublisher _publisher;
         private readonly ICubeFactory _cubeFactory;
         private readonly ISliceFactory _sliceFactory;
         private MapBuilder _layout;
-        private bool _checkingCompletion;
+
+        private readonly RoadLedger _road = new();
+        private readonly PathTrafficSystem _traffic = new();
+        private readonly SliceConveyor _conveyor = new();
+        private readonly PuzzleRuleEvaluator _rules = new();
         private readonly PuzzleUndoService _undo = new();
+
+        private readonly ReactiveProperty<PuzzleState> _state = new(PuzzleState.Playing);
+        private bool _isBound;
+
+        #endregion
+
+        #region Thuộc tính công khai và kết nối hệ thống con
+
+        public RoadLedger Road => _road;
+        public PathTrafficSystem Traffic => _traffic;
+        public SliceConveyor Conveyor => _conveyor;
+        public PuzzleRuleEvaluator Rules => _rules;
         public PuzzleUndoService Undo => _undo;
 
-        public const float UndoRescueDuration = PuzzleUndoService.UndoRescueDuration;
+        public ReadOnlyReactiveProperty<PuzzleState> State => _state;
         public ReactiveProperty<bool> IsWaitingUndoRescue => _undo.IsWaitingUndoRescue;
         public ReactiveProperty<bool> CanUseUndo => _undo.CanUseUndo;
+        public const float UndoRescueDuration = PuzzleUndoService.UndoRescueDuration;
+
+        public int RoadCapacity => _road.RoadCapacity;
+        public ReactiveProperty<int> RoadOccupied => _road.RoadOccupied;
+        public int RoadReserved => _road.RoadReserved;
+        public int RoadAvailable => _road.RoadAvailable;
+
+        public int TotalUnits => _rules.TotalUnits;
+        public int CompletedUnits => _rules.CompletedUnits;
+        public int CompletedBoxes => _rules.CompletedBoxes;
+        public bool HasUnsupportedRules => _rules.HasUnsupportedRules;
+
+        public int Generation { get; private set; }
+        public ReadOnlySpan<Box> Boxes => _boxes;
+        public ReadOnlySpan<Slice> Slices => _conveyor.Slices;
+        public ReadOnlySpan<PathRuntime> Paths => _paths;
+        public ReadOnlySpan<PathLane> Lanes => _road.Lanes;
+
+        public PathLane GetLane(PathRuntime path) => _road.GetLane(path);
+        public PathLane GetLane(int index) => _road.GetLane(index);
+
+        #endregion
+
+        #region Khởi tạo
 
         public PuzzleSession(ICubeFactory cubeFactory, ISliceFactory sliceFactory, ICommandPublisher publisher = null)
         {
@@ -63,76 +95,9 @@ namespace LoopMaster.Development.Scripts.Game.Session
             _sliceFactory = sliceFactory;
             _publisher = publisher;
         }
-        public ReadOnlySpan<Slice> Slices => _slices;
-        public ReadOnlySpan<Box> Boxes => _boxes;
-        public ReadOnlySpan<PathRuntime> Paths => _paths;
-        private readonly ReactiveProperty<PuzzleState> _state = new(PuzzleState.Playing);
-        public ReadOnlyReactiveProperty<PuzzleState> State => _state;
-        private bool _isBound;
-        // Sức chứa chung của toàn level; đọc các bộ đếm O(1), không cấp phát.
-        public int RoadCapacity => _road.RoadCapacity;
-        public int Generation { get; private set; }
-
-        // Capacity is measured in slices; the HUD displays whole cube slots.
-        public bool TryAddExtraSlots(int expectedGeneration)
-        {
-            if (Generation != expectedGeneration || State.CurrentValue != PuzzleState.Playing)
-                return false;
-            _road.AddCapacity(2 * Slice.PerCube);
-            _undo.CancelRescue();
-            return true;
-        }
-
-        public bool HasAnySwapableBox()
-        {
-            if (State.CurrentValue != PuzzleState.Playing) return false;
-            for (int i = 0; i < _boxes.Length; i++)
-            {
-                if (_boxes[i] != null && _boxes[i].CanSwap)
-                    return true;
-            }
-            return false;
-        }
-
-        public bool HasAnyShuffleableBox() => HasAnySwapableBox();
-
-        public bool TrySwapBox(Box box, int expectedGeneration)
-        {
-            if (Generation != expectedGeneration || State.CurrentValue != PuzzleState.Playing)
-                return false;
-            if (box == null || (uint)box.Id >= (uint)_boxes.Length || _boxes[box.Id] != box)
-                return false;
-            if (!box.TrySwapCubes())
-                return false;
-
-            _undo.InvalidateRecord();
-            CompleteBoxesThatAreReady(box);
-            EvaluateWinOrLoss();
-            ValidateInvariantsInDevelopmentBuild();
-            return true;
-        }
-
-        public bool TryShuffleBox(Box box, int expectedGeneration) => TrySwapBox(box, expectedGeneration);
-
-        public ReactiveProperty<int> RoadOccupied => _road.RoadOccupied;
-        public int RoadReserved => _road.RoadReserved;
-        public int RoadAvailable => _road.RoadAvailable;
-        // Các bộ đếm trên ray và tiến độ màn đều tính theo lát, không tính theo khối.
-        public int TotalUnits { get; private set; }
-        public int CompletedUnits { get; private set; }
-        public int CompletedBoxes { get; private set; }
-        public bool HasUnsupportedRules { get; private set; }
-
-
-
-
-        #endregion
-
-        #region Khởi tạo màn và lệnh từ bên ngoài
 
         public void Initialize(LevelGameData level, PathRuntime[] paths, BoxRoute[] routes, IReadOnlyList<Box> boxes, MapBuilder layout = null)
         {
-            // Kiểm tra dữ liệu trước khi nhận quyền sở hữu các khay và tạo lát dùng cho màn này.
             if (level?.Boxes == null || level.Boxes.Count == 0 || paths == null || paths.Length == 0 ||
                 routes == null || routes.Length != level.Boxes.Count || boxes == null || boxes.Count != level.Boxes.Count)
                 throw new ArgumentException("Session requires boxes, paths and a route for every box.");
@@ -168,15 +133,18 @@ namespace LoopMaster.Development.Scripts.Game.Session
             if (_isBound) throw new InvalidOperationException("Clear the previous session before binding a new map.");
             _isBound = true;
             _layout = layout;
-            _slices = new Slice[totalSlices];
-            _traffic.Initialize(totalSlices);
             _boxes = new Box[boxes.Count];
-            // Nhận quyền sở hữu trước khi làm nóng pool; nếu lỗi, Clear vẫn trả được mọi khối đã tạo.
             for (int i = 0; i < _boxes.Length; i++) _boxes[i] = boxes[i];
             _paths = paths;
+
             _road.Initialize(paths, roadCapacity);
+            _traffic.Initialize(totalSlices);
+            _conveyor.Initialize(totalSlices, _sliceFactory, layout);
+            _rules.Initialize(totalSlices, groupBlocked);
+
             _cubeFactory.Prewarm(Math.Max(0, Math.Min(totalSlices, totalSlots) - totalCubes));
             _sliceFactory.Prewarm(totalSlices);
+
             bool unsupported = groupBlocked;
             for (int i = 0; i < _boxes.Length; i++)
             {
@@ -187,28 +155,58 @@ namespace LoopMaster.Development.Scripts.Game.Session
                     unsupported |= box.Cubes[j].NumLock != 0 ||
                         box.Cubes[j].GroupKeyId != 0 || box.Cubes[j].Type > 200;
             }
-            // Mỗi ô trong mảng là một lát tái sử dụng, không phải ID cố định của khối.
-            // Tạo sẵn toàn bộ lát để Tick không phải thuê hoặc ánh xạ đối tượng mỗi frame.
-            for (int i = 0; i < _slices.Length; i++)
-            {
-                var slice = _sliceFactory.Create(1);
-                _slices[i] = slice;
-                if (layout != null) slice.CachedTransform.SetParent(layout.GeneratedRoot, false);
-                slice.Deactivate();
-            }
+            if (unsupported != _rules.HasUnsupportedRules)
+                _rules.Initialize(totalSlices, unsupported);
+
             Generation++;
             _emissionOrder = 0;
-            TotalUnits = _slices.Length;
-            CompletedUnits = CompletedBoxes = 0;
-            HasUnsupportedRules = unsupported;
 
             ChangePuzzleState(PuzzleState.Playing);
-            for (int i = 0; i < _boxes.Length; i++) CompleteBoxesThatAreReady(_boxes[i]);
+            for (int i = 0; i < _boxes.Length; i++) _rules.CompleteBoxesThatAreReady(_boxes[i], _boxes, _publisher);
             EvaluateWinOrLoss();
             ValidateInvariantsInDevelopmentBuild();
         }
 
         private int GetBoxCapacityInCubes(BoxType type) => type == BoxType.Long ? 6 : 4;
+
+        #endregion
+
+        #region Tương tác người chơi
+
+        public bool TryAddExtraSlots(int expectedGeneration)
+        {
+            if (Generation != expectedGeneration || State.CurrentValue != PuzzleState.Playing)
+                return false;
+            _road.AddCapacity(2 * Slice.PerCube);
+            _undo.CancelRescue();
+            return true;
+        }
+
+        public bool HasAnySwapableBox()
+        {
+            if (State.CurrentValue != PuzzleState.Playing) return false;
+            for (int i = 0; i < _boxes.Length; i++)
+                if (_boxes[i] != null && _boxes[i].CanSwap) return true;
+            return false;
+        }
+
+        public bool HasAnyShuffleableBox() => HasAnySwapableBox();
+
+        public bool TrySwapBox(Box box, int expectedGeneration)
+        {
+            if (Generation != expectedGeneration || State.CurrentValue != PuzzleState.Playing || box == null)
+                return false;
+            if (!box.TrySwapCubes())
+                return false;
+
+            _undo.InvalidateRecord();
+            _rules.CompleteBoxesThatAreReady(box, _boxes, _publisher);
+            EvaluateWinOrLoss();
+            ValidateInvariantsInDevelopmentBuild();
+            return true;
+        }
+
+        public bool TryShuffleBox(Box box, int expectedGeneration) => TrySwapBox(box, expectedGeneration);
 
         public MoveResult TrySend(int boxId)
         {
@@ -225,17 +223,13 @@ namespace LoopMaster.Development.Scripts.Game.Session
             if (!source.CanSend) return MoveResult.Blocked;
             int groupSlices = source.GetExposedGroupSize(out int color);
             if (groupSlices == 0) return MoveResult.HiddenOrFixed;
-            var destination = FindNearestBoxThatCanReceiveColor(source.Path, source.PortDistance, color, float.MaxValue);
+            var destination = SliceConveyor.FindNearestBoxThatCanReceiveColor(_boxes, source.Path, source.PortDistance, color, float.MaxValue);
             int amount = destination != null ? Math.Min(groupSlices, destination.AvailableSlices) : groupSlices;
             var path = source.Path;
-            var lane = GetLane(path);
-            // Chỉ lấy phần vừa chỗ trống trên đường; phần thừa vẫn nằm lại trong hộp nguồn.
             amount = Math.Min(amount, RoadAvailable);
             if (amount <= 0) return MoveResult.PathFull;
 
-            // Ghi nhận UndoMoveRecord trước khi phát qua PuzzleUndoService
             var undoRecord = _undo.BeginRecord(source, color, _emissionOrder + 1, amount, source.StoredSlices - amount);
-
             int remainingToEmit = amount;
             int startIndex = source.Count - 1;
             while (startIndex >= 0 && remainingToEmit > 0)
@@ -244,7 +238,6 @@ namespace LoopMaster.Development.Scripts.Game.Session
                 startIndex--;
             }
             startIndex++;
-
             remainingToEmit = amount;
             for (int i = startIndex; i < source.Count; i++)
             {
@@ -255,24 +248,26 @@ namespace LoopMaster.Development.Scripts.Game.Session
             }
             _undo.CommitRecord();
 
-            // Giữ chỗ trên ray cho cả nhóm ngay khi nhấn. Các lát chưa phát vẫn nằm trong khối nguồn.
             source.PendingEmission = amount;
             source.EmissionOrder = ++_emissionOrder;
             source.EmissionCooldown = 0;
             _road.Reserve(path, amount);
+            _conveyor.SelectEmittingBoxForEachPath(_road, _boxes);
             return MoveResult.Accepted;
         }
+
+        #endregion
+
+        #region Vòng lặp mô phỏng (Tick)
 
         public void Tick(float deltaTime)
         {
             if (deltaTime <= 0 || float.IsNaN(deltaTime) || float.IsInfinity(deltaTime)) return;
 
-            // Cập nhật trạng thái CanUseUndo và bộ đếm giải cứu qua PuzzleUndoService
             _undo.UpdateCanUndo(State.CurrentValue);
             _undo.TickRescue(deltaTime, () => ChangePuzzleState(PuzzleState.Failed));
             if (State.CurrentValue == PuzzleState.Failed) return;
 
-            // Chia frame dài thành các bước nhỏ để không bỏ qua khoảng trống hoặc đảo thứ tự lát.
             while (deltaTime > 0)
             {
                 float step = Math.Min(deltaTime, SimulationStep);
@@ -282,318 +277,20 @@ namespace LoopMaster.Development.Scripts.Game.Session
             ValidateInvariantsInDevelopmentBuild();
         }
 
-        public void UnlockColorLock(int colorId)
-        {
-            if (colorId <= 0) return;
-            UnlockBoxesWithColor(colorId);
-            CompleteBoxesThatAreReady(null);
-            if (State.CurrentValue == PuzzleState.Playing) EvaluateWinOrLoss();
-        }
-
-        private void UnlockBoxesWithColor(int colorId)
-        {
-            for (int i = 0; i < _boxes.Length; i++)
-            {
-                var box = _boxes[i];
-                if (box.LockColor == colorId)
-                    box.LockColor = 0;
-            }
-        }
-
-        #endregion
-
-        #region Một bước mô phỏng và chuyển động trên ray
-
         private void SimulateStep(float deltaTime)
         {
-            SelectEmittingBoxForEachPath();
-            CommitFinishedReceivingSlices(deltaTime);
-            _traffic.CalculateAllowedSliceTravel(_slices, _road, deltaTime * PathSpeed);
-            MoveSlicesAlongPathOrBeginReceiving();
-            FinishSlicesEnteringPath(deltaTime);
-            StartNextSliceEmissionOnEachPath(deltaTime);
+            _conveyor.SelectEmittingBoxForEachPath(_road, _boxes);
+            _conveyor.CommitFinishedReceivingSlices(deltaTime, ReceiveDuration, _cubeFactory, _layout, _undo, box => _rules.CompleteBoxesThatAreReady(box, _boxes, _publisher));
+            _traffic.CalculateAllowedSliceTravel(_conveyor.Slices, _road, deltaTime * PathSpeed);
+            _conveyor.MoveSlicesAlongPathOrBeginReceiving(_traffic, _road, _boxes);
+            _conveyor.FinishSlicesEnteringPath(deltaTime, EmissionDuration, _road);
+            _conveyor.StartNextSliceEmissionOnEachPath(deltaTime, PathSpeed, EmissionDuration, _road, _traffic, _sliceFactory, _undo);
             EvaluateWinOrLoss();
-        }
-
-        private void CommitFinishedReceivingSlices(float deltaTime)
-        {
-            // Chốt lát đã nhận xong trước khi tìm nơi nhận mới; khay có thể vừa mở thêm chỗ.
-            for (int i = 0; i < _slices.Length; i++)
-            {
-                var slice = _slices[i];
-                if (slice.Location != SliceLocation.Receiving) continue;
-                slice.ReceiveTime += deltaTime;
-                if (slice.ReceiveTime < ReceiveDuration) continue;
-                var box = slice.Target;
-                if (box.TopCube == null || box.TopCube.SliceCount == Slice.PerCube)
-                    box.AddReceivingCube(_cubeFactory.Create(slice.Type, _layout));
-                box.CommitSlice();
-                _undo.HandleSliceCommitted(slice, box);
-                slice.Deactivate();
-                CompleteBoxesThatAreReady(box);
-            }
-        }
-
-        private void MoveSlicesAlongPathOrBeginReceiving()
-        {
-            // Lát gặp khay nhận cùng màu thì rời ray; nếu không, tiến theo khoảng đã tính.
-            for (int i = 0; i < _slices.Length; i++)
-            {
-                var slice = _slices[i];
-                if (slice.Location != SliceLocation.OnPath) continue;
-                var path = slice.Path;
-                float travel = _traffic.GetSliceAllowedTravel(i);
-                var receiver = FindNearestBoxThatCanReceiveColor(slice.Path, slice.Distance, slice.ColorId,
-                    travel);
-                if (receiver != null) BeginReceivingSlice(slice, receiver);
-                else
-                {
-                    var lane = GetLane(path);
-                    if (slice.GatePassOrder != 0 && lane?.EmittingBox != null &&
-                        path.Wrap(lane.EmittingBox.PortDistance - slice.Distance) <= travel)
-                        slice.GatePassOrder = 0;
-                    slice.Distance = path.Wrap(slice.Distance + travel);
-                    slice.Travelled += travel;
-                }
-            }
-        }
-
-        #endregion
-
-        #region Phát lát từ khay nguồn lên ray
-
-        private void FinishSlicesEnteringPath(float deltaTime)
-        {
-            // Chuyển lát đã bay xong từ phần giữ chỗ (Reserved) sang phần đang chiếm ray (Occupied).
-            for (int i = 0; i < _slices.Length; i++)
-            {
-                var slice = _slices[i];
-                if (slice.Location != SliceLocation.Emitting) continue;
-                slice.EmissionTime += deltaTime;
-                if (slice.EmissionTime < EmissionDuration) continue;
-                // Kiểm tra lại chỗ đáp thực tế vì các lát trên ray có thể đã dừng.
-                if (!HasSpaceForLandingSlice(slice)) { slice.EmissionTime = EmissionDuration; continue; }
-                var path = slice.Path;
-                var source = slice.Source;
-                _road.PromoteReservedToOccupied(path);
-                source.EmittingSlices--;
-                slice.Location = SliceLocation.OnPath;
-                // Đáp tại miệng khay; lát chỉ bắt đầu chạy trên ray ở bước mô phỏng sau.
-                slice.Travelled = 0;
-                slice.Distance = path.Wrap(source.PortDistance);
-            }
-        }
-
-        private void SelectEmittingBoxForEachPath()
-        {
-            // Mỗi ray chỉ có một khay được phát lát tại một thời điểm; chọn theo thứ tự nhấn.
-            for (int p = 0; p < _road.LaneCount; p++)
-            {
-                var lane = _road.GetLane(p);
-                var path = lane.Path;
-                if (lane.EmittingBox != null && !lane.EmittingBox.IsEmitting)
-                    lane.EmittingBox = null;
-                if (lane.EmittingBox == null)
-                {
-                    long order = long.MaxValue;
-                    for (int b = 0; b < _boxes.Length; b++)
-                    {
-                        var box = _boxes[b];
-                        if (box.Path != path || box.PendingEmission == 0 || box.EmissionOrder >= order) continue;
-                        lane.EmittingBox = box;
-                        order = box.EmissionOrder;
-                    }
-                    if (lane.EmittingBox != null)
-                    {
-                        var source = lane.EmittingBox;
-                        for (int i = 0; i < _slices.Length; i++)
-                        {
-                            var slice = _slices[i];
-                            if (slice.Location != SliceLocation.OnPath || slice.Path != path) continue;
-                            float toPort = path.Wrap(source.PortDistance - slice.Distance);
-                            if (toPort < SliceSpacing) slice.GatePassOrder = source.EmissionOrder;
-                        }
-                    }
-                }
-            }
-        }
-
-        private void StartNextSliceEmissionOnEachPath(float deltaTime)
-        {
-            // Chỉ phát lát tiếp theo khi hết cooldown và còn khoảng trống ở miệng ray.
-            for (int p = 0; p < _road.LaneCount; p++)
-            {
-                var lane = _road.GetLane(p);
-                if (lane.EmittingBox == null) continue;
-                var source = lane.EmittingBox;
-                source.EmissionCooldown = Math.Max(0, source.EmissionCooldown - deltaTime);
-                if (source.PendingEmission == 0 || source.EmissionCooldown > DistanceTolerance ||
-                    !HasSpaceToEmitNextSlice(source)) continue;
-                StartEmittingNextSlice(source);
-            }
-        }
-
-        private bool HasSpaceToEmitNextSlice(Box source)
-        {
-            var path = source.Path;
-            for (int i = 0; i < _slices.Length; i++)
-            {
-                var slice = _slices[i];
-                if (slice.Path != source.Path) continue;
-                float position;
-                if (slice.Location == SliceLocation.OnPath)
-                    position = slice.Distance + _traffic.LimitSliceTravelAtEmissionGate(slice, PathSpeed * EmissionDuration, _road);
-                else if (slice.Location == SliceLocation.Emitting)
-                    position = slice.Distance + PathSpeed * slice.EmissionTime;
-                else continue;
-                // Dự đoán khoảng cách tại điểm đáp, kể cả lát còn đang bay từ khay lên ray.
-                float gap = path.Wrap(position - source.PortDistance);
-                if (Math.Min(gap, path.Length - gap) + DistanceTolerance < SliceSpacing) return false;
-            }
-            return true;
-        }
-
-        private bool HasSpaceForLandingSlice(Slice landing)
-        {
-            var path = landing.Path;
-            for (int i = 0; i < _slices.Length; i++)
-            {
-                var slice = _slices[i];
-                if (slice.Location != SliceLocation.OnPath || slice.Path != landing.Path) continue;
-                float gap = path.Wrap(slice.Distance - landing.Distance);
-                if (Math.Min(gap, path.Length - gap) + DistanceTolerance < SliceSpacing) return false;
-            }
-            return true;
-        }
-
-        private void StartEmittingNextSlice(Box source)
-        {
-            // Lấy một lát rảnh từ pool; khối nguồn chỉ rời khay khi đã phát hết 10 lát.
-            int free = 0;
-            while (free < _slices.Length && _slices[free].Location != SliceLocation.Inactive) free++;
-            if (free == _slices.Length) throw new InvalidOperationException("Slice buffer exhausted.");
-            var cube = source.TopCube;
-            int slot = cube.SlotIndex * Slice.PerCube + cube.SliceCount - 1;
-            var slice = _slices[free];
-            _sliceFactory.Configure(slice, cube.Type);
-            slice.BeginEmission(cube.Type, source, slot);
-            _undo.TrackActiveSlice(slice, source);
-            source.EmissionCooldown = SliceSpacing / PathSpeed;
-            var emptiedCube = source.PopSlice();
-            if (emptiedCube != null) emptiedCube.ReturnToPool();
-        }
-
-        #endregion
-
-        #region Tìm khay nhận và chuyển lát vào khay
-
-        private Box FindNearestBoxThatCanReceiveColor(PathRuntime path, float from, int color, float maxTravel)
-        {
-            // Tìm khay hợp màu gần nhất theo chiều chạy, kể cả khay đã phát lát.
-            // Khay ngay tại vị trí hiện tại chỉ được gặp lại sau một vòng, không hút lát vừa đáp.
-            Box best = null;
-            float bestDistance = float.MaxValue;
-            for (int i = 0; i < _boxes.Length; i++)
-            {
-                var box = _boxes[i];
-                if (box.Path != path || !box.CanReceiveColor(color)) continue;
-                float distance = path.Wrap(box.PortDistance - from);
-                if (distance <= DistanceTolerance) distance = path.Length;
-                if (distance > maxTravel || distance >= bestDistance) continue;
-                best = box;
-                bestDistance = distance;
-            }
-            return best;
-        }
-
-        private void BeginReceivingSlice(Slice slice, Box target)
-        {
-            // Lát rời ray ngay khi bắt đầu hút vào khay; thời gian nhận được xử lý ở bước sau.
-            _road.ReleaseOccupied(slice.Path);
-            slice.BeginReceive(target);
-        }
-
-        #endregion
-
-        #region Hoàn thành khay và xác định thắng thua
-
-        private void CompleteBoxesThatAreReady(Box box)
-        {
-            if (_checkingCompletion) return;
-            _checkingCompletion = true;
-            try
-            {
-                if (box != null && !TryCompleteFullSingleColorBox(box)) return;
-                // Hoàn thành một màu có thể mở khóa khay khác đã đầy; duyệt tiếp mà không gọi đệ quy.
-                bool changed;
-                do
-                {
-                    changed = false;
-                    for (int i = 0; i < _boxes.Length; i++) changed |= TryCompleteFullSingleColorBox(_boxes[i]);
-                } while (changed);
-            }
-            finally { _checkingCompletion = false; }
-        }
-
-        private bool TryCompleteFullSingleColorBox(Box box)
-        {
-            // Chỉ khay đầy một màu mới hoàn thành; ghi tiến độ trước khi phát hiệu ứng.
-            if (!box.TryComplete()) return false;
-            var command = new DoneBoxCommand
-            {
-                Box = box,
-                Position = new Vector3(box.transform.position.x, box.TopCube.transform.position.y, box.transform.position.z),
-                Rotation = box.transform.rotation
-            };
-            CompletedBoxes++;
-            CompletedUnits += box.StoredSlices;
-            box.ReleaseCubes();
-            UnlockBoxesWithColor(box.CompletedColor);
-            // Lỗi hiệu ứng không được đảo ngược tiến độ hoặc thao tác mở khóa.
-            if (_publisher != null) try { _publisher.Publish(command); }
-            catch (Exception error) { Debug.LogException(error); }
-            return true;
         }
 
         private void EvaluateWinOrLoss()
         {
-            if (State.CurrentValue != PuzzleState.Playing && !_undo.IsWaitingUndoRescue.Value) return;
-            if (CompletedUnits == TotalUnits)
-            {
-                _undo.CancelRescue();
-                ChangePuzzleState(PuzzleState.Won);
-                return;
-            }
-            if (HasUnsupportedRules) return;
-            // Đợi các lát đang phát/đang nhận xong rồi mới xét kẹt, vì chúng còn có thể mở chỗ.
-            for (int i = 0; i < _boxes.Length; i++) if (_boxes[i].IsEmitting) return;
-            for (int i = 0; i < _slices.Length; i++)
-                if (_slices[i].Location == SliceLocation.Receiving) return;
-
-            // Kiểm tra điều kiện kẹt: đường ray đầy và không khay nào nhận được
-            bool isJammed = false;
-            if (RoadOccupied.Value >= RoadCapacity && RoadReserved <= 0)
-            {
-                bool anyCanReceive = false;
-                for (int i = 0; i < _slices.Length; i++)
-                {
-                    var slice = _slices[i];
-                    if (slice.Location != SliceLocation.OnPath) continue;
-                    for (int b = 0; b < _boxes.Length; b++)
-                    {
-                        if (_boxes[b].Path == slice.Path && _boxes[b].CanReceiveColor(slice.ColorId))
-                        {
-                            anyCanReceive = true;
-                            break;
-                        }
-                    }
-                    if (anyCanReceive) break;
-                }
-                if (!anyCanReceive)
-                    isJammed = true;
-            }
-
-            _undo.EvaluateJamRescue(isJammed, State.CurrentValue, () => ChangePuzzleState(PuzzleState.Failed));
+            _rules.EvaluateWinOrLoss(_boxes, _conveyor.Slices, _road, _undo, State.CurrentValue, ChangePuzzleState);
         }
 
         private void ChangePuzzleState(PuzzleState state)
@@ -605,10 +302,11 @@ namespace LoopMaster.Development.Scripts.Game.Session
                 _undo.CancelRescue();
                 _undo.InvalidateRecord();
             }
-
-
-
         }
+
+        #endregion
+
+        #region Hoàn tác (Undo)
 
         public bool CanUndo() => _undo.CanUndo(State.CurrentValue);
 
@@ -618,29 +316,25 @@ namespace LoopMaster.Development.Scripts.Game.Session
             return _undo.ExecuteUndoWithAnimationAsync(_road, _cubeFactory, targetLayout, () => EvaluateWinOrLoss(), State.CurrentValue, cancellationToken);
         }
 
+        #endregion
+
+        #region Kiểm tra tính toàn vẹn (Invariants) & Dọn dẹp
+
         [System.Diagnostics.Conditional("UNITY_EDITOR")]
         [System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
         private void ValidateInvariantsInDevelopmentBuild() => ValidateInvariants();
 
-        /// <summary>Kiểm tra tổng lát không đổi; lát chờ phát chỉ được tính trong khối nguồn.</summary>
         public void ValidateInvariants()
         {
-            // Tổng bảo toàn = lát ở khay hoàn thành + lát còn trong khay + lát đang di chuyển/nhận.
             int conserved = CompletedUnits;
             for (int b = 0; b < _boxes.Length; b++)
             {
                 var box = _boxes[b];
                 int stored = 0, emitting = 0, receiving = 0;
-                for (int c = 0; c < box.Count; c++)
+                for (int c = 0; c < box.Count; c++) stored += box.Cubes[c].SliceCount;
+                for (int s = 0; s < _conveyor.SliceCount; s++)
                 {
-                    var cube = box.Cubes[c];
-                    if (cube == null || cube.Box != box || cube.SlotIndex != c || cube.SliceCount < 1 || cube.SliceCount > Slice.PerCube)
-                        throw new InvalidOperationException("Invalid cube ownership or slice count.");
-                    stored += cube.SliceCount;
-                }
-                for (int s = 0; s < _slices.Length; s++)
-                {
-                    var slice = _slices[s];
+                    var slice = _conveyor.Slices[s];
                     if (slice.Location == SliceLocation.Emitting && slice.Source == box) emitting++;
                     if (slice.Location == SliceLocation.Receiving && slice.Target == box)
                     {
@@ -654,16 +348,16 @@ namespace LoopMaster.Development.Scripts.Game.Session
                     throw new InvalidOperationException("Box counters are inconsistent.");
                 conserved += stored;
             }
-            for (int s = 0; s < _slices.Length; s++)
+            for (int s = 0; s < _conveyor.SliceCount; s++)
             {
-                var slice = _slices[s];
+                var slice = _conveyor.Slices[s];
                 if (slice.Location == SliceLocation.Inactive) continue;
                 if (slice.Path == null || slice.Source == null ||
                     (slice.Location == SliceLocation.Receiving && slice.Target == null))
                     throw new InvalidOperationException("Active slice has no owner/path.");
                 conserved++;
             }
-            _road.ValidateInvariants(_boxes, _slices);
+            _road.ValidateInvariants(_boxes, _conveyor.Slices);
             if (conserved != TotalUnits) throw new InvalidOperationException("Slice conservation failed.");
         }
 
@@ -671,23 +365,20 @@ namespace LoopMaster.Development.Scripts.Game.Session
         {
             Generation++;
             _undo.Clear();
-            foreach (var slice in _slices)
-                if (slice != null) slice.ReturnToPool();
+            _conveyor.Clear();
+            _rules.Reset();
+            _road.Reset();
+            _traffic.Reset();
             foreach (var box in _boxes)
             {
                 if (box == null) continue;
                 box.ReleaseCubes();
                 box.ResetState();
             }
-            _road.Reset();
             _boxes = Array.Empty<Box>();
             _layout = null;
             _emissionOrder = 0;
-            _slices = Array.Empty<Slice>();
             _paths = Array.Empty<PathRuntime>();
-            _traffic.Reset();
-            TotalUnits = CompletedUnits = CompletedBoxes = 0;
-            HasUnsupportedRules = false;
             _isBound = false;
             ChangePuzzleState(PuzzleState.Playing);
         }

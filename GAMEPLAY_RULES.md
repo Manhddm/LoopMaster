@@ -20,17 +20,17 @@ refactor. Refactor giữ behavior của code; tài liệu được sửa theo be
 | Color lock            | Chặn gửi và completion; code hiện tại vẫn cho nhận. Completion cùng màu mở lock trong PuzzleSession; router chỉ chạy hiệu ứng                                |
 | Tự nhận               | Được nhận slice do mình gửi kể cả trong vòng đầu tiên                                            |
 | Emission gate         | Một batch/path theo thứ tự lệnh; upstream giữ spacing, downstream tiếp tục; mở gate khi hết pending và flight                  |
-| Chuyển động           | Speed 3, spacing 0.15, emission 0.25 s, receiving 0.5 s; giữ substep và interpolation hiện tại                                 |
+| Chuyển động           | Speed 3, spacing 0.15, emission 0.25 s, receiving 0.25 s; giữ substep và interpolation hiện tại                                 |
 | Open spline           | Gameplay vẫn wrap theo chiều dài, như trước refactor                                                                           |
 | Port                  | Project `Position + rotation × forward × 1.75`; giữ nguyên `PathIndex/PathIndexV2` trong DTO                                   |
 | Reassembly            | Slice commit theo thứ tự buffer hiện tại; cube đầy 10 slice rồi mới tạo cube tiếp theo                                         |
 | Completion            | Box đầy cùng màu, không reservation và không bị lock/unsupported/secret/group/surprise; ghi `CompletedUnits`, trả cube về pool |
 | Thắng                 | `CompletedUnits == TotalUnits`                                                                                                 |
-| Thua | Path đầy, hết pending/emitting/receiving và không có drain/action; chỉ tắt failure detection khi có mechanic ngoài phạm vi |
-| Pause | FSM Paused dừng simulation và input; retry/exit clear actor, reference/counter/reservation và reset FSM |
-| Chưa hỗ trợ | Undo, speed x3, Single, number/multi/adjacent lock, linked/group, cover, surprise và port index gốc chưa được xác minh |
+| Thua                  | Path đầy, hết pending/emitting/receiving và không có drain/action (kẹt 5s countdown cứu hộ bằng Undo hoặc thất bại); chỉ tắt failure detection khi có mechanic ngoài phạm vi |
+| Hoàn tác (Undo)       | Hỗ trợ hoàn tác nước đi gần nhất (thu hồi slice trên đường/ở khay đích về khay nguồn kèm animation rollback và fade in)     |
+| Pause / Lifecycle     | Vòng đời và Pause do GameFSM / BoardController quản lý ngoài PuzzleSession; PuzzleSession chỉ báo trạng thái Playing/Won/Failed |
+| Chưa hỗ trợ           | Speed x3, Single, number/multi/adjacent lock, linked/group, cover, surprise và port index gốc chưa được xác minh |
 
-`Box`, `Cube`, `Slice` là nguồn trạng thái của từng actor. `PuzzleSession` giữ trạng thái chung của màn chơi và điều
-phối traffic. Xem [kiến trúc và kiểm chứng](Docs/CORE_GAMEPLAY.md).
+`Box`, `Cube`, `Slice` là nguồn trạng thái của từng actor. `PuzzleSession` (kết hợp các hệ thống con `RoadLedger`, `PathTrafficSystem`, `SliceConveyor`, `PuzzleRuleEvaluator`, `PuzzleUndoService`) giữ trạng thái chung và điều phối gameplay.
 
-Secret được reveal khi cube trở thành trên cùng lúc bind hoặc lấy hết cube phía trên. Secret không còn là mechanic unsupported. Vòng đời load/retry/next/pause xem [GAMEPLAY_LIFECYCLE.md](Docs/GAMEPLAY_LIFECYCLE.md).
+Secret được reveal khi cube trở thành trên cùng lúc bind hoặc lấy hết cube phía trên. Secret không còn là mechanic unsupported.
