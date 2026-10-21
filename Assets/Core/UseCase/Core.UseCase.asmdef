@@ -1,12 +1,23 @@
 {
-  "name": "Core.UseCase",
-  "references": [
-    "Core.Domain",
-    "Core.APIGateway",
-    "Core.Repository",
-    "Core.Utility",
-    "UniTask",
-    "VitalRouter",
-    "VitalRouter.Unity"
-  ]
+    "name": "Core.UseCase",
+    "rootNamespace": "",
+    "references": [
+        "Core.Domain",
+        "Core.APIGateway",
+        "Core.Repository",
+        "Core.Utility",
+        "UniTask",
+        "VitalRouter.Unity",
+        "VContainer",
+        "R3.Unity"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
 }
