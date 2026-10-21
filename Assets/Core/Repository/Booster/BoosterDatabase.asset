@@ -16,21 +16,21 @@ MonoBehaviour:
   - key: 1
     value:
       BoosterType: 1
-      LevelUnlock: 5
+      LevelUnlock: 1
       Icon: {fileID: 21300000, guid: a8fc6759cce70cc46a742464bc6de23d, type: 3}
       Name: Undo
       Description: "Undo l\u01B0\u1EE3t v\u1EEBa b\u1EA5m!"
   - key: 2
     value:
       BoosterType: 2
-      LevelUnlock: 10
+      LevelUnlock: 2
       Icon: {fileID: 21300000, guid: ac3a98c1affc32940a6710b11ea1169d, type: 3}
       Name: Swap
       Description: Swap box
   - key: 3
     value:
       BoosterType: 3
-      LevelUnlock: 15
+      LevelUnlock: 3
       Icon: {fileID: 21300000, guid: 65e0897384871a84dbe3becdfa4d3bc9, type: 3}
       Name: Extra slot
       Description: "th\xEAm 2 slot v\xE0o \u0111i cu!"

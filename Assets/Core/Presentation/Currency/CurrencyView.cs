@@ -80,6 +80,7 @@ namespace Core.Presentation.Currency
                 else
                 {
                     addMoreButton.interactable = canExecute;
+                    addMoreButton.enabled = canExecute;
                 }
             }
 

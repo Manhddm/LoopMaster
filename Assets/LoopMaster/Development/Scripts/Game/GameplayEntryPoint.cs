@@ -41,7 +41,6 @@ namespace LoopMaster.Development.Scripts.Game
         public void Construct(GameStateController controller, LevelDatabase levelDatabase, LevelUseCase levelUseCase,
             TransitionService transitionService, Camera camera, ICommandPublisher publisher)
         {
-            
             _gameStateController = controller;
             _levelDatabase = levelDatabase;
             _levelUseCase = levelUseCase;
@@ -126,11 +125,13 @@ namespace LoopMaster.Development.Scripts.Game
                 _gameStateController.Context.CurrentLevel.Value = model.CurrentLevel.Value;
                 _gameStateController.Context.CurrentLevelType.Value = levelType;
             }
+
             await UniTask.WaitUntil(() => _transitionService.IsInitialized);
             _gameStateController.LoadMap(levelMap);
             _gameStateController.Context.OnBackToLobby = () => OnBackToLobby();
             _gameStateController.Context.OnRetry = () => OnRetry();
         }
+
         private async UniTask OnBackToLobby()
         {
             // _suspendUseCase.ClearModel();
@@ -144,7 +145,8 @@ namespace LoopMaster.Development.Scripts.Game
                 ? unloadSceneAsync.ToUniTask()
                 : UniTask.CompletedTask;
             await UniTask.WhenAll(loadingTask, presenter.ShowLoadingTask());
-
+            _publisher.Publish(
+                new ActiveLobbyScreenCommand { Level = _gameStateController.Context.CurrentLevel.Value });
             await _transitionService.BackToPreviousScreen(playAnimation: false);
             await _transitionService.HideLoadingScreen(playAnimation: true);
         }

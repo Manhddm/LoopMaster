@@ -631,14 +631,6 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 8304181892618272262, guid: 89873ef745234264ca768c03ee261d59, type: 3}
-      propertyPath: m_ReferenceResolution.x
-      value: 1080
-      objectReference: {fileID: 0}
-    - target: {fileID: 8304181892618272262, guid: 89873ef745234264ca768c03ee261d59, type: 3}
-      propertyPath: m_ReferenceResolution.y
-      value: 2448
-      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

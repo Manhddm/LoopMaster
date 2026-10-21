@@ -1,10 +1,11 @@
 using System;
 using Core.Domain.Level;
+using Core.Presentation.Currency;
+using Core.Presentation.EndGame.WinGame;
 using Core.Presentation.Gameplay;
 using Core.Presentation.Loading;
 using Core.Presentation.Lobby;
 using Core.Presentation.PauseGame;
-using Core.Presentation.WinGame;
 using Core.Utility;
 using Cysharp.Threading.Tasks;
 using MXEngine.MXEngine.MVP;
@@ -156,11 +157,11 @@ namespace Core.Presentation.Shared
             return presenter;
         }
 
-        public UniTask<LobbyPresenter> ShowLobbyScreen()
+        public UniTask<LobbyPresenter> ShowLobbyScreen(int level)
         {
             var presenter = ShowScreenPresenterAsync<LobbyPresenter, LobbyScreen, LobbyViewState>(
                 "LobbyScreen",
-                modal => new LobbyPresenter(modal)
+                modal => new LobbyPresenter(modal, level)
             );
             return presenter;
         }
@@ -192,6 +193,37 @@ namespace Core.Presentation.Shared
                 isPooling: false,
                 container: _loadingContainer);
             return presenter;
+        }
+
+        private CurrencyEndGamePresenter _currencyEndGamePresenter;
+        public CurrencyEndGamePresenter CurrencyEndGamePresenter => _currencyEndGamePresenter;
+
+        public async UniTask<CurrencyEndGamePresenter> ShowCurrencyActivity(bool isShow = true,
+            bool canShowEnergy = false, bool playAnimation = true)
+        {
+            if (isShow)
+            {
+                if (_currencyEndGamePresenter != null && _activityContainer != null && _activityContainer.TryGet("CurrencyEndgameActivity", out _))
+                {
+                    return _currencyEndGamePresenter;
+                }
+
+                var presenter =
+                    await ShowActivityPresenterAsync<CurrencyEndGamePresenter, CurrencyEndgameActivity,
+                        CurrencyEndGameViewState>("CurrencyEndgameActivity",
+                        activity => new CurrencyEndGamePresenter(activity, canShowEnergy), playAnimation);
+                _currencyEndGamePresenter = presenter;
+                return presenter;
+            }
+            else
+            {
+                if (_currencyEndGamePresenter != null || (_activityContainer != null && _activityContainer.TryGet("CurrencyEndgameActivity", out _)))
+                {
+                    _currencyEndGamePresenter = null;
+                    await _activityContainer.HideAsync("CurrencyEndgameActivity", playAnimation);
+                }
+                return null;
+            }
         }
 
         public UniTask HideLoadingScreen(bool playAnimation = true)

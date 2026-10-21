@@ -1,15 +1,16 @@
 using System;
 using Core.Domain.Currency;
 using Core.Presentation.Currency;
+using Core.Presentation.Shared;
 using Core.UseCase.Currency;
-using Core.Utility;
 using Cysharp.Threading.Tasks;
 using LoopMaster.Development.Scripts.Util;
 using MXEngine.MXEngine.MVP;
 using R3;
+using UnityEngine;
 using VContainer;
 
-namespace Core.Presentation.WinGame
+namespace Core.Presentation.EndGame.WinGame
 {
     public class WinGamePresenter : ModalPresenter<WinGameModal, WinGameState>
     {
@@ -18,7 +19,7 @@ namespace Core.Presentation.WinGame
         private DisposableBag _bag;
         private CurrencyUseCase _currencyUseCase;
         private CurrencyPresenterFactory _currencyPresenterFactory;
-        private CurrencyPresenter _currencyPresenter;
+        private TransitionService _transitionService;
         private bool _isClaiming;
 
         public UniTask Claimed => _claimed.AsSystemObservable().ToUniTask(true);
@@ -28,20 +29,15 @@ namespace Core.Presentation.WinGame
         }
 
         [Inject]
-        public void Construct(CurrencyUseCase currencyUseCase, CurrencyPresenterFactory currencyPresenterFactory)
+        public void Construct(CurrencyUseCase currencyUseCase, CurrencyPresenterFactory currencyPresenterFactory, TransitionService transitionService)
         {
             _currencyUseCase = currencyUseCase;
             _currencyPresenterFactory = currencyPresenterFactory;
+            _transitionService = transitionService;
         }
 
-        protected override async UniTask Initialize(Memory<object> args, WinGameState state, WinGameModal view)
+        protected override UniTask Initialize(Memory<object> args, WinGameState state, WinGameModal view)
         {
-            if (view.CurrencyView != null && _currencyPresenterFactory != null)
-            {
-                _currencyPresenter = _currencyPresenterFactory.Create(view.CurrencyView, CurrencyType.Gold);
-                _currencyPresenter.Initialize();
-            }
-
             state.Claim
                 .Subscribe(_ => ClaimWithRewardAsync(false).Forget())
                 .AddTo(ref _bag);
@@ -49,6 +45,8 @@ namespace Core.Presentation.WinGame
             state.ClaimAds
                 .Subscribe(_ => ClaimWithRewardAsync(true).Forget())
                 .AddTo(ref _bag);
+
+            return UniTask.CompletedTask;
         }
 
         private async UniTaskVoid ClaimWithRewardAsync(bool isDouble)
@@ -58,10 +56,24 @@ namespace Core.Presentation.WinGame
             _isClaiming = true;
 
             int rewardAmount = isDouble ? GameConfig.WIN_COIN_REWARD * 2 : GameConfig.WIN_COIN_REWARD;
+            int flyCoinCount = isDouble ? 15 : 10;
 
-            if (View.CurrencyView != null)
+            // 1. Lưu lại vị trí xuất phát của coin từ rương trước khi ẩn content
+            Vector3 startPos = View.GetRewardClaimWorldPosition(isDouble);
+
+            // 2. Ẩn toàn bộ content UI của WinGameModal, chỉ giữ lại doneParticle pháo hoa
+            View.HideContentOnClaim();
+
+            // 3. Đảm bảo CurrencyEndgameActivity đang hiển thị trên HUD
+            CurrencyEndGamePresenter currencyPresenter = null;
+            if (_transitionService != null)
             {
-                View.CurrencyView.SetHoldAutoUpdate(true);
+                currencyPresenter = await _transitionService.ShowCurrencyActivity(true, false);
+            }
+
+            if (currencyPresenter != null)
+            {
+                currencyPresenter.HoldGoldAutoUpdate(true);
             }
 
             if (_currencyUseCase != null)
@@ -70,13 +82,22 @@ namespace Core.Presentation.WinGame
                 await _currencyUseCase.AddCurrency(currencyModel, rewardAmount, GameConfig.WIN_CLAIM_POSITION);
             }
 
-            try
+            if (currencyPresenter != null)
             {
-                await View.PlayClaimCoinAnimationAsync(isDouble, View.GetCancellationTokenOnDestroy());
+                try
+                {
+                    await currencyPresenter.PlayFlyCoinsAsync(startPos, flyCoinCount, View.GetCancellationTokenOnDestroy());
+                }
+                catch (OperationCanceledException)
+                {
+                    // Bỏ qua khi modal bị hủy giữa chừng
+                }
             }
-            catch (OperationCanceledException)
+
+            // 4. Tắt CurrencyEndgameActivity khi nhận tiền xong
+            if (_transitionService != null)
             {
-                // Bỏ qua khi modal bị hủy giữa chừng
+                await _transitionService.ShowCurrencyActivity(false);
             }
 
             _claimed.Execute(Unit.Default);
@@ -85,13 +106,20 @@ namespace Core.Presentation.WinGame
         protected override void DidPushEnter(Memory<object> args, WinGameState state, WinGameModal view)
         {
             view.PlayCelebration().Forget(UnityEngine.Debug.LogException);
+            if (_transitionService != null)
+            {
+                _transitionService.ShowCurrencyActivity(true, false).Forget(UnityEngine.Debug.LogException);
+            }
             base.DidPushEnter(args, state, view);
         }
 
         protected override void Dispose(WinGameState state, WinGameModal view)
         {
             _bag.Dispose();
-            _currencyPresenter?.Dispose();
+            if (_transitionService != null)
+            {
+                _transitionService.ShowCurrencyActivity(false).Forget(UnityEngine.Debug.LogException);
+            }
             base.Dispose(state, view);
         }
     }

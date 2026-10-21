@@ -1,11 +1,8 @@
 using System;
-using System.Collections.Generic;
 using System.Threading;
 using Core.Presentation.Currency;
 using Core.Utility;
 using Cysharp.Threading.Tasks;
-using LitMotion;
-using LitMotion.Extensions;
 using LoopMaster.Development.Scripts.Util;
 using MXEngine.MXEngine.MVP;
 using R3;
@@ -14,7 +11,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace Core.Presentation.WinGame
+namespace Core.Presentation.EndGame.WinGame
 {
     public class WinGameModal : Modal<WinGameState>
     {
@@ -34,19 +31,7 @@ namespace Core.Presentation.WinGame
         [SerializeField] private TMP_Text claimAmountText;
         [SerializeField] private TMP_Text claimAdsAmountText;
 
-        [Header("Nhận Thưởng Currency & FlyCoin")]
-        [SerializeField] private CurrencyView currencyView;
-        [SerializeField] private FlyCoin flyCoinPrefab;
-        [SerializeField, Min(1)] private int normalFlyCoinCount = 10;
-        [SerializeField, Min(1)] private int doubleFlyCoinCount = 15;
-        [SerializeField, Min(10f)] private float scatterRadius = 110f;
-        [SerializeField, Min(0.05f)] private float scatterDuration = 0.22f;
-        [SerializeField, Min(0.1f)] private float flyToHudDuration = 0.45f;
-        [SerializeField, Min(0.01f)] private float coinStaggerDelay = 0.04f;
-
-        private readonly List<FlyCoin> _coinPool = new();
-
-        public CurrencyView CurrencyView => currencyView;
+        private Vector3 _cachedClaimPosition;
 
         protected override void Awake()
         {
@@ -158,84 +143,90 @@ namespace Core.Presentation.WinGame
             }
         }
 
-        public async UniTask PlayClaimCoinAnimationAsync(bool isDouble, CancellationToken token)
+        /// <summary>
+        /// Ẩn toàn bộ content UI (nút bấm, rương, logo Spine, progress...), chỉ giữ lại doneParticle tiếp tục bắn pháo hoa.
+        /// </summary>
+        public void HideContentOnClaim()
         {
+            if (_cachedClaimPosition == Vector3.zero)
+            {
+                GetRewardClaimWorldPosition(false);
+            }
+
             if (claimButton != null) claimButton.interactable = false;
             if (claimAdsButton != null) claimAdsButton.interactable = false;
 
-            if (coinsSpine != null && coinsSpine.gameObject.activeInHierarchy && coinsSpine.AnimationState != null)
+            if (content != null)
             {
-                coinsSpine.AnimationState.SetAnimation(0, isDouble ? "claim_double" : "claim_direct", false);
+                content.SetActive(false);
             }
 
-            if (flyCoinPrefab == null || currencyView == null)
+            if (skeletonGraphic != null)
             {
-                if (currencyView != null)
+                skeletonGraphic.gameObject.SetActive(false);
+            }
+
+            if (coinsSpine != null)
+            {
+                coinsSpine.gameObject.SetActive(false);
+            }
+
+            if (coinShineParticle != null)
+            {
+                coinShineParticle.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                coinShineParticle.gameObject.SetActive(false);
+            }
+
+            if (coinSparkParticle != null)
+            {
+                coinSparkParticle.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                coinSparkParticle.gameObject.SetActive(false);
+            }
+
+            if (preWinParticles != null)
+            {
+                foreach (var p in preWinParticles)
                 {
-                    await currencyView.UpdateCurrentAmountAsync(0.5f);
+                    if (p != null)
+                    {
+                        p.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                        p.gameObject.SetActive(false);
+                    }
                 }
-                return;
             }
 
-            Transform sourceTr = isDouble
-                ? (claimAdsButton != null ? claimAdsButton.transform : transform)
-                : (claimButton != null ? claimButton.transform : transform);
+            if (doneParticle != null)
+            {
+                doneParticle.gameObject.SetActive(true);
+                if (!doneParticle.isPlaying)
+                {
+                    doneParticle.Play();
+                }
+            }
+        }
+
+        public Vector3 GetRewardClaimWorldPosition(bool isDouble)
+        {
             if (coinsSpine != null && coinsSpine.gameObject.activeInHierarchy)
             {
-                sourceTr = coinsSpine.transform;
+                _cachedClaimPosition = coinsSpine.transform.position;
+                return _cachedClaimPosition;
             }
-
-            Vector3 startWorldPos = sourceTr.position;
-            Transform targetTr = currencyView.IconTransform;
-            int count = isDouble ? doubleFlyCoinCount : normalFlyCoinCount;
-
-            EnsureCoinPool(count);
-
-            var tasks = new List<UniTask>(count + 1);
-            bool firstImpacted = false;
-
-            for (int i = 0; i < count; i++)
+            if (isDouble && claimAdsButton != null && claimAdsButton.gameObject.activeInHierarchy)
             {
-                FlyCoin coin = _coinPool[i];
-                int coinIndex = i;
-                tasks.Add(AnimateSingleCoinAsync(coin, coinIndex, count, startWorldPos, targetTr, () =>
-                {
-                    currencyView.PlayReceiveImpact();
-                    if (!firstImpacted)
-                    {
-                        firstImpacted = true;
-                        tasks.Add(currencyView.UpdateCurrentAmountAsync(0.55f));
-                    }
-                }, token));
+                _cachedClaimPosition = claimAdsButton.transform.position;
+                return _cachedClaimPosition;
             }
-
-            await UniTask.WhenAll(tasks);
-            await UniTask.Delay(TimeSpan.FromSeconds(0.25f), ignoreTimeScale: true, cancellationToken: token);
-        }
-
-        private void EnsureCoinPool(int requiredCount)
-        {
-            while (_coinPool.Count < requiredCount)
+            if (claimButton != null && claimButton.gameObject.activeInHierarchy)
             {
-                FlyCoin instance = Instantiate(flyCoinPrefab, transform);
-                instance.gameObject.SetActive(false);
-                _coinPool.Add(instance);
+                _cachedClaimPosition = claimButton.transform.position;
+                return _cachedClaimPosition;
             }
-        }
-
-        private async UniTask AnimateSingleCoinAsync(
-            FlyCoin coin,
-            int index,
-            int totalCount,
-            Vector3 startWorldPos,
-            Transform targetTr,
-            Action onImpact,
-            CancellationToken token)
-        {
-            if (coin == null)
-                return;
-
-            await coin.PlayFlyToTargetAsync(startWorldPos, targetTr, index, totalCount, onImpact, token);
+            if (_cachedClaimPosition != Vector3.zero)
+            {
+                return _cachedClaimPosition;
+            }
+            return transform.position;
         }
     }
 
