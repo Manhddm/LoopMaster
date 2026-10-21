@@ -2499,6 +2499,8 @@ MonoBehaviour:
   normalSprite: {fileID: 21300000, guid: 9725dc057f8a39a45a0c6d1cec384b87, type: 3}
   infiniteSprite: {fileID: 21300000, guid: f3127fcb05d6edd468b70a15d286b718, type: 3}
   addButton: {fileID: 295572834433622470}
+  fullText: {fileID: 295110399778473784}
+  infiniteIcon: {fileID: 399078901080090512}
 --- !u!1 &398907018203550594
 GameObject:
   m_ObjectHideFlags: 0

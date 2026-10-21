@@ -17,12 +17,19 @@ namespace Core.Presentation.Energy
         [SerializeField] private Sprite normalSprite;
         [SerializeField] private Sprite infiniteSprite;
         [SerializeField] private Button addButton;
+        [Header("Optional - tách riêng trạng thái Full / Infinite")]
+        [SerializeField] private TMP_Text fullText;
+        [SerializeField] private GameObject infiniteIcon;
 
         private DisposableBag _bag;
+        private bool _isInfinite;
+        private EnergyStatus _status;
         protected override UniTask Initialize(EnergyViewState state)
         {
             _bag.Dispose();
             _bag = new DisposableBag();
+            _isInfinite = false;
+            _status = default;
             
             state.Energy
                 .Subscribe(OnUpdateEnergyValue)
@@ -51,14 +58,40 @@ namespace Core.Presentation.Energy
         
         private void OnUpdateCountDown(EnergyStatus value)
         {
-            var status = value.IsMax ? "Max" : value.Duration.TimeFormatSimple();
-            countDownText.text = status;
+            _status = value;
+            if (!value.IsMax)
+                countDownText.text = value.Duration.TimeFormatSimple();
+            else if (fullText == null)
+                countDownText.text = "Max";
+            RefreshLabels();
         }
         
         private void OnUpdateInfiniteMode(bool isInfinite)
         {
-            energyIcon.sprite = isInfinite ? infiniteSprite : normalSprite;
+            _isInfinite = isInfinite;
+            // Fallback: nếu không có infiniteIcon riêng thì đổi sprite như cũ
+            if (infiniteIcon == null)
+                energyIcon.sprite = isInfinite ? infiniteSprite : normalSprite;
+            else
+                energyIcon.gameObject.SetActive(!isInfinite);
             amountText.gameObject.SetActive(!isInfinite);
+            RefreshLabels();
+        }
+
+        // Chỉ hiển thị một nhãn tại một thời điểm để TimeText/FullText/Icon không chồng nhau
+        private void RefreshLabels()
+        {
+            if (infiniteIcon != null)
+                infiniteIcon.SetActive(_isInfinite);
+            if (fullText != null)
+            {
+                fullText.gameObject.SetActive(!_isInfinite && _status.IsMax);
+                countDownText.gameObject.SetActive(!_isInfinite && !_status.IsMax);
+            }
+            else if (infiniteIcon != null)
+            {
+                countDownText.gameObject.SetActive(!_isInfinite);
+            }
         }
     }
 

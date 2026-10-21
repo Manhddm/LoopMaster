@@ -12,6 +12,8 @@ GameObject:
   - component: {fileID: 3460011414966928635}
   - component: {fileID: 5283105255153361330}
   - component: {fileID: 1693163856714453005}
+  - component: {fileID: 3796813190085015791}
+  - component: {fileID: -4230042199493050677}
   m_Layer: 5
   m_Name: CurrencyEndgameActivity
   m_TagString: Untagged
@@ -90,6 +92,46 @@ MonoBehaviour:
   flyCoinPrefab: {fileID: 114884547391421755, guid: ec0415a766e20f5419b597fa229033b8, type: 3}
   flyCoinContainer: {fileID: 0}
   defaultFlyCoinCount: 10
+--- !u!223 &3796813190085015791
+Canvas:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2384581522930136466}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_RenderMode: 2
+  m_Camera: {fileID: 0}
+  m_PlaneDistance: 100
+  m_PixelPerfect: 0
+  m_ReceivesEvents: 1
+  m_OverrideSorting: 1
+  m_OverridePixelPerfect: 0
+  m_SortingBucketNormalizedSize: 0
+  m_VertexColorAlwaysGammaSpace: 0
+  m_AdditionalShaderChannelsFlag: 0
+  m_UpdateRectTransformForStandalone: 0
+  m_SortingLayerID: 0
+  m_SortingOrder: 20
+  m_TargetDisplay: 0
+--- !u!114 &-4230042199493050677
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2384581522930136466}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dc42784cf147c0c48a680349fa168899, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_IgnoreReversedGraphics: 1
+  m_BlockingObjects: 0
+  m_BlockingMask:
+    serializedVersion: 2
+    m_Bits: 4294967295
 --- !u!1 &4736075640117579341
 GameObject:
   m_ObjectHideFlags: 0
@@ -436,6 +478,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 4037576732798470725}
     m_Modifications:
+    - target: {fileID: 398726988020321168, guid: 2604f1fa322d6334882856f65170dce4, type: 3}
+      propertyPath: m_Layer
+      value: 5
+      objectReference: {fileID: 0}
     - target: {fileID: 398783365052483594, guid: 2604f1fa322d6334882856f65170dce4, type: 3}
       propertyPath: m_Name
       value: HeartHud
@@ -443,6 +489,22 @@ PrefabInstance:
     - target: {fileID: 398783365052483594, guid: 2604f1fa322d6334882856f65170dce4, type: 3}
       propertyPath: m_IsActive
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 398907018203550594, guid: 2604f1fa322d6334882856f65170dce4, type: 3}
+      propertyPath: m_Layer
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 399426843892630885, guid: 2604f1fa322d6334882856f65170dce4, type: 3}
+      propertyPath: m_Layer
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 400468336266483272, guid: 2604f1fa322d6334882856f65170dce4, type: 3}
+      propertyPath: m_Layer
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 400536101914530918, guid: 2604f1fa322d6334882856f65170dce4, type: 3}
+      propertyPath: m_Layer
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 473526411040791741, guid: 2604f1fa322d6334882856f65170dce4, type: 3}
       propertyPath: m_Pivot.x
@@ -644,6 +706,18 @@ PrefabInstance:
     - target: {fileID: 1817386984379218914, guid: e603698c94ef7bc4a96546948e4dd67b, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 1882671226804336286, guid: e603698c94ef7bc4a96546948e4dd67b, type: 3}
+      propertyPath: m_Layer
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 1882967138389199523, guid: e603698c94ef7bc4a96546948e4dd67b, type: 3}
+      propertyPath: m_Layer
+      value: 5
+      objectReference: {fileID: 0}
+    - target: {fileID: 1883481262778421911, guid: e603698c94ef7bc4a96546948e4dd67b, type: 3}
+      propertyPath: m_Layer
+      value: 5
       objectReference: {fileID: 0}
     - target: {fileID: 1884253296964909755, guid: e603698c94ef7bc4a96546948e4dd67b, type: 3}
       propertyPath: m_Name

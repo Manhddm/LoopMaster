@@ -39,8 +39,9 @@ namespace Core.Presentation.Lobby
         private ReactiveCommand<string> SwitchToHomeCommand { get; } = new();
         public ReactiveCommand<Unit> StartLevel { get; } = new();
 
-        public LobbyPresenter(LobbyScreen view) : base(view)
+        public LobbyPresenter(LobbyScreen view, int currentLevel) : base(view)
         {
+            _currentLevel = currentLevel;
         }
 
         [Inject]
@@ -58,7 +59,6 @@ namespace Core.Presentation.Lobby
 
         protected override async UniTask Initialize(Memory<object> args, LobbyViewState state, LobbyScreen view)
         {
-
             state.HomeNavigatorViewState.IsSelected.Value = true;
             state.ShopNavigatorViewState.IsSelected.Value = false;
             state.ShopNavigatorViewState.SwitchCommand
@@ -236,6 +236,7 @@ namespace Core.Presentation.Lobby
             _homePresenter.Initialize();
             _homePresenter.StartLevel.SubscribeToCommand(StartLevel)
                           .AddTo(ref _bag);
+            UpdateLevelText(_currentLevel);
         }
 
         private void InitializeShopSheet(ShopSheet shopSheet)
