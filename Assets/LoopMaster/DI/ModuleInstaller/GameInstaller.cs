@@ -1,4 +1,5 @@
 using Core.DI;
+using Core.Domain.Booster;
 using LoopMaster.Development.Scripts.Game.GameFMS;
 using LoopMaster.Development.Scripts.Game.GameFMS.State;
 using Stateless;
@@ -31,7 +32,13 @@ namespace LoopMaster.DI.ModuleInstaller
         private void InitializeGameStateMachineAndContext(IContainerBuilder builder)
         {
             var gameStateMachine = new GameStateMachine(GameState.LoadingShown);
-            var gameContext = new GameContext();
+            var gameContext = new GameContext
+            {
+                EndTrigger = gameStateMachine.SetTriggerParameters<EndGameType>(GameCommand.End),
+                ChooseBoosterTrigger = gameStateMachine.SetTriggerParameters<BoosterType>(GameCommand.ChooseBooster),
+                BuyBoosterTrigger = gameStateMachine.SetTriggerParameters<BoosterType>(GameCommand.BuyBooster),
+                ReviveTrigger = gameStateMachine.SetTriggerParameters<int>(GameCommand.Revive)
+            };
             builder.RegisterInstance(gameStateMachine);
             builder.RegisterInstance(gameContext);
         }

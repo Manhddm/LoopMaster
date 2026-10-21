@@ -25,7 +25,7 @@ namespace LoopMaster.Development.Scripts.Lobby
         // [Inject] private RemoteConfigUseCase _remoteConfigUseCase;
         [Inject] private LevelUseCase _levelUseCase;
         // [Inject] private AnalyticStatus _analyticStatus;
-        [Inject] private IHomeAnimationRepository _homeAnimationRepository;
+        // [Inject] private IHomeAnimationRepository _homeAnimationRepository;
         // [Inject] private PixelMapSuspendUseCase _suspendUseCase;
         // [Inject] private OfferUseCase _offerUseCase;
         // [Inject] private LevelProgressUseCase _levelProgressUseCase;
@@ -41,9 +41,9 @@ namespace LoopMaster.Development.Scripts.Lobby
         {
             if (_busy) return;
             _busy = true;
-            await _homeAnimationRepository.InitializeAsync();
-            var homeAnimation = _homeAnimationRepository.Get();
-            await homeAnimation.InitializeAsync();
+            // await _homeAnimationRepository.InitializeAsync();
+            // var homeAnimation = _homeAnimationRepository.Get();
+            // await homeAnimation.InitializeAsync();
             var presenter = await _transitionService.ShowLobbyScreen();
             presenter.StartLevel.SubscribeAwait(LoadGameplayScene).AddTo(this);
         }

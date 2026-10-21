@@ -21,7 +21,7 @@ namespace Core.Presentation.Lobby.Home
         [SerializeField] private Button playButton;
         [SerializeField] private TMP_Text levelText;
 
-        [SerializeField] private TMP_Text difficultText;
+        // [SerializeField] private TMP_Text difficultText;
 
         // [SerializeField] private TMP_Text currentLevelText;
         /*
@@ -31,12 +31,12 @@ namespace Core.Presentation.Lobby.Home
         */
         // [SerializeField] private RectTransform leftContainer;
         // [SerializeField] private RectTransform rightContainer;
-        // [SerializeField] private Button btnAvatarProfile;
-        [SerializeField] private Image imgFrame;
+        [SerializeField] private Button btnAvatarProfile;
+        // [SerializeField] private Image imgFrame;
+        //
+        // [SerializeField] private Image imgFrameBG;
 
-        [SerializeField] private Image imgFrameBG;
-
-        // [SerializeField] private Image imgAvatar;
+        [SerializeField] private Image imgAvatar;
         [SerializeField] private Sprite normalLevel;
         [SerializeField] private Sprite hardLevel;
         [SerializeField] private Sprite superHardLevel;
@@ -58,9 +58,9 @@ namespace Core.Presentation.Lobby.Home
             playButton.SubscribeToThrottleCommand(state.PlayCommand).AddTo(this);
             // playButton.onClick.AddListener(() => state.PlayLevelCommand.Execute(state.SelectedLevel.Value));
             //playButton.onClick.AddListener(() => state.PlayCommand.Execute(Unit.Default));
-            state.LevelType
-                .Subscribe(UpdateLevelType)
-                .AddTo(this);
+            // state.LevelType
+            //     .Subscribe(UpdateLevelType)
+            //     .AddTo(this);
 
             state.EnterCommand
                 .Select(_ => true)
@@ -97,26 +97,26 @@ namespace Core.Presentation.Lobby.Home
 
             return UniTask.CompletedTask;
         }
-        private void UpdateLevelType(LevelType levelType)
-        {
-            switch (levelType)
-            {
-                case LevelType.Hard:
-                    playButton.image.sprite = hardLevel;
-                    difficultText.text = "Hard";
-                    //difficultText.gameObject.SetActive(true);
-                    break;
-                case LevelType.VeryHard:
-                    playButton.image.sprite = superHardLevel;
-                    difficultText.text = "Very Hard";
-                    //difficultText.gameObject.SetActive(true);
-                    break;
-                default:
-                    playButton.image.sprite = normalLevel;
-                    //difficultText.gameObject.SetActive(false);
-                    break;
-            }
-        }
+        // private void UpdateLevelType(LevelType levelType)
+        // {
+        //     switch (levelType)
+        //     {
+        //         case LevelType.Hard:
+        //             playButton.image.sprite = hardLevel;
+        //             difficultText.text = "Hard";
+        //             //difficultText.gameObject.SetActive(true);
+        //             break;
+        //         case LevelType.VeryHard:
+        //             playButton.image.sprite = superHardLevel;
+        //             difficultText.text = "Very Hard";
+        //             //difficultText.gameObject.SetActive(true);
+        //             break;
+        //         default:
+        //             playButton.image.sprite = normalLevel;
+        //             //difficultText.gameObject.SetActive(false);
+        //             break;
+        //     }
+        // }
         public void UpdateLevelText(int level)
         {
             levelText.text = $"Level {level}";

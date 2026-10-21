@@ -1,4 +1,5 @@
 using Core.APIGateway.Level;
+using Core.DI.ModuleInstaller;
 using Core.Presentation.Shared;
 using Core.UseCase.Level;
 using UnityEngine;
@@ -16,9 +17,13 @@ namespace Core.DI
             builder.RegisterInstance(new Router())
                 .AsImplementedInterfaces();
             builder.RegisterModuleInstallerAsset(uiNavigatorInstaller);
+            
+            builder.RegisterModuleInstaller<LobbyModuleInstaller>();
+            builder.RegisterModuleInstaller<CurrencyModuleInstaller>();
+            builder.RegisterModuleInstaller<EnergyModuleInstaller>();
+            builder.RegisterModuleInstaller<BoosterModuleInstaller>();
+            
             builder.Register<TransitionService>(Lifetime.Singleton);
-            builder.RegisterModuleInstaller<Core.DI.ModuleInstaller.BoosterModuleInstaller>();
-            builder.RegisterModuleInstaller<Core.DI.ModuleInstaller.CurrencyModuleInstaller>();
             builder.Register<LevelAPIGateway>(Lifetime.Singleton);
             builder.RegisterSelfAsEntryPoint<LevelUseCase>();
         }

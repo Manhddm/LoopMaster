@@ -270,7 +270,10 @@ namespace Core.Presentation.Lobby
         protected override void DidPushExit(Memory<object> args, LobbyViewState state, LobbyScreen view)
         {
             var homeAnimation = _homeAnimationRepository.Get();
-            homeAnimation.SetActive(false);
+            if (homeAnimation != null)
+            {
+                homeAnimation.SetActive(false);
+            }
         }
 
 

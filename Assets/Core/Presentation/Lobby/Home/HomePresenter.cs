@@ -251,7 +251,10 @@ namespace Core.Presentation.Lobby.Home
 
             _isLeft = true;
             leaveCommand.Execute(Unit.Default);
-            await _homeAnimation.PlayLeave();
+            if (_homeAnimation != null)
+            {
+                await _homeAnimation.PlayLeave();
+            }
             _energyUseCase.SpendEnergy(_energyModel).Forget();
             // AudioManager.StopAllMusic();
             StartLevel.Execute(Unit.Default);

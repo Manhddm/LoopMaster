@@ -45,9 +45,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 18f5bc61d2fcb61429c808292aae437a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  lobbyCamera: {fileID: 976122678}
-  uiCamera: {fileID: 1511494118}
-  canvas: {fileID: 390876257546222775}
 --- !u!114 &31
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -634,6 +631,14 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 8304181892618272262, guid: 89873ef745234264ca768c03ee261d59, type: 3}
+      propertyPath: m_ReferenceResolution.x
+      value: 1080
+      objectReference: {fileID: 0}
+    - target: {fileID: 8304181892618272262, guid: 89873ef745234264ca768c03ee261d59, type: 3}
+      propertyPath: m_ReferenceResolution.y
+      value: 2448
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -642,11 +647,6 @@ PrefabInstance:
 --- !u!1 &390876257546222774 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 6651590347832525149, guid: 89873ef745234264ca768c03ee261d59, type: 3}
-  m_PrefabInstance: {fileID: 390876257546222773}
-  m_PrefabAsset: {fileID: 0}
---- !u!223 &390876257546222775 stripped
-Canvas:
-  m_CorrespondingSourceObject: {fileID: 1140202451856280536, guid: 89873ef745234264ca768c03ee261d59, type: 3}
   m_PrefabInstance: {fileID: 390876257546222773}
   m_PrefabAsset: {fileID: 0}
 --- !u!1660057539 &9223372036854775807

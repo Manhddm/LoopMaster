@@ -17,7 +17,7 @@ namespace Core.Presentation.Lobby
         [SerializeField] private Image selector;
         [SerializeField] private NavigatorView homeNavigatorView;
         [SerializeField] private NavigatorView shopNavigatorView;
-        [SerializeField] private RectTransform adPlaceHolder;
+        // [SerializeField] private RectTransform adPlaceHolder;
 
         public NavigatorView HomeNavigatorView => homeNavigatorView;
         public NavigatorView ShopNavigatorView => shopNavigatorView;
@@ -26,13 +26,13 @@ namespace Core.Presentation.Lobby
 
         public override UniTask InitializeState(LobbyViewState state, Memory<object> args)
         {
-            adPlaceHolder.gameObject.SetActive(false);
+            // adPlaceHolder.gameObject.SetActive(false);
             state.SelectCommand
                 .DistinctUntilChanged()
                 .Subscribe(OnSwitchSelector)
                 .AddTo(this);
-            state.EnableAdHolder.Subscribe(adPlaceHolder.gameObject.SetActive)
-                .AddTo(this);
+            // state.EnableAdHolder.Subscribe(adPlaceHolder.gameObject.SetActive)
+            //     .AddTo(this);
             return UniTask.CompletedTask;
         }
 
