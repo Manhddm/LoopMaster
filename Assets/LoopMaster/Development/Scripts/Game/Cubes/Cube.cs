@@ -20,8 +20,13 @@ namespace LoopMaster.Development.Scripts.Game.Cubes
         private Material _secretMaterial;
         private Sprite _secretSprite;
         private IDisposable _secretSubscription;
-        private Vector3 _initialScale;
-        public Transform CachedTransform { get; private set; }
+        private Vector3 _initialScale = Vector3.one;
+        private Transform _cachedTransform;
+        public Transform CachedTransform
+        {
+            get => _cachedTransform != null ? _cachedTransform : (_cachedTransform = transform);
+            private set => _cachedTransform = value;
+        }
         public int Type { get; private set; }
         public int ColorId => Type > 200 && Type < 300 ? Type - 200 : Type > 100 && Type < 200 ? Type - 100 : Type;
         public int SliceCount { get; private set; }

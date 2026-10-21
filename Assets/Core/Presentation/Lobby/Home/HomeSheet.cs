@@ -1,5 +1,7 @@
 using System;
+using Core.Domain.Level;
 using Core.Presentation.Currency;
+using Core.Presentation.Energy;
 using Core.Utility;
 using Cysharp.Threading.Tasks;
 using MXEngine.MXEngine.MVP;
@@ -12,31 +14,123 @@ namespace Core.Presentation.Lobby.Home
 {
     public sealed class HomeSheet : Sheet<HomeViewState>
     {
-        [SerializeField] private UnityEngine.UI.Button playButton;
-        [SerializeField] private UnityEngine.UI.Button settingsButton;
+        [SerializeField] private EnergyView energyView;
+        [SerializeField] private CurrencyView goldView;
+        [SerializeField] private CurrencyView starView;
+        [SerializeField] private Button settingButton;
+        [SerializeField] private Button playButton;
         [SerializeField] private TMP_Text levelText;
-        [SerializeField] private GameObject settingsPanel;
-        [SerializeField] private UnityEngine.UI.Button closeSettingsButton;
-        [SerializeField] private CurrencyView currencyView;
 
-        public CurrencyView CurrencyView => currencyView;
+        // [SerializeField] private TMP_Text difficultText;
+
+        // [SerializeField] private TMP_Text currentLevelText;
+        /*
+        [SerializeField] private DOTweenAnimation enterAnimation;
+        [SerializeField] private DOTweenAnimation leaveAnimation;
+        [SerializeField] private DOTweenAnimation idleAnimation;
+        */
+        // [SerializeField] private RectTransform leftContainer;
+        // [SerializeField] private RectTransform rightContainer;
+        [SerializeField] private Button btnAvatarProfile;
+        // [SerializeField] private Image imgFrame;
+        //
+        // [SerializeField] private Image imgFrameBG;
+
+        [SerializeField] private Image imgAvatar;
+        [SerializeField] private Sprite normalLevel;
+        [SerializeField] private Sprite hardLevel;
+        [SerializeField] private Sprite superHardLevel;
+
+        public CurrencyView GoldView => goldView;
+
+        // public CurrencyView StarView => starView;
+        public EnergyView EnergyView => energyView;
+        public int TabIndex { get; set; }
 
         public override UniTask InitializeState(HomeViewState state, Memory<object> args)
         {
-            state.Level.Subscribe(levelText, static (x, text) =>
+            // state.Level
+            //     .SubscribeToText(currentLevelText, level => $"{level}")
+            //     .AddTo(this);
+
+            settingButton.SubscribeToThrottleCommand(state.SettingCommand).AddTo(this);
+
+            playButton.SubscribeToThrottleCommand(state.PlayCommand).AddTo(this);
+            // playButton.onClick.AddListener(() => state.PlayLevelCommand.Execute(state.SelectedLevel.Value));
+            //playButton.onClick.AddListener(() => state.PlayCommand.Execute(Unit.Default));
+            // state.LevelType
+            //     .Subscribe(UpdateLevelType)
+            //     .AddTo(this);
+
+            state.EnterCommand
+                .Select(_ => true)
+                .Subscribe(onNext: SetCanPlayButton)
+                .AddTo(this);
+            state.LeaveCommand
+                .Select(_ => false)
+                .Subscribe(onNext: SetCanPlayButton)
+                .AddTo(this);
+            // state.ShowPreBooster
+            //     .Select(x => !x)
+            //     .Subscribe(playButton.gameObject.SetActive);
+            /*
+            state.ResetCommand
+                 .Subscribe(onNext: _ => enterAnimation.tween.Rewind())
+                 .AddTo(this);
+
+            state.CurrentLevel
+                 .SubscribeToText(levelText, level => $"Level {level}")
+                 .AddTo(this);
+          */
+            // state.RefreshMapCellsCommand
+            //      .Subscribe(UpdateLevelCells)
+            //      .AddTo(this);
+            //btnAvatarProfile.SubscribeToCommand(state.ShowProfileCommand).AddTo(this);
+
+            /*
+            enterAnimation.tween.OnComplete(() =>
             {
-                if (text != null) text.text = $"Level {x}";
-            }).AddTo(this);
-            playButton.SubscribeToThrottleCommand(state.Play).AddTo(this);
-            settingsButton.OnClickAsObservable().Subscribe(_ => settingsPanel.SetActive(true)).AddTo(this);
-            closeSettingsButton.OnClickAsObservable().Subscribe(_ => settingsPanel.SetActive(false)).AddTo(this);
-            settingsPanel.SetActive(false);
+                idleAnimation.tween.Rewind();
+                idleAnimation.tween.PlayForward();
+            });
+            */
+
             return UniTask.CompletedTask;
         }
-
-        protected override void OnDestroy()
+        // private void UpdateLevelType(LevelType levelType)
+        // {
+        //     switch (levelType)
+        //     {
+        //         case LevelType.Hard:
+        //             playButton.image.sprite = hardLevel;
+        //             difficultText.text = "Hard";
+        //             //difficultText.gameObject.SetActive(true);
+        //             break;
+        //         case LevelType.VeryHard:
+        //             playButton.image.sprite = superHardLevel;
+        //             difficultText.text = "Very Hard";
+        //             //difficultText.gameObject.SetActive(true);
+        //             break;
+        //         default:
+        //             playButton.image.sprite = normalLevel;
+        //             //difficultText.gameObject.SetActive(false);
+        //             break;
+        //     }
+        // }
+        public void UpdateLevelText(int level)
         {
-            base.OnDestroy();
+            levelText.text = $"Level {level}";
+        }
+        private void SetCanPlayButton(bool canPlay)
+        {
+            if (canPlay)
+            {
+                playButton.interactable = true;
+            }
+            else
+            {
+                playButton.interactable = false;
+            }
         }
     }
 }

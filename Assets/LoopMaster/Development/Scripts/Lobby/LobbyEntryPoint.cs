@@ -2,7 +2,9 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Core.Domain.Commands;
-using Core.Shared;
+using Core.Domain.Lobby.Home;
+using Core.Presentation.Shared;
+using Core.UseCase.Currency;
 using Core.UseCase.Level;
 using Core.Utility;
 using Cysharp.Threading.Tasks;
@@ -18,26 +20,20 @@ namespace LoopMaster.Development.Scripts.Lobby
     [Routes]
     public partial class LobbyEntryPoint : MonoBehaviour
     {
-        [SerializeField] private Camera lobbyCamera;
-        [SerializeField] private Camera uiCamera;
-        [SerializeField] private Canvas canvas;
         [Inject] private TransitionService _transitionService;
         [Inject] private ICommandPublisher _publisher;
+        // [Inject] private RemoteConfigUseCase _remoteConfigUseCase;
+        [Inject] private LevelUseCase _levelUseCase;
+        // [Inject] private AnalyticStatus _analyticStatus;
+        // [Inject] private IHomeAnimationRepository _homeAnimationRepository;
+        // [Inject] private PixelMapSuspendUseCase _suspendUseCase;
+        // [Inject] private OfferUseCase _offerUseCase;
+        // [Inject] private LevelProgressUseCase _levelProgressUseCase;
+        [Inject] private CurrencyUseCase _currencyUseCase;
+        // [Inject] private MigrationUseCase _migrationUseCase;
         
-        private DisposableBag _subscriptions;
         private bool _busy = false;
-
-        private void OnEnable()
-        {
-            SceneManager.sceneUnloaded += OnSceneUnloaded;
-        }
-
-        private void OnDisable() => SceneManager.sceneUnloaded -= OnSceneUnloaded;
-
-        private void OnSceneUnloaded(Scene scene)
-        {
-            if (scene.name == "Gameplay") lobbyCamera.enabled = true;
-        }
+        
 
 
         [Route]
@@ -45,10 +41,11 @@ namespace LoopMaster.Development.Scripts.Lobby
         {
             if (_busy) return;
             _busy = true;
-            canvas.renderMode = RenderMode.ScreenSpaceCamera;
-            canvas.worldCamera = uiCamera;
+            // await _homeAnimationRepository.InitializeAsync();
+            // var homeAnimation = _homeAnimationRepository.Get();
+            // await homeAnimation.InitializeAsync();
             var presenter = await _transitionService.ShowLobbyScreen();
-            presenter.Play.SubscribeAwait(LoadGameplayScene).AddTo(this); 
+            presenter.StartLevel.SubscribeAwait(LoadGameplayScene).AddTo(this);
         }
 
         private async ValueTask LoadGameplayScene(Unit arg1, CancellationToken token)

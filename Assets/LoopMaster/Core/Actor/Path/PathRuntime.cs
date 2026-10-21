@@ -7,14 +7,6 @@ namespace LoopMaster.Core.Actor.Path
     public sealed class PathRuntime
     {
         private readonly Spline _spline;
-        public int Occupied { get; internal set; }
-        public int Reserved { get; internal set; }
-        internal LoopMaster.Development.Scripts.Game.Boxs.Box EmittingBox;
-        internal void Reset()
-        {
-            Occupied = Reserved = 0;
-            EmittingBox = null;
-        }
         public float Length { get; }
         public bool IsClosed => _spline.Closed;
 

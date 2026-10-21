@@ -1,5 +1,5 @@
 using Core.Presentation.PauseGame;
-using Core.Shared;
+using Core.Presentation.Shared;
 using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Domain;
 using LoopMaster.Development.Scripts.Input;

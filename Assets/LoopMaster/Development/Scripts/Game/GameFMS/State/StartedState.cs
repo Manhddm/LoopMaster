@@ -1,3 +1,4 @@
+using LoopMaster.Development.Scripts.Game.Session;
 using LoopMaster.Core.Domain;
 using LoopMaster.Development.Scripts.Input;
 using R3;
@@ -17,7 +18,10 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
         {
             _touchInput = touchInput;
             _session = session;
-            session.WonCommand.Subscribe(WinAndTakeOut).AddTo(ref _bag);
+            session.State
+                .Where(s => s != PuzzleState.Playing)
+                .Subscribe(s => WinAndTakeOut(s == PuzzleState.Won))
+                .AddTo(ref _bag);
             stateMachine.Configure(GameState.Started)
                 .OnEntryFrom(GameCommand.Start, OnEntryFromStart, "StartedState OnEntryFromStart")
                 .OnEntryFrom(GameCommand.Resume, OnEntryFromResume, "StartedState OnEntryFromResume")
@@ -35,7 +39,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
         private void OnEntryFromStart()
         {
             Debug.Log("StartedState OnEntryFromStart");
-            _session.IsPaused = false;
+
             // _unityEventUseCase.ApplicationPauseCommand
             //                   .Where(_ => Context.CanSuspend)
             //                   .Subscribe(HandleApplicationPause)

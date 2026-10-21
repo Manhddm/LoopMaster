@@ -2,6 +2,7 @@
   "name": "Core.APIGateway",
   "references": [
     "UniTask",
-    "Core.Domain"
+    "Core.Domain",
+    "Core.Utility"
   ]
 }

@@ -45,8 +45,8 @@ namespace Core.Presentation.Gameplay.Booster
             _state.IsUnlocked.Value && !_state.IsBusy.Value && _state.Amount.Value > 0;
         private void OnBoosterUnlocked(bool isUnlocked)
         {
-            unlockedPanel.gameObject.SetActive(isUnlocked);
-            lockedPanel.gameObject.SetActive(!isUnlocked); 
+            if (unlockedPanel != null) unlockedPanel.gameObject.SetActive(isUnlocked);
+            if (lockedPanel != null) lockedPanel.gameObject.SetActive(!isUnlocked);
             RefreshInteractable();
             //bgImage.color = isUnlocked ? Color.white : lockedColor;
             //boosterIcon.color = isUnlocked ? Color.white : lockedColor;
