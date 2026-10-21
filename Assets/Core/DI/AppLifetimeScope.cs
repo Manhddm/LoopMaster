@@ -1,5 +1,5 @@
 using Core.APIGateway.Level;
-using Core.Shared;
+using Core.Presentation.Shared;
 using Core.UseCase.Level;
 using UnityEngine;
 using VContainer;

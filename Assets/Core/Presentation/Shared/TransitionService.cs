@@ -17,7 +17,7 @@ using ZBase.UnityScreenNavigator.Core.Modals;
 using ZBase.UnityScreenNavigator.Core.Screens;
 using ZBase.UnityScreenNavigator.Core.Windows;
 
-namespace Core.Shared
+namespace Core.Presentation.Shared
 {
     public interface ICloseTransition
     {
