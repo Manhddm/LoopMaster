@@ -240,7 +240,7 @@ namespace Core.Presentation.Lobby.Home
 
         private async UniTask OnLeave(ReactiveCommand<Unit> leaveCommand)
         {
-            if (!_energyModel.HasEnergy)
+            if (_energyModel.IsEmpty)
             {
                 ShowAddMoreEnergy();
                 return;
@@ -255,7 +255,7 @@ namespace Core.Presentation.Lobby.Home
             {
                 await _homeAnimation.PlayLeave();
             }
-            _energyUseCase.SpendEnergy(_energyModel).Forget();
+            await _energyUseCase.SpendEnergy(_energyModel);
             // AudioManager.StopAllMusic();
             StartLevel.Execute(Unit.Default);
             // homeAnimation.SetActive(false);

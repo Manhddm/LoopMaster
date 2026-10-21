@@ -1,4 +1,5 @@
 using Core.Presentation.Shared;
+using Core.UseCase.Energy;
 using Core.UseCase.Level;
 using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Domain;
@@ -10,55 +11,56 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
     {
         private readonly TransitionService _transitionService;
         private readonly LevelUseCase _levelUseCase;
-        public WonState(GameStateMachine stateMachine, GameContext context, TransitionService transitionService, LevelUseCase levelUseCase) : base(stateMachine, context)
+        private readonly EnergyUseCase _energyUseCase;
+
+        public WonState(GameStateMachine stateMachine, GameContext context, TransitionService transitionService, LevelUseCase levelUseCase, EnergyUseCase energyUseCase) : base(stateMachine, context)
         {
             _levelUseCase = levelUseCase;
             _transitionService = transitionService;
+            _energyUseCase = energyUseCase;
             stateMachine.Configure(GameState.Won)
                 .OnEntryAsync(OnEntry, "WonState OnEntry");
         }
 
         private async UniTask OnEntry()
         {
-            // Context.GameStopwatch.Stop();
-            // Context.CanSuspend = false;
-            // _cameraController.ShowOverview(true);
             await Context.GameplayPresenter.MoveOut();
-            // _trayView.MoveOut();
-            // AudioManager.PlaySound(SoundType._SFX_Prewin_Firework);
-            // Context.ScreenPresenter.FadeMusic(true);
-            // if (!Context.IsLevelReplay)
-            // {
-                // await _publisher.PublishAsync(new WinLevelCommand
-                // {
-                //     Level = Context.LevelSelected,
-                //     // Duration = Context.GameStopwatch.Elapsed,
-                //     // MoveUsed = Context.CurrentMove.Value,
-                //     LiveUsed = Context.RetryCount,
-                //     // HintUsed = Context.BoosterCount,
-                // });
 
-                // await _publisher.PublishAsync(new LevelInfoCommand()
-                // {
-                //     Level = Context.LevelSelected,
-                //     WinStatus = "win",
-                //     // ColorSequence = _matchController.GetColorSequence(),
-                //     // MatchSequence = _matchController.GetMatchSequence(),
-                // });
+            // 1. Thắng màn chơi: hồi lại 1 tim đã bị trừ trước đó
+            if (_energyUseCase != null)
+            {
+                var energyModel = await _energyUseCase.GetEnergyModel();
+                await _energyUseCase.AddEnergy(energyModel, 1);
+            }
 
-                // var winStreakModel = await _winStreakUseCase.GetModel(GameMode.Campaign);
-                // await _winStreakUseCase.IncreaseStreak(winStreakModel);
-            // }
             var model = await _levelUseCase.GetModel();
             await _levelUseCase.IncreaseLevel(model);
-            var winPresenter =  await _transitionService.ShowWinGameModal();
+            var winPresenter = await _transitionService.ShowWinGameModal();
             var claimTask = winPresenter.Claimed;
             await UniTask.WhenAll(claimTask);
             _transitionService.CloseAllPopup();
+
             bool isLevelBackToLobby = model.CurrentLevel.Value >= GameConfig.LEVEL_BACK_TO_LOBBY;
             if (!isLevelBackToLobby)
             {
-                Context.OnRetry?.Invoke();
+                // 2. Cứ vào level mới thì trừ sẵn 1 tim
+                if (_energyUseCase != null)
+                {
+                    var energyModel = await _energyUseCase.GetEnergyModel();
+                    if (!energyModel.IsEmpty)
+                    {
+                        await _energyUseCase.SpendEnergy(energyModel, 1);
+                        Context.OnRetry?.Invoke();
+                    }
+                    else
+                    {
+                        Context.OnBackToLobby?.Invoke();
+                    }
+                }
+                else
+                {
+                    Context.OnRetry?.Invoke();
+                }
             }
             else
             {
