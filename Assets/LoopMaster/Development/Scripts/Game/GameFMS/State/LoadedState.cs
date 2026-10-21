@@ -1,5 +1,5 @@
 using System;
-using Core.Shared;
+using Core.Presentation.Shared;
 using Cysharp.Threading.Tasks;
 using LoopMaster.Development.Scripts.Input;
 using R3;

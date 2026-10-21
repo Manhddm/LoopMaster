@@ -1,6 +1,6 @@
 using LoopMaster.Development.Scripts.Game.Session;
 using System;
-using Core.Shared;
+using Core.Presentation.Shared;
 using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Domain;
 using LoopMaster.Development.Scripts.Game.Map;

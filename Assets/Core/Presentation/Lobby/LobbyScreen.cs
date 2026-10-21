@@ -1,35 +1,54 @@
 using System;
+using Core.Presentation.Lobby.Navigators;
 using Cysharp.Threading.Tasks;
+using LitMotion;
+using LitMotion.Extensions;
+using MXEngine.MXEngine.GUIComponents.TabGroup;
 using MXEngine.MXEngine.MVP;
 using R3;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Core.Presentation.Lobby
 {
     public sealed class LobbyScreen : Screen<LobbyViewState>
     {
-        [SerializeField] private LobbyTabGroup tabGroup;
-        [SerializeField] private UnityEngine.UI.Button homeButton;
-        [SerializeField] private UnityEngine.UI.Button shopButton;
-        [SerializeField] private RectTransform selector;
-        private DisposableBag _subscriptions;
-        public LobbyTabGroup TabGroup => tabGroup;
+        [SerializeField] private TabGroup lobbyTabGroup;
+        [SerializeField] private Image selector;
+        [SerializeField] private NavigatorView homeNavigatorView;
+        [SerializeField] private NavigatorView shopNavigatorView;
+        [SerializeField] private RectTransform adPlaceHolder;
+
+        public NavigatorView HomeNavigatorView => homeNavigatorView;
+        public NavigatorView ShopNavigatorView => shopNavigatorView;
+
+        public TabGroup LobbyTabGroup => lobbyTabGroup;
+
         public override UniTask InitializeState(LobbyViewState state, Memory<object> args)
         {
-            homeButton.OnClickAsObservable().Subscribe(_ => state.SelectTab.Execute(1)).AddTo(ref _subscriptions);
-            shopButton.OnClickAsObservable().Subscribe(_ => state.SelectTab.Execute(0)).AddTo(ref _subscriptions);
-            state.SelectedTab.Subscribe(index =>
-            {
-                selector.anchorMin = new Vector2(index * 0.5f, 0);
-                selector.anchorMax = new Vector2((index + 1) * 0.5f, 1);
-                selector.offsetMin = selector.offsetMax = Vector2.zero;
-            }).AddTo(ref _subscriptions);
+            adPlaceHolder.gameObject.SetActive(false);
+            state.SelectCommand
+                .DistinctUntilChanged()
+                .Subscribe(OnSwitchSelector)
+                .AddTo(this);
+            state.EnableAdHolder.Subscribe(adPlaceHolder.gameObject.SetActive)
+                .AddTo(this);
             return UniTask.CompletedTask;
         }
-        protected override void OnDestroy()
+
+        private void OnSwitchSelector(NavigatorView navigatorView)
         {
-            _subscriptions.Dispose();
-            base.OnDestroy();
+            var duration = 0.15f;
+            LMotion.Create(selector.transform.position.x, navigatorView.transform.position.x, duration)
+                .WithEase(Ease.OutQuad)
+                .WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
+                .BindToPositionX(selector.transform);
+
+            LMotion.Create(1, 0.65f, duration / 2f)
+                .WithEase(Ease.InOutSine)
+                .WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
+                .WithLoops(2, LoopType.Flip)
+                .BindToLocalScaleY(selector.transform);
         }
     }
 }

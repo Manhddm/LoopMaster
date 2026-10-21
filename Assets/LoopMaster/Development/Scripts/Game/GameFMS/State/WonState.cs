@@ -1,4 +1,4 @@
-using Core.Shared;
+using Core.Presentation.Shared;
 using Core.UseCase.Level;
 using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Domain;

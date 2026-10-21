@@ -2,7 +2,7 @@ using System;
 using System.Threading;
 using Core.Domain.Commands;
 using Core.Domain.Level;
-using Core.Shared;
+using Core.Presentation.Shared;
 using Core.UseCase.Level;
 using Core.Utility;
 using Cysharp.Threading.Tasks;

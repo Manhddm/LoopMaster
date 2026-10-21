@@ -12,7 +12,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
     /// </summary>
     public sealed class PathTrafficSystem
     {
-        public const float SliceSpacing = 0.15f;
+        public const float SliceSpacing = 0.1f;
         public const float DistanceTolerance = 0.00001f;
 
         private float[] _pathTravel = Array.Empty<float>();
