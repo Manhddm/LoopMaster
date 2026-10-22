@@ -27,6 +27,7 @@ namespace LoopMaster.Development.Scripts.Game
             private set => _cachedTransform = value;
         }
         public int Type { get; private set; }
+        internal void SetType(int type) => Type = type;
         public int ColorId => Type > 200 ? Type - 200 : Type > 100 ? Type - 100 : Type;
         public PathRuntime Path { get; internal set; }
         public Box Source { get; private set; }
