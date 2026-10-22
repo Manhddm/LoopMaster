@@ -91,11 +91,15 @@ namespace LoopMaster.Development.Scripts.Game.Session
                 else
                 {
                     var lane = road.GetLane(path);
-                    if (slice.GatePassOrder != 0 && lane?.EmittingBox != null &&
-                        path.Wrap(lane.EmittingBox.PortDistance - slice.Distance) <= travel)
-                        slice.GatePassOrder = 0;
+                    float toPortBefore = lane?.EmittingBox != null ? path.Wrap(lane.EmittingBox.PortDistance - slice.Distance) : 0;
                     slice.Distance = path.Wrap(slice.Distance + travel);
                     slice.Travelled += travel;
+                    if (slice.GatePassOrder != 0 && lane?.EmittingBox != null)
+                    {
+                        float toPortAfter = path.Wrap(lane.EmittingBox.PortDistance - slice.Distance);
+                        if (toPortBefore <= travel + PathTrafficSystem.DistanceTolerance && toPortAfter > toPortBefore)
+                            slice.GatePassOrder = 0;
+                    }
                 }
             }
         }
@@ -118,19 +122,36 @@ namespace LoopMaster.Development.Scripts.Game.Session
                 slice.Location = SliceLocation.OnPath;
                 // Đáp tại miệng khay; lát chỉ bắt đầu chạy trên ray ở bước mô phỏng sau.
                 slice.Travelled = 0;
-                slice.Distance = path.Wrap(source.PortDistance);
-                slice.PlayLandingBounce();
             }
+        }
+
+        /// <summary>
+        /// Kiểm tra xem đợt phát của khay còn lát nào đang đứng chờ xuất phát (ReleaseWait > 0) tại các điểm đáp hay không.
+        /// Giữ cổng chặn (Emission Gate) đóng cho tới khi toàn bộ lát của đợt đã bắt đầu lăn bánh.
+        /// </summary>
+        public bool HasUnreleasedBatchSlices(Box source)
+        {
+            for (int i = 0; i < _slices.Length; i++)
+            {
+                var slice = _slices[i];
+                if (slice.Location == SliceLocation.OnPath &&
+                    slice.Source == source &&
+                    slice.BatchOrder == source.EmissionOrder &&
+                    slice.ReleaseWait > PathTrafficSystem.DistanceTolerance)
+                    return true;
+            }
+            return false;
         }
 
         public void SelectEmittingBoxForEachPath(RoadLedger road, IReadOnlyList<Box> boxes)
         {
             // Mỗi ray chỉ có một khay được phát lát tại một thời điểm; chọn theo thứ tự nhấn.
+            // Giữ EmittingBox cho đến khi toàn bộ lát của đợt đã đáp xong VÀ đã tách khỏi điểm chờ (ReleaseWait == 0).
             for (int p = 0; p < road.LaneCount; p++)
             {
                 var lane = road.GetLane(p);
                 var path = lane.Path;
-                if (lane.EmittingBox != null && !lane.EmittingBox.IsEmitting)
+                if (lane.EmittingBox != null && !lane.EmittingBox.IsEmitting && !HasUnreleasedBatchSlices(lane.EmittingBox))
                     lane.EmittingBox = null;
                 if (lane.EmittingBox == null)
                 {
@@ -187,19 +208,36 @@ namespace LoopMaster.Development.Scripts.Game.Session
             PathTrafficSystem traffic)
         {
             var path = source.Path;
-            for (int i = 0; i < _slices.Length; i++)
+            // Lát đầu tiên của đợt phải chắc chắn cả 3 điểm đáp đều trống; các lát sau chỉ cần điểm đáp của chính nó.
+            int spotsToCheck = source.EmittedInBatch == 0 ? Slice.LandingSpots : 1;
+            for (int s = 0; s < spotsToCheck; s++)
             {
-                var slice = _slices[i];
-                if (slice.Path != source.Path) continue;
-                float position;
-                if (slice.Location == SliceLocation.OnPath)
-                    position = slice.Distance + traffic.LimitSliceTravelAtEmissionGate(slice, pathSpeed * emissionDuration, road);
-                else if (slice.Location == SliceLocation.Emitting)
-                    position = slice.Distance + pathSpeed * slice.EmissionTime;
-                else continue;
-                // Dự đoán khoảng cách tại điểm đáp, kể cả lát còn đang bay từ khay lên ray.
-                float gap = path.Wrap(position - source.PortDistance);
-                if (Math.Min(gap, path.Length - gap) + PathTrafficSystem.DistanceTolerance < PathTrafficSystem.SliceSpacing) return false;
+                float offset = source.EmittedInBatch == 0
+                    ? Slice.LandingSpotOffset(s)
+                    : Slice.LandingOffset(source.EmittedInBatch);
+                float landing = path.Wrap(source.PortDistance + offset);
+                for (int i = 0; i < _slices.Length; i++)
+                {
+                    var slice = _slices[i];
+                    if (slice.Path != source.Path) continue;
+                    // Các lát cùng đợt đáp chồng lên nhau nên không tính khoảng cách với nhau.
+                    if (slice.IsInBatchOf(source)) continue;
+                    float position;
+                    if (slice.Location == SliceLocation.OnPath)
+                    {
+                        // Không nhả khi đang có lát cũ nằm ngay trong vùng điểm đáp hiện tại.
+                        float currentGap = path.Wrap(slice.Distance - landing);
+                        if (Math.Min(currentGap, path.Length - currentGap) + PathTrafficSystem.DistanceTolerance < PathTrafficSystem.SliceSpacing)
+                            return false;
+                        position = slice.Distance + traffic.LimitSliceTravelAtEmissionGate(slice, pathSpeed * emissionDuration, road);
+                    }
+                    else if (slice.Location == SliceLocation.Emitting)
+                        position = slice.Distance + pathSpeed * slice.EmissionTime;
+                    else continue;
+                    // Dự đoán khoảng cách tại điểm đáp, kể cả lát còn đang bay từ khay lên ray.
+                    float gap = path.Wrap(position - landing);
+                    if (Math.Min(gap, path.Length - gap) + PathTrafficSystem.DistanceTolerance < PathTrafficSystem.SliceSpacing) return false;
+                }
             }
             return true;
         }
@@ -211,6 +249,8 @@ namespace LoopMaster.Development.Scripts.Game.Session
             {
                 var slice = _slices[i];
                 if (slice.Location != SliceLocation.OnPath || slice.Path != landing.Path) continue;
+                // Lát cùng đợt đang chờ ở miệng khay: được phép đáp chồng.
+                if (slice.IsHeldOnPath && slice.Source == landing.Source && slice.BatchOrder == landing.BatchOrder) continue;
                 float gap = path.Wrap(slice.Distance - landing.Distance);
                 if (Math.Min(gap, path.Length - gap) + PathTrafficSystem.DistanceTolerance < PathTrafficSystem.SliceSpacing) return false;
             }
@@ -233,7 +273,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
             sliceFactory.Configure(slice, cube.Type);
             slice.BeginEmission(cube.Type, source, slot);
             undo.TrackActiveSlice(slice, source);
-            source.EmissionCooldown = PathTrafficSystem.SliceSpacing / pathSpeed;
+            source.EmissionCooldown = (PathTrafficSystem.SliceSpacing / pathSpeed) * 0.7f;
             var emptiedCube = source.PopSlice();
             if (emptiedCube != null) emptiedCube.ReturnToPool();
         }

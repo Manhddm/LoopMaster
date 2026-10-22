@@ -1,7 +1,5 @@
 using LoopMaster.Development.Scripts.Game.Session;
 using System;
-using LitMotion;
-using LitMotion.Extensions;
 using LoopMaster.Core.Actor.Path;
 using LoopMaster.Core.Domain;
 using LoopMaster.Development.Scripts.Game.Boxs;
@@ -15,8 +13,10 @@ namespace LoopMaster.Development.Scripts.Game
     public class Slice : MonoBehaviour, IReturnable<Slice>, IPoolCallbackReceiver
     {
         public const int PerCube = 10;
-        public const float EmissionJumpHeight = 3f;
-        public const float ReceiveJumpHeight = 3f;
+        // Số điểm đáp ở miệng khay: 3 điểm, phân phối theo quy tắc 3 - 3 - 4 từ xa nhất ra gần nhất.
+        public const int LandingSpots = 3;
+        public const float EmissionJumpHeight = 2f;
+        public const float ReceiveJumpHeight = 2f;
 
         [SerializeField] private MeshRenderer meshRenderer;
         [SerializeField] private float offsetY = 0.4f;
@@ -38,9 +38,52 @@ namespace LoopMaster.Development.Scripts.Game
         public int SlotIndex { get; internal set; }
         public SliceLocation Location { get; internal set; }
         internal long GatePassOrder;
+        // Thứ tự đợt phát của khay nguồn khi lát này được nhả ra; dùng để biết lát còn thuộc đợt đang nhả hay không.
+        internal long BatchOrder;
+        // Thứ tự nhả trong đợt (0 = lát đầu tiên, xuất phát trước).
+        internal int BatchIndex;
+        // Quãng đường còn phải chờ sau khi cả đợt nhả xong, để các lát tách nhau đúng SliceSpacing khi xuất phát.
+        internal float ReleaseWait;
+
+        /// <summary>
+        /// Phân phối điểm đáp ở miệng khay theo tỉ lệ 3 - 3 - 4 từ xa nhất ra gần nhất:
+        /// - 3 lát đầu (0, 1, 2): spot 0 (xa nhất, offset = 2 * SliceSpacing)
+        /// - 3 lát giữa (3, 4, 5): spot 1 (ở giữa, offset = 1 * SliceSpacing)
+        /// - 4 lát cuối (6, 7, 8, 9): spot 2 (gần nhất, offset = 0 * SliceSpacing)
+        /// </summary>
+        public static int LandingSpotIndex(int batchIndex)
+        {
+            int sub = batchIndex % PerCube;
+            if (sub < 3) return 0;
+            if (sub < 6) return 1;
+            return 2;
+        }
+
+        public static float LandingSpotOffset(int spotIndex) =>
+            (LandingSpots - 1 - spotIndex) * PathTrafficSystem.SliceSpacing;
+
+        /// <summary>Độ lệch dọc ray (so với miệng khay) của điểm đáp ứng với thứ tự lát trong đợt.</summary>
+        internal static float LandingOffset(int batchIndex) =>
+            LandingSpotOffset(LandingSpotIndex(batchIndex));
+
+        /// <summary>
+        /// Quãng đường chờ sau khi khay kết thúc nhả đợt, để cả đoàn lát tách đều đúng khoảng cách SliceSpacing khi xuất phát:
+        /// - spot 0: wait = (batchIndex - 0) * SliceSpacing
+        /// - spot 1: wait = (batchIndex - 1) * SliceSpacing
+        /// - spot 2: wait = (batchIndex - 2) * SliceSpacing
+        /// Tổng quát: (batchIndex - spotIndex) * SliceSpacing
+        /// </summary>
+        public static float CalculateReleaseWait(int batchIndex) =>
+            (batchIndex - LandingSpotIndex(batchIndex)) * PathTrafficSystem.SliceSpacing;
+
+        public bool IsInBatchOf(Box box) => Source == box && BatchOrder == box.EmissionOrder &&
+            (Location == SliceLocation.Emitting || IsHeldOnPath);
+
+        public bool IsHeldOnPath => Location == SliceLocation.OnPath && Source != null &&
+            Source.IsEmitting && Source.EmissionOrder == BatchOrder;
+
         private bool _returned;
         private Vector3 _initialScale = Vector3.one;
-        private MotionHandle _punchMotion;
 
         private void Awake()
         {
@@ -65,7 +108,11 @@ namespace LoopMaster.Development.Scripts.Game
             Source = source;
             Target = null;
             Path = source.Path;
-            Distance = Path.Wrap(source.PortDistance);
+            // Đợt được chia ra 3 điểm đáp theo thứ tự 3 - 3 - 4 từ xa nhất ra gần nhất.
+            BatchIndex = source.EmittedInBatch++;
+            Distance = Path.Wrap(source.PortDistance + LandingOffset(BatchIndex));
+            ReleaseWait = CalculateReleaseWait(BatchIndex);
+            BatchOrder = source.EmissionOrder;
             SlotIndex = slotIndex;
             Travelled = ReceiveTime = EmissionTime = 0;
             GatePassOrder = 0;
@@ -99,27 +146,14 @@ namespace LoopMaster.Development.Scripts.Game
             Distance = Travelled = ReceiveTime = EmissionTime = 0;
             SlotIndex = -1;
             GatePassOrder = 0;
+            BatchOrder = 0;
+            BatchIndex = 0;
+            ReleaseWait = 0;
             Location = SliceLocation.Inactive;
         }
 
         private void ResetMotion()
         {
-            _punchMotion.TryCancel();
-        }
-
-        /// <summary>
-        /// Hiệu ứng nhún nảy (Squash & Stretch) khi lát tiếp đất thành công lên đường ray,
-        /// học theo hiệu ứng DOPunchScale(new Vector3(0.15f, -0.1f, 0.15f), 0.15f) của bản gốc.
-        /// </summary>
-        public void PlayLandingBounce()
-        {
-            if (!Application.isPlaying) return;
-            _punchMotion.TryCancel();
-            CachedTransform.localScale = _initialScale;
-            _punchMotion = LMotion.Punch.Create(_initialScale, new Vector3(0.15f, -0.1f, 0.15f), 0.15f)
-                .WithFrequency(5)
-                .BindToLocalScale(CachedTransform)
-                .AddTo(this);
         }
 
         /// <summary>
@@ -269,11 +303,6 @@ namespace LoopMaster.Development.Scripts.Game
             }
         }
         public Action<Slice> ReturnAction { get; set; }
-
-        private void OnDestroy()
-        {
-            _punchMotion.TryCancel();
-        }
     }
     public enum SliceLocation { Inactive, OnPath, Receiving, Emitting }
 }
