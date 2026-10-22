@@ -1,4 +1,6 @@
 using System;
+using LitMotion;
+using LitMotion.Extensions;
 using LoopMaster.Core.Actor.Cube;
 using LoopMaster.Development.Scripts.Game.Map;
 using LoopMaster.Scripts.Pools;
@@ -40,6 +42,7 @@ namespace LoopMaster.Development.Scripts.Game.Cubes
         private float _feedbackTime;
         private bool _feedbackActive;
         private Color _feedbackColor;
+        private MotionHandle _receiveFeedbackMotion;
 
         internal void Initialize(CubeData data, MapBuilder layout = null)
         {
@@ -171,9 +174,25 @@ namespace LoopMaster.Development.Scripts.Game.Cubes
         public void SetSize(float size) => CachedTransform.localScale =
             new Vector3(_initialScale.x, _initialScale.y, _initialScale.z * size);
 
+        /// <summary>
+        /// Hiệu ứng nhún nảy (Squash & Stretch) nhẹ khi Cube nhận một lát Slice từ băng chuyền,
+        /// học theo hiệu ứng DOPunchScale(new Vector3(0.05f, 0.05f, 0.05f), 0.1f) của bản gốc.
+        /// </summary>
+        internal void PlayReceiveFeedback()
+        {
+            if (!Application.isPlaying) return;
+            _receiveFeedbackMotion.TryCancel();
+            Vector3 currentScale = CachedTransform.localScale;
+            _receiveFeedbackMotion = LMotion.Punch.Create(currentScale, new Vector3(0.05f, 0.05f, 0.05f), 0.1f)
+                .WithFrequency(5)
+                .BindToLocalScale(CachedTransform)
+                .AddTo(this);
+        }
+
         public void OnRent() => _returned = false;
         public void OnReturn()
         {
+            _receiveFeedbackMotion.TryCancel();
             ClearRejectedFeedback();
             Box = null;
             Type = SliceCount = NumLock = GroupKeyId = 0;
@@ -188,6 +207,7 @@ namespace LoopMaster.Development.Scripts.Game.Cubes
 
         private void OnDestroy()
         {
+            _receiveFeedbackMotion.TryCancel();
             _secretSubscription?.Dispose();
             IsSecret.Dispose();
         }

@@ -28,8 +28,8 @@ namespace LoopMaster.Development.Scripts.Game.Session
         #region Hằng số và trường dữ liệu
 
         public const float PathSpeed = 3f;
-        public const float ReceiveDuration = 0.25f;
-        public const float EmissionDuration = 0.25f;
+        public const float ReceiveDuration = 0.35f;
+        public const float EmissionDuration = 0.2f;
         public const float SliceSpacing = PathTrafficSystem.SliceSpacing;
         private const float SimulationStep = SliceSpacing / PathSpeed * 0.5f;
 
@@ -250,6 +250,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
 
             source.PendingEmission = amount;
             source.EmissionOrder = ++_emissionOrder;
+            source.EmittedInBatch = 0;
             source.EmissionCooldown = 0;
             _road.Reserve(path, amount);
             _conveyor.SelectEmittingBoxForEachPath(_road, _boxes);

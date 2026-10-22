@@ -21,6 +21,8 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
         public int PendingEmission { get; internal set; }
         public int EmittingSlices { get; internal set; }
         internal long EmissionOrder;
+        // Số lát đã nhả ra trong đợt gửi hiện tại; dùng để xếp vị trí đáp lần lượt trên ray.
+        internal int EmittedInBatch;
         internal float EmissionCooldown;
         public PathRuntime Path { get; private set; }
         public float PortDistance { get; private set; }
@@ -305,6 +307,7 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
         {
             StoredSlices = ReservedSlices = ReservedColor = PendingEmission = EmittingSlices = CompletedColor = 0;
             EmissionOrder = 0;
+            EmittedInBatch = 0;
             EmissionCooldown = 0;
             Path = null;
             PortDistance = 0;

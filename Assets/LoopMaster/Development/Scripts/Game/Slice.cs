@@ -1,6 +1,5 @@
 using LoopMaster.Development.Scripts.Game.Session;
 using System;
-using LitMotion;
 using LoopMaster.Core.Actor.Path;
 using LoopMaster.Core.Domain;
 using LoopMaster.Development.Scripts.Game.Boxs;
@@ -14,6 +13,11 @@ namespace LoopMaster.Development.Scripts.Game
     public class Slice : MonoBehaviour, IReturnable<Slice>, IPoolCallbackReceiver
     {
         public const int PerCube = 10;
+        // Số điểm đáp ở miệng khay: 3 điểm, phân phối theo quy tắc 3 - 3 - 4 từ xa nhất ra gần nhất.
+        public const int LandingSpots = 3;
+        public const float EmissionJumpHeight = 2f;
+        public const float ReceiveJumpHeight = 2f;
+
         [SerializeField] private MeshRenderer meshRenderer;
         [SerializeField] private float offsetY = 0.4f;
         private Transform _cachedTransform;
@@ -34,23 +38,63 @@ namespace LoopMaster.Development.Scripts.Game
         public int SlotIndex { get; internal set; }
         public SliceLocation Location { get; internal set; }
         internal long GatePassOrder;
+        // Thứ tự đợt phát của khay nguồn khi lát này được nhả ra; dùng để biết lát còn thuộc đợt đang nhả hay không.
+        internal long BatchOrder;
+        // Thứ tự nhả trong đợt (0 = lát đầu tiên, xuất phát trước).
+        internal int BatchIndex;
+        // Quãng đường còn phải chờ sau khi cả đợt nhả xong, để các lát tách nhau đúng SliceSpacing khi xuất phát.
+        internal float ReleaseWait;
+
+        /// <summary>
+        /// Phân phối điểm đáp ở miệng khay theo tỉ lệ 3 - 3 - 4 từ xa nhất ra gần nhất:
+        /// - 3 lát đầu (0, 1, 2): spot 0 (xa nhất, offset = 2 * SliceSpacing)
+        /// - 3 lát giữa (3, 4, 5): spot 1 (ở giữa, offset = 1 * SliceSpacing)
+        /// - 4 lát cuối (6, 7, 8, 9): spot 2 (gần nhất, offset = 0 * SliceSpacing)
+        /// </summary>
+        public static int LandingSpotIndex(int batchIndex)
+        {
+            int sub = batchIndex % PerCube;
+            if (sub < 3) return 0;
+            if (sub < 6) return 1;
+            return 2;
+        }
+
+        public static float LandingSpotOffset(int spotIndex) =>
+            (LandingSpots - 1 - spotIndex) * PathTrafficSystem.SliceSpacing;
+
+        /// <summary>Độ lệch dọc ray (so với miệng khay) của điểm đáp ứng với thứ tự lát trong đợt.</summary>
+        internal static float LandingOffset(int batchIndex) =>
+            LandingSpotOffset(LandingSpotIndex(batchIndex));
+
+        /// <summary>
+        /// Quãng đường chờ sau khi khay kết thúc nhả đợt, để cả đoàn lát tách đều đúng khoảng cách SliceSpacing khi xuất phát:
+        /// - spot 0: wait = (batchIndex - 0) * SliceSpacing
+        /// - spot 1: wait = (batchIndex - 1) * SliceSpacing
+        /// - spot 2: wait = (batchIndex - 2) * SliceSpacing
+        /// Tổng quát: (batchIndex - spotIndex) * SliceSpacing
+        /// </summary>
+        public static float CalculateReleaseWait(int batchIndex) =>
+            (batchIndex - LandingSpotIndex(batchIndex)) * PathTrafficSystem.SliceSpacing;
+
+        public bool IsInBatchOf(Box box) => Source == box && BatchOrder == box.EmissionOrder &&
+            (Location == SliceLocation.Emitting || IsHeldOnPath);
+
+        public bool IsHeldOnPath => Location == SliceLocation.OnPath && Source != null &&
+            Source.IsEmitting && Source.EmissionOrder == BatchOrder;
+
         private bool _returned;
         private Vector3 _initialScale = Vector3.one;
-        private readonly ManualMotionDispatcher _motionDispatcher = new ManualMotionDispatcher();
-        private MotionHandle _jumpMotion;
-        private MotionHandle _jumpScaleMotion;
-        private bool _jumpMotionStarted;
+
         private void Awake()
         {
             CachedTransform = transform;
             _initialScale = CachedTransform.localScale;
         }
+
         public void OnRent() => _returned = false;
         public void OnReturn()
         {
-            _jumpMotion.TryCancel();
-            _motionDispatcher.Reset();
-            _jumpMotionStarted = false;
+            ResetMotion();
             ResetState();
             CachedTransform.localScale = _initialScale;
             _returned = true;
@@ -64,7 +108,11 @@ namespace LoopMaster.Development.Scripts.Game
             Source = source;
             Target = null;
             Path = source.Path;
-            Distance = Path.Wrap(source.PortDistance);
+            // Đợt được chia ra 3 điểm đáp theo thứ tự 3 - 3 - 4 từ xa nhất ra gần nhất.
+            BatchIndex = source.EmittedInBatch++;
+            Distance = Path.Wrap(source.PortDistance + LandingOffset(BatchIndex));
+            ReleaseWait = CalculateReleaseWait(BatchIndex);
+            BatchOrder = source.EmissionOrder;
             SlotIndex = slotIndex;
             Travelled = ReceiveTime = EmissionTime = 0;
             GatePassOrder = 0;
@@ -98,15 +146,45 @@ namespace LoopMaster.Development.Scripts.Game
             Distance = Travelled = ReceiveTime = EmissionTime = 0;
             SlotIndex = -1;
             GatePassOrder = 0;
+            BatchOrder = 0;
+            BatchIndex = 0;
+            ReleaseWait = 0;
             Location = SliceLocation.Inactive;
         }
 
         private void ResetMotion()
         {
-            _jumpMotion.TryCancel();
-            _jumpScaleMotion.TryCancel();
-            _motionDispatcher.Reset();
-            _jumpMotionStarted = false;
+        }
+
+        /// <summary>
+        /// Quỹ đạo chuyển động Parabol 3D (DOParabolaJumpTo):
+        /// - X và Z nội suy đều (Linear) giữa start và target.
+        /// - Đỉnh parabol: apexY = max(start.y, target.y) + jumpHeight.
+        /// - Nửa thời gian đầu (progress 0 -> 0.5): phóng vút lên đỉnh theo OutQuad.
+        /// - Nửa thời gian sau (progress 0.5 -> 1.0): rơi xuống đích theo InQuad.
+        /// </summary>
+        public static Vector3 EvaluateParabola(Vector3 start, Vector3 target, float jumpHeight, float progress)
+        {
+            progress = Mathf.Clamp01(progress);
+            float x = Mathf.Lerp(start.x, target.x, progress);
+            float z = Mathf.Lerp(start.z, target.z, progress);
+
+            float apexY = Mathf.Max(start.y, target.y) + jumpHeight;
+            float y;
+            if (progress <= 0.5f)
+            {
+                float u = progress * 2f;
+                float easeOut = u * (2f - u);
+                y = Mathf.Lerp(start.y, apexY, easeOut);
+            }
+            else
+            {
+                float v = (progress - 0.5f) * 2f;
+                float easeIn = v * v;
+                y = Mathf.Lerp(apexY, target.y, easeIn);
+            }
+
+            return new Vector3(x, y, z);
         }
 
         /// <summary>
@@ -120,22 +198,19 @@ namespace LoopMaster.Development.Scripts.Game
         internal void JumpToBox(Box target) => BeginReceive(target);
 
         /// <summary>
-        /// Xử lý cập nhật vị trí và góc quay khi đưa lát nhảy từ khay nguồn ra đường ray (quỹ đạo parabol).
+        /// Xử lý cập nhật vị trí, góc quay và scale khi đưa lát nhảy từ khay nguồn ra đường ray:
+        /// - Quỹ đạo Parabol bay vút từ khay ra ray.
+        /// - Scale thu nhỏ dần từ kích thước trong khay (Vector3.one = 1.0) xuống kích thước ray (_initialScale = 0.7).
         /// </summary>
         public void JumpToRoad(MapBuilder layout)
         {
-            if (!_jumpMotionStarted)
-            {
-                _jumpMotionStarted = true;
-                _jumpMotion = LMotion.Create(0f, 1f, PuzzleSession.EmissionDuration)
-                    .WithScheduler(_motionDispatcher.Scheduler)
-                    .Bind(progress => ApplyRoadPose(layout, progress));
-                _jumpScaleMotion = LMotion.Create(Vector3.one, _initialScale, PuzzleSession.EmissionDuration)
-                    .WithScheduler(_motionDispatcher.Scheduler)
-                    .Bind(scale => CachedTransform.localScale = scale);
-            }
+            if (layout == null || layout.GeneratedRoot == null || Source == null || Path == null) return;
 
-            _motionDispatcher.Time = EmissionTime;
+            float progress = PuzzleSession.EmissionDuration > 0f
+                ? Mathf.Clamp01(EmissionTime / PuzzleSession.EmissionDuration)
+                : 1f;
+
+            ApplyRoadPose(layout, progress);
         }
 
         private void ApplyRoadPose(MapBuilder layout, float progress)
@@ -146,36 +221,30 @@ namespace LoopMaster.Development.Scripts.Game
             Quaternion roadLocalRotation = tangent.sqrMagnitude > .00001f
                 ? Quaternion.LookRotation(tangent, Vector3.up) : Quaternion.identity;
 
-            progress = Mathf.Clamp01(progress);
             Vector3 start = layout.GeneratedRoot.InverseTransformPoint(layout.GetSliceWorldPosition(Source, SlotIndex));
-            Vector3 localPosition = Vector3.Lerp(start, roadLocalPosition, progress);
-            localPosition.y += 4 * .6f * progress * (1 - progress);
+            Vector3 localPosition = EvaluateParabola(start, roadLocalPosition, EmissionJumpHeight, progress);
 
             Quaternion startRotation = Quaternion.Inverse(layout.GeneratedRoot.rotation) * Source.transform.rotation;
             Quaternion localRotation = Quaternion.Slerp(startRotation, roadLocalRotation, progress);
 
             CachedTransform.SetLocalPositionAndRotation(localPosition, localRotation);
+            CachedTransform.localScale = Vector3.Lerp(Vector3.one, _initialScale, Mathf.SmoothStep(0f, 1f, progress));
         }
 
         /// <summary>
-        /// Xử lý cập nhật vị trí và góc quay khi đưa lát nhảy từ đường ray vào khay đích (nội suy smooth step).
+        /// Xử lý cập nhật vị trí, góc quay và scale khi đưa lát nhảy từ đường ray vào khay đích:
+        /// - Quỹ đạo Parabol bay vút từ ray vào khay.
+        /// - Scale phóng to dần từ kích thước ray (_initialScale = 0.7) lên kích thước đầy đặn của Cube trong khay (Vector3.one = 1.0).
         /// </summary>
         public void JumpToBox(MapBuilder layout)
         {
-            if (!_jumpMotionStarted)
-            {
-                _jumpMotionStarted = true;
-                _jumpMotion = LMotion.Create(0f, 1f, PuzzleSession.ReceiveDuration)
-                    .WithEase(Ease.InOutCubic)
-                    .WithScheduler(_motionDispatcher.Scheduler)
-                    .Bind(progress => ApplyBoxPose(layout, progress));
-                _jumpScaleMotion = LMotion.Create(_initialScale, Vector3.one, PuzzleSession.ReceiveDuration)
-                    .WithEase(Ease.InOutCubic)
-                    .WithScheduler(_motionDispatcher.Scheduler)
-                    .Bind(scale => CachedTransform.localScale = scale);
-            }
+            if (layout == null || layout.GeneratedRoot == null || Target == null || Path == null) return;
 
-            _motionDispatcher.Time = ReceiveTime;
+            float progress = PuzzleSession.ReceiveDuration > 0f
+                ? Mathf.Clamp01(ReceiveTime / PuzzleSession.ReceiveDuration)
+                : 1f;
+
+            ApplyBoxPose(layout, progress);
         }
 
         private void ApplyBoxPose(MapBuilder layout, float progress)
@@ -186,14 +255,14 @@ namespace LoopMaster.Development.Scripts.Game
             Quaternion roadLocalRotation = tangent.sqrMagnitude > .00001f
                 ? Quaternion.LookRotation(tangent, Vector3.up) : Quaternion.identity;
 
-            progress = Mathf.Clamp01(progress);
             Vector3 target = layout.GeneratedRoot.InverseTransformPoint(layout.GetSliceWorldPosition(Target, SlotIndex));
-            Vector3 localPosition = Vector3.Lerp(roadLocalPosition, target, progress);
+            Vector3 localPosition = EvaluateParabola(roadLocalPosition, target, ReceiveJumpHeight, progress);
 
             Quaternion targetRotation = Quaternion.Inverse(layout.GeneratedRoot.rotation) * Target.transform.rotation;
             Quaternion localRotation = Quaternion.Slerp(roadLocalRotation, targetRotation, progress);
 
             CachedTransform.SetLocalPositionAndRotation(localPosition, localRotation);
+            CachedTransform.localScale = Vector3.Lerp(_initialScale, Vector3.one, Mathf.SmoothStep(0f, 1f, progress));
         }
 
         internal void UpdatePose(MapBuilder layout)
