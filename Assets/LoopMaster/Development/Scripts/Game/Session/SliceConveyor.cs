@@ -63,6 +63,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
                 if (box.TopCube == null || box.TopCube.SliceCount == Slice.PerCube)
                     box.AddReceivingCube(cubeFactory.Create(slice.Type, layout));
                 box.CommitSlice();
+                box.TopCube?.PlayReceiveFeedback();
                 undo.HandleSliceCommitted(slice, box);
                 slice.Deactivate();
                 onBoxCommitted?.Invoke(box);
@@ -118,6 +119,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
                 // Đáp tại miệng khay; lát chỉ bắt đầu chạy trên ray ở bước mô phỏng sau.
                 slice.Travelled = 0;
                 slice.Distance = path.Wrap(source.PortDistance);
+                slice.PlayLandingBounce();
             }
         }
 

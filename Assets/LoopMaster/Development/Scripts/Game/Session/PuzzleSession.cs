@@ -28,8 +28,8 @@ namespace LoopMaster.Development.Scripts.Game.Session
         #region Hằng số và trường dữ liệu
 
         public const float PathSpeed = 3f;
-        public const float ReceiveDuration = 0.25f;
-        public const float EmissionDuration = 0.25f;
+        public const float ReceiveDuration = 0.35f;
+        public const float EmissionDuration = 0.35f;
         public const float SliceSpacing = PathTrafficSystem.SliceSpacing;
         private const float SimulationStep = SliceSpacing / PathSpeed * 0.5f;
 
