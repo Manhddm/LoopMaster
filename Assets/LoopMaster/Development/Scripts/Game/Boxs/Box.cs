@@ -66,7 +66,11 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
             RevealExposedCube();
         }
 
-        internal int GetExposedGroupSize(out int color)
+        /// <summary>
+        /// Số slice có thể nhả của nhóm màu đang lộ, chỉ tính các cube trọn vẹn lọt vào <paramref name="maxSlices"/>.
+        /// Cube không được nhả nửa vời: nếu cube kế tiếp không đủ chỗ thì dừng lại trước nó (cube đó không nhả slice nào).
+        /// </summary>
+        internal int GetEmittableGroupSize(int maxSlices, out int color)
         {
             color = 0;
             int total = 0;
@@ -76,6 +80,8 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
                 if (cube.IsSecret.Value || cube.IsFixed || cube.NumLock > 0 || cube.GroupKeyId != 0 || cube.Type > 200) break;
                 if (color == 0) color = cube.ColorId;
                 if (cube.ColorId != color) break;
+                // Chỉ nhả khi trọn cube lọt vào chỗ còn trống.
+                if (cube.SliceCount > maxSlices - total) break;
                 total += cube.SliceCount;
             }
             return total;

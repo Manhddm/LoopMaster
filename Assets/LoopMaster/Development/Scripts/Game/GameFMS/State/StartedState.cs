@@ -1,6 +1,8 @@
+using Cysharp.Threading.Tasks;
 using LoopMaster.Development.Scripts.Game.Session;
 using LoopMaster.Core.Domain;
 using LoopMaster.Development.Scripts.Input;
+using LoopMaster.Development.Scripts.Util;
 using R3;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -27,7 +29,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
                 .OnEntryFrom(GameCommand.Resume, OnEntryFromResume, "StartedState OnEntryFromResume")
                 // .OnEntryFrom(Context.ChooseBoosterTrigger, OnEntryBoughtBooster,
                 //     "StartedState OnEntryBoughtBooster")
-                // .OnEntryFrom(Context.ReviveTrigger, OnEntryFromRevive, "StartedState OnEntryFromRevive")
+                .OnEntryFrom(Context.ReviveTrigger, OnEntryFromRevive, "StartedState OnEntryFromRevive")
                 .OnExit(OnExit)
                 .Permit(GameCommand.Pause, GameState.Paused)
                 .Permit(GameCommand.End, GameState.Ended)
@@ -75,6 +77,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
             // Context.CanSuspend = false;
             // Context.GameTime.Value += reviveSeconds;
             // CountDown();
+            _session.TryAddExtraSlots(GameConfig.ADD_EXTRA_SLOT_FROM_REVICE);
             _touchInput.IsActive = true;
             // Context.GameStopwatch.Start();
         }
@@ -87,7 +90,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
             }
             else
             {
-                StateMachine.FireAsync(GameCommand.Lose);
+                StateMachine.FireAsync(Context.EndTrigger, EndGameType.CantSolve).Forget();
             }
         }
         private void OnExit()

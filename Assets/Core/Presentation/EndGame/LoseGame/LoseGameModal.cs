@@ -5,6 +5,7 @@ using Cysharp.Threading.Tasks;
 using LitMotion.Animation;
 using MXEngine.MXEngine.MVP;
 using R3;
+using Spine.Unity;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -16,15 +17,16 @@ namespace Core.Presentation.EndGame.LoseGame
         [SerializeField] private Button watchAdsButton;
         [SerializeField] private Button spendGoldButton;
         [SerializeField] private Button closeButton;
-        [SerializeField] private CanvasGroup continueButtonGroup;
-        [SerializeField] private TMP_Text descriptionText;
+        // [SerializeField] private CanvasGroup continueButtonGroup;
+        // [SerializeField] private TMP_Text descriptionText;
         [SerializeField] private RectTransform losePanel;
         [SerializeField] private CanvasGroup canvasGroup;
         [SerializeField] private TMP_Text textCoinRevive;
 
-        [SerializeField] private LitMotionAnimation changeContentMotion;
+        // [SerializeField] private LitMotionAnimation changeContentMotion;
+        [SerializeField] private SkeletonGraphic skeletonGraphic;
         [SerializeField] private RectTransform contentHeart;
-        [SerializeField] private RectTransform contentTime;
+        [SerializeField] private RectTransform contentExtraSlot;
         //[SerializeField] private BundleShopItem bundleShopItem;
 
         private DisposableBag _bag;
@@ -32,7 +34,7 @@ namespace Core.Presentation.EndGame.LoseGame
 
         public override UniTask InitializeState(LoseGameViewState state, Memory<object> args)
         {
-            contentTime.gameObject.SetActive(true);
+            contentExtraSlot.gameObject.SetActive(true);
             contentHeart.gameObject.SetActive(false);
             //bundleShopItem.Initialize(state.ReviveBundleMetadata);
 
@@ -49,12 +51,12 @@ namespace Core.Presentation.EndGame.LoseGame
             state.ReviveGoldAmount
                 .SubscribeToText(textCoinRevive)
                 .AddTo(ref _bag);
-            state.ReviveTime
+            /*state.ReviveTime
                 .SubscribeToText(descriptionText, SetDescription)
-                .AddTo(ref _bag);
-            state.EnableContinueGroup
-                .Subscribe(continueButtonGroup, static (isEnable, group) => group.interactable = isEnable)
-                .AddTo(ref _bag);
+                .AddTo(ref _bag);*/
+            // state.EnableContinueGroup
+            //     .Subscribe(continueButtonGroup, static (isEnable, group) => group.interactable = isEnable)
+            //     .AddTo(ref _bag);
             state.CanShowWatchAdsButton
                 .Subscribe(ShowWatchAds)
                 .AddTo(ref _bag);
@@ -73,11 +75,14 @@ namespace Core.Presentation.EndGame.LoseGame
             watchAdsButton.gameObject.SetActive(haveEnoughGold);
         }
 
-        public void PlayChangeContentMotion()
+        public async UniTask PlayChangeContent()
         {
-            changeContentMotion.Play();
+            contentExtraSlot.gameObject.SetActive(false);
             contentHeart.gameObject.SetActive(true);
-            contentTime.gameObject.SetActive(false);
+            var trackEntry = skeletonGraphic.AnimationState.SetAnimation(0, "entrance", false);
+            await UniTask.WaitUntil(() => trackEntry.IsComplete);
+            skeletonGraphic.AnimationState.SetAnimation(0, "idle", true); 
+            
         }
 
         public void ShowPanel(bool isShow)

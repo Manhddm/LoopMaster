@@ -23,7 +23,7 @@ namespace Core.Presentation.Gameplay
         [Inject] private BoosterUseCase _boosterUseCase;
         [Inject] private LevelUseCase _levelUseCase;
         [Inject] private IBoosterRepository _boosterRepository;
-        public ReactiveProperty<int> RoadOccupied { get; } = new();
+        public ReactiveProperty<int> SlotOccupied { get; } = new();
         public ReactiveProperty<int> MaxCapacity { get; } = new();
         public ReactiveCommand PauseGameCommand { get; } = new();
         public ReactiveCommand<BoosterType> UseBoosterCommand { get; } = new();
@@ -50,7 +50,7 @@ namespace Core.Presentation.Gameplay
             _levelType = levelType;
             _capacity = capacity;
             _maxCapacity = maxCapacity;
-            RoadOccupied.Value = capacity;
+            SlotOccupied.Value = capacity;
             MaxCapacity.Value = maxCapacity;
         }
 
@@ -68,7 +68,7 @@ namespace Core.Presentation.Gameplay
             state.LevelType = _levelType;
             state.MaxCapacity.Value = MaxCapacity.Value;
             state.CurrentCapacity.Value = _capacity;
-            RoadOccupied.Subscribe(capacity => state.CurrentCapacity.Value = capacity).AddTo(ref _bag);
+            SlotOccupied.Subscribe(capacity => state.CurrentCapacity.Value = capacity).AddTo(ref _bag);
             MaxCapacity.Subscribe(maxCapacity => state.MaxCapacity.Value = maxCapacity).AddTo(ref _bag);
             await ConfigureBoosterView(_currentLevel);
         }

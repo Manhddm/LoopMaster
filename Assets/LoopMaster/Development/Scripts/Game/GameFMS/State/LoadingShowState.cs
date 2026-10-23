@@ -52,16 +52,16 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
             BuildMap();
             var gamePresenter =
                 await _transitionService.ShowCampaignScreen(Context.CurrentLevel.Value, Context.CurrentLevelType.Value,
-                    0, _puzzleSession.RoadCapacity, playAnimation: false);
+                    0, _puzzleSession.SlotCapacity, playAnimation: false);
             Context.GameplayPresenter = gamePresenter;
-            gamePresenter.MaxCapacity.Value = _puzzleSession.RoadCapacity;
+            gamePresenter.MaxCapacity.Value = _puzzleSession.SlotCapacity;
             gamePresenter.BindExtraSlot(
                 () => _boardController.CanUseBooster,
                 () => _puzzleSession.Generation,
                 generation =>
                 {
                     if (!_puzzleSession.TryAddExtraSlots(generation)) return false;
-                    gamePresenter.MaxCapacity.Value = _puzzleSession.RoadCapacity;
+                    gamePresenter.MaxCapacity.Value = _puzzleSession.SlotCapacity;
                     return true;
                 });
             gamePresenter.BindUndo(
@@ -70,7 +70,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
             );
 
             _puzzleSession.State.Subscribe(OnSessionStateChanged).AddTo(ref _bag);
-            _puzzleSession.RoadOccupied.Subscribe(value => gamePresenter.RoadOccupied.Value = value).AddTo(ref _bag);
+            _puzzleSession.SlotOccupied.Subscribe(value => gamePresenter.SlotOccupied.Value = value).AddTo(ref _bag);
             await UniTask.WaitWhile(() => _transitionService.IsScreenInTransition);
             await _transitionService.HideLoadingScreen(playAnimation: true);
             StateMachine.Fire(GameCommand.WaitForInput);

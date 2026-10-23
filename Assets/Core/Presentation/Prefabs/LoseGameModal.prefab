@@ -1300,6 +1300,7 @@ GameObject:
   - component: {fileID: 4424658575782213326}
   - component: {fileID: 4424658575782213317}
   - component: {fileID: 4424658575782213321}
+  - component: {fileID: 5261481215763155265}
   m_Layer: 5
   m_Name: LoseGameModal
   m_TagString: Untagged
@@ -1347,6 +1348,35 @@ CanvasGroup:
   m_Interactable: 1
   m_BlocksRaycasts: 1
   m_IgnoreParentGroups: 0
+--- !u!114 &5261481215763155265
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4424658575782213327}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f182e424400e4e458644aebda8e25879, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  _dontAddCanvasGroupAutomatically: 0
+  _usePrefabNameAsIdentifier: 1
+  _identifier: 
+  _rectTransform: {fileID: 0}
+  _canvasGroup: {fileID: 4424658575782213321}
+  _animationContainer:
+    _enterAnimations: []
+    _exitAnimations: []
+  watchAdsButton: {fileID: 4424658575507381683}
+  spendGoldButton: {fileID: 4424658577079624511}
+  closeButton: {fileID: 4424658577205414574}
+  losePanel: {fileID: 4424658576607171125}
+  canvasGroup: {fileID: 4424658575782213321}
+  textCoinRevive: {fileID: 4424658575199200762}
+  skeletonGraphic: {fileID: 8989573026178229610}
+  contentHeart: {fileID: 8411721182049610264}
+  contentExtraSlot: {fileID: 8293832089488224591}
 --- !u!1 &4424658576319258258
 GameObject:
   m_ObjectHideFlags: 0
@@ -1451,7 +1481,7 @@ MonoBehaviour:
           loopType: 0
           cancelOnError: 0
           skipValuesDuringDelay: 0
-          immediateBind: 0
+          immediateBind: 1
           schedulerType: 12
           additionalSettings: 1
         relative: 1
@@ -1497,7 +1527,7 @@ MonoBehaviour:
           loopType: 0
           cancelOnError: 0
           skipValuesDuringDelay: 0
-          immediateBind: 0
+          immediateBind: 1
           schedulerType: 12
           additionalSettings: 1
         relative: 0
@@ -2948,7 +2978,7 @@ GameObject:
   - component: {fileID: 8293832089488224591}
   - component: {fileID: 8293832089488224589}
   m_Layer: 5
-  m_Name: ContentTimeOuotPanel
+  m_Name: ContentExtraSlotPanel
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

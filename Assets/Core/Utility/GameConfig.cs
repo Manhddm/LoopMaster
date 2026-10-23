@@ -13,5 +13,7 @@ namespace LoopMaster.Development.Scripts.Util
 
         public const string DEFAULT_POSITION = "other";
         public const string WIN_CLAIM_POSITION = "win_level";
+
+        public const int ADD_EXTRA_SLOT_FROM_REVICE = 2;
     }
 }

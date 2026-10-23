@@ -10,9 +10,11 @@ refactor. Refactor giữ behavior của code; tài liệu được sửa theo be
 |-----------------------|--------------------------------------------------------------------------------------------------------------------------------|
 | Đơn vị                | 10 slice/cube; Normal 4 cube, Long 6 cube; Single dùng 4 nhưng bị đánh dấu unsupported                                         |
 | Chọn nhóm             | Lấy từ cuối stack, cùng màu liên tiếp; dừng ở secret/fixed/number lock/group/surprise                                          |
-| Giới hạn đích         | Gửi tối đa `min(groupSlices, nearestReceiver.AvailableSlices)`; phần dư ở lại nguồn                                            |
+| Giới hạn đích         | Ngân sách = `min(groupSlices, nearestReceiver.AvailableSlices)`; phần dư ở lại nguồn                                           |
 | Không có đích phù hợp | Vẫn được gửi cả nhóm lên path nếu path đủ capacity                                                                             |
-| Giới hạn path         | `PathLength × 10`; từ chối atomically nếu batch được chọn vượt `Available`                                                     |
+| Giới hạn path         | Ngân sách = `min(ngân sách đích, RoadAvailable)`; `PathLength × 10` là tổng capacity                                            |
+| Không nhả nửa cube    | Batch chỉ gồm các cube **trọn vẹn** lọt vào ngân sách; cube kế tiếp không đủ chỗ thì dừng trước nó (không nhả slice nào). Batch = 0 → `PathFull`, không reserve, không đổi state. Ví dụ: còn 32/40 slice mà cube trên cùng có 10 slice → không nhả; cube 8 slice → nhả đủ 8 |
+| Hiển thị slot (UI)    | UI đếm theo **ô cube**, làm tròn lên: `ceil(RoadOccupied / 10)` trên `ceil(RoadCapacity / 10)`. 35/70 slice → `4/7`; cube nhả thêm 5 slice vẫn giữ `4/7` |
 | Reservation path      | Giữ chỗ cả batch ngay lúc gửi; gồm pending và slice đang bay ra                                                                |
 | Reservation box       | Giữ chỗ khi `BeginReceive` được đặt lịch, trước khi nội suy nhận kết thúc                                                      |
 | Box rỗng              | Reservation đầu tiên chốt màu nhận; các slice màu khác không được xen vào                                                      |

@@ -11,7 +11,7 @@ namespace Core.Presentation.EndGame.LoseGame
         public ReactiveCommand CloseCommand { get; } = new();
         public ReactiveProperty<bool> EnableContinueGroup { get; } = new(true);
         public ReactiveProperty<bool> CanShowWatchAdsButton { get; } = new();
-        public ReactiveProperty<float> ReviveTime { get; } = new();
+        // public ReactiveProperty<float> ReviveTime { get; } = new();
         // public ReactiveCommand<ShopItemMetadata> PurchaseBundleCommand { get; } = new();
         // public ShopItemMetadata ReviveBundleMetadata { get; set; }
     }

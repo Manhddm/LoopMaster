@@ -45,7 +45,7 @@ namespace Core.Presentation.Gameplay
         private void UpdateCapacity(int capacity)
         {
             _currentCapacity = capacity;
-            textCapacity.SetText("{0}/{1}", capacity / 10, _maxCapacity / 10);
+            textCapacity.SetText("{0}/{1}", capacity, _maxCapacity);
             progressBar.fillAmount = _maxCapacity > 0 ? capacity / (float)_maxCapacity : 0f;
         }
         protected override void OnDestroy()
