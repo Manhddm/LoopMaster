@@ -65,12 +65,14 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
                     return true;
                 });
             gamePresenter.BindUndo(
-                () => _puzzleSession.CanUndo(),
                 ct => _boardController.TryExecuteUndoAsync(ct)
             );
 
             _puzzleSession.State.Subscribe(OnSessionStateChanged).AddTo(ref _bag);
             _puzzleSession.SlotOccupied.Subscribe(value => gamePresenter.SlotOccupied.Value = value).AddTo(ref _bag);
+            // Trạng thái "có dùng được Undo không" đẩy qua R3 thay vì Func:
+            // PuzzleUndoService cập nhật CanUseUndo mỗi tick, UI tự phản ứng theo.
+            _puzzleSession.CanUseUndo.Subscribe(value => gamePresenter.CanUseUndo.Value = value).AddTo(ref _bag);
             await UniTask.WaitWhile(() => _transitionService.IsScreenInTransition);
             await _transitionService.HideLoadingScreen(playAnimation: true);
             StateMachine.Fire(GameCommand.WaitForInput);
