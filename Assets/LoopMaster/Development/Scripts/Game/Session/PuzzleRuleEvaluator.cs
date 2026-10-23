@@ -143,7 +143,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
                     isJammed = true;
             }
 
-            undo.EvaluateJamRescue(isJammed, currentState, () => onStateChange?.Invoke(PuzzleState.Failed));
+            undo.EvaluateJamRescue(isJammed, currentState, slices, () => onStateChange?.Invoke(PuzzleState.Failed));
         }
     }
 }

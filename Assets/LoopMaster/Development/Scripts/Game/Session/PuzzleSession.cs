@@ -218,7 +218,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
             _undo.CancelRescue();
             if (State.CurrentValue == PuzzleState.Failed)
                 ChangePuzzleState(PuzzleState.Playing);
-            _undo.UpdateCanUndo(State.CurrentValue);
+            _undo.UpdateCanUndo(State.CurrentValue, _conveyor.Slices);
             ValidateInvariantsInDevelopmentBuild();
             return true;
         }
@@ -309,7 +309,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
         {
             if (deltaTime <= 0 || float.IsNaN(deltaTime) || float.IsInfinity(deltaTime)) return;
 
-            _undo.UpdateCanUndo(State.CurrentValue);
+            _undo.UpdateCanUndo(State.CurrentValue, _conveyor.Slices);
             _undo.TickRescue(deltaTime, () => ChangePuzzleState(PuzzleState.Failed));
             if (State.CurrentValue == PuzzleState.Failed) return;
 
@@ -353,12 +353,12 @@ namespace LoopMaster.Development.Scripts.Game.Session
 
         #region Hoàn tác (Undo)
 
-        public bool CanUndo() => _undo.CanUndo(State.CurrentValue);
+        public bool CanUndo() => _undo.CanUndo(State.CurrentValue, _conveyor.Slices);
 
         public UniTask<bool> ExecuteUndoWithAnimationAsync(MapBuilder layout = null, CancellationToken cancellationToken = default)
         {
             var targetLayout = layout != null ? layout : _layout;
-            return _undo.ExecuteUndoWithAnimationAsync(_road, _cubeFactory, targetLayout, () => EvaluateWinOrLoss(), State.CurrentValue, cancellationToken);
+            return _undo.ExecuteUndoWithAnimationAsync(_road, _cubeFactory, targetLayout, () => EvaluateWinOrLoss(), State.CurrentValue, _conveyor.Slices, cancellationToken);
         }
 
         #endregion

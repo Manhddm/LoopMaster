@@ -120,6 +120,9 @@ namespace LoopMaster.Development.Scripts.Game.Session
                 road.PromoteReservedToOccupied(path);
                 source.EmittingSlices--;
                 slice.Location = SliceLocation.OnPath;
+                // Chốt scale về đúng chuẩn của ray ngay khi đáp: frame chuyển trạng thái không còn đi qua pha nhảy
+                // nên nếu không ép ở đây, scale sẽ dừng ở giá trị lơ lửng của frame cuối.
+                slice.SnapToRoadScale();
                 // Đáp tại miệng khay; lát chỉ bắt đầu chạy trên ray ở bước mô phỏng sau.
                 slice.Travelled = 0;
             }

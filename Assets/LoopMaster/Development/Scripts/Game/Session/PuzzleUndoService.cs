@@ -104,12 +104,17 @@ namespace LoopMaster.Development.Scripts.Game.Session
             }
         }
 
-        public bool CanUndo(PuzzleState currentState)
+        public bool CanUndo(PuzzleState currentState, IReadOnlyList<Slice> slices)
         {
             if (_lastRecord == null || _lastRecord.SourceBox == null)
                 return false;
 
             if (currentState != PuzzleState.Playing && !_isWaitingRescue)
+                return false;
+
+            // Có lát đang bay ra ray (Emitting) hoặc đang bay vào khay (Receiving) thì chưa hoàn tác được:
+            // lát đang ở giữa quỹ đạo parabol, thu hồi lúc này sẽ để lại chuyển động/scale dở dang.
+            if (HasSlicesInTransit(slices))
                 return false;
 
             var source = _lastRecord.SourceBox;
@@ -132,9 +137,26 @@ namespace LoopMaster.Development.Scripts.Game.Session
             return true;
         }
 
-        public void UpdateCanUndo(PuzzleState currentState)
+        /// <summary>
+        /// Kiểm tra còn lát nào đang chuyển tiếp giữa khay và ray hay không (đi vào ray hoặc đi ra khỏi ray).
+        /// </summary>
+        private static bool HasSlicesInTransit(IReadOnlyList<Slice> slices)
         {
-            CanUseUndo.Value = CanUndo(currentState);
+            if (slices == null) return false;
+            for (int i = 0; i < slices.Count; i++)
+            {
+                var slice = slices[i];
+                if (slice == null) continue;
+                var location = slice.Location;
+                if (location == SliceLocation.Emitting || location == SliceLocation.Receiving)
+                    return true;
+            }
+            return false;
+        }
+
+        public void UpdateCanUndo(PuzzleState currentState, IReadOnlyList<Slice> slices)
+        {
+            CanUseUndo.Value = CanUndo(currentState, slices);
         }
 
         public void TickRescue(float deltaTime, Action onTimeout)
@@ -150,11 +172,11 @@ namespace LoopMaster.Development.Scripts.Game.Session
             }
         }
 
-        public void EvaluateJamRescue(bool isJammed, PuzzleState currentState, Action onFailed)
+        public void EvaluateJamRescue(bool isJammed, PuzzleState currentState, IReadOnlyList<Slice> slices, Action onFailed)
         {
             if (isJammed)
             {
-                if (CanUndo(currentState))
+                if (CanUndo(currentState, slices))
                 {
                     if (!_isWaitingRescue)
                     {
@@ -196,9 +218,10 @@ namespace LoopMaster.Development.Scripts.Game.Session
             MapBuilder layout,
             Action onReevaluate,
             PuzzleState currentState,
+            IReadOnlyList<Slice> slices,
             CancellationToken cancellationToken = default)
         {
-            if (!CanUndo(currentState)) return false;
+            if (!CanUndo(currentState, slices)) return false;
 
             var record = _lastRecord;
             _lastRecord = null;

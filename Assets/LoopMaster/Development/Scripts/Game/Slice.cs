@@ -85,11 +85,23 @@ namespace LoopMaster.Development.Scripts.Game
 
         private bool _returned;
         private Vector3 _initialScale = Vector3.one;
+        private bool _initialScaleCaptured;
 
         private void Awake()
         {
             CachedTransform = transform;
+            CaptureInitialScale();
+        }
+
+        /// <summary>
+        /// Ghi lại scale chuẩn của lát khi nằm trên ray (lấy từ prefab). Chỉ ghi một lần để các thay đổi
+        /// scale tạm thời (nhảy ra ray, nhảy vào khay, tween undo) không làm hỏng giá trị chuẩn.
+        /// </summary>
+        private void CaptureInitialScale()
+        {
+            if (_initialScaleCaptured) return;
             _initialScale = CachedTransform.localScale;
+            _initialScaleCaptured = true;
         }
 
         public void OnRent() => _returned = false;
@@ -104,6 +116,10 @@ namespace LoopMaster.Development.Scripts.Game
         internal void BeginEmission(int type, Box source, int slotIndex)
         {
             ResetMotion();
+            // Bật object trước khi đổi scale: nếu Awake chưa chạy (prefab đang inactive) thì Awake sẽ chụp
+            // đúng scale của prefab làm _initialScale, thay vì chụp nhầm scale tạm của khay.
+            gameObject.SetActive(true);
+            CaptureInitialScale();
             CachedTransform.localScale = Vector3.one;
             Type = type;
             Source = source;
@@ -118,7 +134,6 @@ namespace LoopMaster.Development.Scripts.Game
             Travelled = ReceiveTime = EmissionTime = 0;
             GatePassOrder = 0;
             Location = SliceLocation.Emitting;
-            gameObject.SetActive(true);
         }
 
         internal void BeginReceive(Box target)
@@ -135,6 +150,9 @@ namespace LoopMaster.Development.Scripts.Game
         internal void Deactivate()
         {
             ResetState();
+            // Trả scale về chuẩn của ray để lát không mang scale dở dang (tween undo bị hủy, pha nhảy dở)
+            // sang lần tái sử dụng sau.
+            if (_initialScaleCaptured) CachedTransform.localScale = _initialScale;
             gameObject.SetActive(false);
         }
 
@@ -229,7 +247,11 @@ namespace LoopMaster.Development.Scripts.Game
             Quaternion localRotation = Quaternion.Slerp(startRotation, roadLocalRotation, progress);
 
             CachedTransform.SetLocalPositionAndRotation(localPosition, localRotation);
-            CachedTransform.localScale = Vector3.Lerp(Vector3.one, _initialScale, Mathf.SmoothStep(0f, 1f, progress));
+            // Kết thúc pha nhảy (progress = 1) phải chạm đúng scale chuẩn của ray, không để lại sai số
+            // do deltaTime của frame cuối.
+            CachedTransform.localScale = progress >= 1f
+                ? _initialScale
+                : Vector3.Lerp(Vector3.one, _initialScale, Mathf.SmoothStep(0f, 1f, progress));
         }
 
         /// <summary>
@@ -263,8 +285,14 @@ namespace LoopMaster.Development.Scripts.Game
             Quaternion localRotation = Quaternion.Slerp(roadLocalRotation, targetRotation, progress);
 
             CachedTransform.SetLocalPositionAndRotation(localPosition, localRotation);
-            CachedTransform.localScale = Vector3.Lerp(_initialScale, Vector3.one, Mathf.SmoothStep(0f, 1f, progress));
+            // Kết thúc pha nhảy (progress = 1) phải chạm đúng scale đầy đủ trong khay.
+            CachedTransform.localScale = progress >= 1f
+                ? Vector3.one
+                : Vector3.Lerp(_initialScale, Vector3.one, Mathf.SmoothStep(0f, 1f, progress));
         }
+
+        /// <summary>Ép ngay scale về đúng kích thước chuẩn của ray (kết thúc pha nhảy ra ray).</summary>
+        internal void SnapToRoadScale() => CachedTransform.localScale = _initialScale;
 
         internal void UpdatePose(MapBuilder layout)
         {
@@ -282,6 +310,8 @@ namespace LoopMaster.Development.Scripts.Game
                 return;
             }
 
+            // Lát đã đáp xuống ray: giữ nguyên scale (đã được SnapToRoadScale chốt lúc chuyển sang OnPath).
+            // Không ghi localScale ở đây vì undo đang chạy tween fade-out scale trên chính các lát này.
             Path.GetPose(Distance, out Vector3 position, out Vector3 tangent);
             Vector3 localPosition = position + Vector3.up * offsetY;
             tangent.y = 0;
