@@ -1,9 +1,11 @@
+using System;
 using Core.Presentation.Shared;
 using Core.UseCase.Energy;
 using Core.UseCase.Level;
 using Cysharp.Threading.Tasks;
 using LoopMaster.Core.Domain;
 using LoopMaster.Development.Scripts.Util;
+using Unity.VisualScripting;
 
 namespace LoopMaster.Development.Scripts.Game.GameFMS.State
 {
@@ -24,7 +26,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
 
         private async UniTask OnEntry()
         {
-            await Context.GameplayPresenter.MoveOut();
+            // await Context.GameplayPresenter.MoveOut();
 
             // 1. Thắng màn chơi: hồi lại 1 tim đã bị trừ trước đó
             if (_energyUseCase != null)
@@ -32,10 +34,10 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
                 var energyModel = await _energyUseCase.GetEnergyModel();
                 await _energyUseCase.AddEnergy(energyModel, 1);
             }
-
+            Action action = () => Context.GameplayPresenter.MoveOut().Forget();
             var model = await _levelUseCase.GetModel();
             await _levelUseCase.IncreaseLevel(model);
-            var winPresenter = await _transitionService.ShowWinGameModal();
+            var winPresenter = await _transitionService.ShowWinGameModal(action);
             var claimTask = winPresenter.Claimed;
             await UniTask.WhenAll(claimTask);
             _transitionService.CloseAllPopup();

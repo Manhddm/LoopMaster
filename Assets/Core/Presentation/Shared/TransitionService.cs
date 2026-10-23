@@ -176,11 +176,11 @@ namespace Core.Presentation.Shared
             return presenter;
         }
 
-        public async UniTask<WinGamePresenter> ShowWinGameModal()
+        public async UniTask<WinGamePresenter> ShowWinGameModal(Action screenMoveOut)
         {
             var presenter = await ShowModalPresenterAsync<WinGamePresenter, WinGameModal, WinGameState>(
                 "WinGameModal",
-                modal => new WinGamePresenter(modal), 0f
+                modal => new WinGamePresenter(modal,screenMoveOut), 0f
             );
             return presenter;
         }

@@ -20,6 +20,7 @@ namespace Core.Presentation.Lobby.Home
         [SerializeField] private Button settingButton;
         [SerializeField] private Button playButton;
         [SerializeField] private TMP_Text levelText;
+        [SerializeField] private InfiniteEnergyTimer infiniteEnergyTimer;
 
         // [SerializeField] private TMP_Text difficultText;
 
@@ -45,6 +46,7 @@ namespace Core.Presentation.Lobby.Home
 
         // public CurrencyView StarView => starView;
         public EnergyView EnergyView => energyView;
+        public InfiniteEnergyTimer InfiniteEnergyTimer => infiniteEnergyTimer;
         public int TabIndex { get; set; }
 
         public override UniTask InitializeState(HomeViewState state, Memory<object> args)
