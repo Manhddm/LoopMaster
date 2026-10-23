@@ -74,10 +74,13 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
         }
         private void OnEntryFromRevive(int reviveCount)
         {
-            // Context.CanSuspend = false;
-            // Context.GameTime.Value += reviveSeconds;
-            // CountDown();
-            _session.TryAddExtraSlots(GameConfig.ADD_EXTRA_SLOT_FROM_REVICE);
+            // Hồi sinh = cộng thêm ô trống + đưa PuzzleSession từ Failed về Playing.
+            // Trước đây gọi TryAddExtraSlots(2) nên vừa truyền sai tham số (2 là generation,
+            // không phải số ô) vừa bị từ chối vì session đang ở state Failed -> bàn chơi đứng im.
+            if (!_session.TryRevive(GameConfig.ADD_EXTRA_SLOT_FROM_REVICE))
+                Debug.LogWarning($"[StartedState] Revive bị từ chối: state = {_session.State.CurrentValue}");
+            if (Context.GameplayPresenter != null)
+                Context.GameplayPresenter.MaxCapacity.Value = _session.SlotCapacity;
             _touchInput.IsActive = true;
             // Context.GameStopwatch.Start();
         }

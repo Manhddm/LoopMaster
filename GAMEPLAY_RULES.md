@@ -30,6 +30,7 @@ refactor. Refactor giữ behavior của code; tài liệu được sửa theo be
 | Thắng                 | `CompletedUnits == TotalUnits`                                                                                                 |
 | Thua                  | Path đầy, hết pending/emitting/receiving và không có drain/action (kẹt 5s countdown cứu hộ bằng Undo hoặc thất bại); chỉ tắt failure detection khi có mechanic ngoài phạm vi |
 | Hoàn tác (Undo)       | Hỗ trợ hoàn tác nước đi gần nhất (thu hồi slice trên đường/ở khay đích về khay nguồn kèm animation rollback và fade in)     |
+| Hồi sinh (Revive)     | Sau khi thua, `PuzzleSession.TryRevive(slots)` cộng thêm `slots × 10` slice vào capacity và đưa state từ `Failed` về `Playing` (hủy đếm ngược cứu hộ). GameFSM: `EndedState` → `ReviveTrigger` → `StartedState.OnEntryFromRevive` với `GameConfig.ADD_EXTRA_SLOT_FROM_REVICE`. Khác `TryAddExtraSlots`: không kiểm tra `Generation` và chấp nhận state `Failed` |
 | Pause / Lifecycle     | Vòng đời và Pause do GameFSM / BoardController quản lý ngoài PuzzleSession; PuzzleSession chỉ báo trạng thái Playing/Won/Failed |
 | Chưa hỗ trợ           | Speed x3, Single, number/multi/adjacent lock, linked/group, cover, surprise và port index gốc chưa được xác minh |
 

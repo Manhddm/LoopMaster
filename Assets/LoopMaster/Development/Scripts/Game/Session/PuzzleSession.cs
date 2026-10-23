@@ -202,6 +202,27 @@ namespace LoopMaster.Development.Scripts.Game.Session
             return true;
         }
 
+        /// <summary>
+        /// Hồi sinh sau khi thua: cộng thêm ô trống và đưa phiên từ <see cref="PuzzleState.Failed"/>
+        /// trở lại <see cref="PuzzleState.Playing"/> để người chơi đánh tiếp.
+        /// Khác <see cref="TryAddExtraSlots"/>: hàm này KHÔNG phụ thuộc Generation và chấp nhận
+        /// state Failed (chính là lý do người chơi cần hồi sinh).
+        /// </summary>
+        /// <param name="extraSlots">Số ô (cube) cộng thêm vào capacity đường ray.</param>
+        public bool TryRevive(int extraSlots)
+        {
+            if (State.CurrentValue == PuzzleState.Won) return false;
+            if (extraSlots < 0) throw new ArgumentOutOfRangeException(nameof(extraSlots));
+            if (extraSlots > 0) _road.AddCapacity(extraSlots * Slice.PerCube);
+            // Bỏ đếm ngược cứu hộ và mở khóa phiên để Tick()/TrySend() chạy lại bình thường.
+            _undo.CancelRescue();
+            if (State.CurrentValue == PuzzleState.Failed)
+                ChangePuzzleState(PuzzleState.Playing);
+            _undo.UpdateCanUndo(State.CurrentValue);
+            ValidateInvariantsInDevelopmentBuild();
+            return true;
+        }
+
         public bool HasAnySwapableBox()
         {
             if (State.CurrentValue != PuzzleState.Playing) return false;

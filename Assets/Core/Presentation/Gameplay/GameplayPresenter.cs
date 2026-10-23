@@ -110,6 +110,7 @@ namespace Core.Presentation.Gameplay
             {
                 _state.Undo.Amount.Value = amount;
             }).AddTo(ref _bag);
+            _state.Undo.LevelUnlock.Value = undoData.LevelUnlock;
             _state.Undo.UseCommand.Subscribe(_ => UseUndoAsync().Forget()).AddTo(ref _bag);
 
             _extraSlot = await _boosterUseCase.GetBooster(BoosterType.ExtraSlot);
@@ -122,6 +123,7 @@ namespace Core.Presentation.Gameplay
                 // Inventory changes immediately; the visual badge changes at 0.13s.
                 if (!_pending) _state.ExtraSlot.Amount.Value = amount;
             }).AddTo(ref _bag);
+            _state.ExtraSlot.LevelUnlock.Value = data.LevelUnlock;
             _state.ExtraSlot.UseCommand.Subscribe(_ => UseExtraSlot().Forget()).AddTo(ref _bag);
 
             _swap = await _boosterUseCase.GetBooster(BoosterType.Swap);
@@ -133,6 +135,7 @@ namespace Core.Presentation.Gameplay
             {
                 _state.Swap.Amount.Value = amount;
             }).AddTo(ref _bag);
+            _state.Swap.LevelUnlock.Value = swapData.LevelUnlock;
             _state.Swap.UseCommand.Subscribe(_ =>
             {
                 if (_state.Swap.IsBusy.Value || !_state.Swap.IsUnlocked.Value || _swap.Value.Value <= 0) return;
@@ -144,7 +147,6 @@ namespace Core.Presentation.Gameplay
         {
             if (_state.Undo.IsBusy.Value || !_state.Undo.IsUnlocked.Value || _undo.Value.Value <= 0)
                 return;
-
             if (_canUseUndo == null || !_canUseUndo() || _tryExecuteUndoAsync == null)
                 return;
 

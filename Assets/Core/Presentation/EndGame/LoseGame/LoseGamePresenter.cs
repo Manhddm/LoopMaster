@@ -154,7 +154,8 @@ namespace Core.Presentation.EndGame.LoseGame
             var isRewarded = true;
             if (isRewarded)
             {
-                // ClosePopup("watch_ads");
+                // Phải đóng popup trước khi báo continue, nếu không modal vẫn phủ lên bàn chơi.
+                ClosePopup("watch_ads");
                 // _levelStatsUseCase.ReviveTimeByAds++;
                 // _levelStatsUseCase.ReviveTime++;
                 // _levelStatsUseCase.LastReviveTime = DateTime.Now;
