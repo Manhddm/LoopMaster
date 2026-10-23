@@ -134,19 +134,20 @@ namespace LoopMaster.Development.Scripts.Game.Map
         }
 
         public bool CanUseBooster => !_disposed && !_isSelectingSwap && !_isExecutingUndo &&
-            !_session.IsWaitingUndoRescue.Value &&
+            !_session.IsLosing.CurrentValue &&
             (_machine == null || _machine.State == GameState.Started) &&
             _session.State.CurrentValue == PuzzleState.Playing;
 
         public void RefreshInputState() => _touch.IsActive = !_disposed &&
             !_isExecutingUndo &&
-            !_session.IsWaitingUndoRescue.Value &&
+            !_session.IsLosing.CurrentValue &&
             (_machine == null || _machine.State == GameState.Started) &&
             _session.State.CurrentValue == PuzzleState.Playing;
 
         public bool BeginSwapSelection(Action<Boxs.Box> onBoxSelected = null)
         {
-            if (_disposed || _session.State.CurrentValue != PuzzleState.Playing || !_session.HasAnySwapableBox())
+            if (_disposed || _session.State.CurrentValue != PuzzleState.Playing || _session.IsLosing.CurrentValue ||
+                !_session.HasAnySwapableBox())
                 return false;
 
             _isSelectingSwap = true;

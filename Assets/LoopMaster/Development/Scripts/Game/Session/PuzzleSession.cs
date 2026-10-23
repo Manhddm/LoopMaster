@@ -31,11 +31,15 @@ namespace LoopMaster.Development.Scripts.Game.Session
         public const float ReceiveDuration = 0.35f;
         public const float EmissionDuration = 0.2f;
         public const float SliceSpacing = PathTrafficSystem.SliceSpacing;
+        /// <summary>Thời gian chậm dần rồi dừng hẳn khi đã nhận diện thua, trước khi chốt state Failed.</summary>
+        public const float DefeatSlowdownDuration = 3f;
         private const float SimulationStep = SliceSpacing / PathSpeed * 0.5f;
 
         private long _emissionOrder;
         private Box[] _boxes = Array.Empty<Box>();
         private PathRuntime[] _paths = Array.Empty<PathRuntime>();
+        private float _defeatSlowdownTimer;
+        private readonly ReactiveProperty<bool> _isLosing = new(false);
 
         [Inject] private readonly ICommandPublisher _publisher;
         private readonly ICubeFactory _cubeFactory;
@@ -63,9 +67,13 @@ namespace LoopMaster.Development.Scripts.Game.Session
         public PuzzleUndoService Undo => _undo;
 
         public ReadOnlyReactiveProperty<PuzzleState> State => _state;
-        public ReactiveProperty<bool> IsWaitingUndoRescue => _undo.IsWaitingUndoRescue;
         public ReactiveProperty<bool> CanUseUndo => _undo.CanUseUndo;
-        public const float UndoRescueDuration = PuzzleUndoService.UndoRescueDuration;
+
+        /// <summary>
+        /// Đang chạy pha chậm dần để thua: chuyển động giảm tốc về 0 nhưng state vẫn là
+        /// <see cref="PuzzleState.Playing"/> cho tới khi dừng hẳn. Mọi thao tác đều bị chặn trong pha này.
+        /// </summary>
+        public ReadOnlyReactiveProperty<bool> IsLosing => _isLosing;
 
         public int RoadCapacity => _road.RoadCapacity;
 
@@ -181,6 +189,8 @@ namespace LoopMaster.Development.Scripts.Game.Session
             _slotOccupiedSubscription = _road.RoadOccupied
                 .Subscribe(occupied => SlotOccupied.Value = SlicesToSlots(occupied));
 
+            _isLosing.Value = false;
+            _defeatSlowdownTimer = 0f;
             ChangePuzzleState(PuzzleState.Playing);
             for (int i = 0; i < _boxes.Length; i++) _rules.CompleteBoxesThatAreReady(_boxes[i], _boxes, _publisher);
             EvaluateWinOrLoss();
@@ -195,10 +205,9 @@ namespace LoopMaster.Development.Scripts.Game.Session
 
         public bool TryAddExtraSlots(int expectedGeneration)
         {
-            if (Generation != expectedGeneration || State.CurrentValue != PuzzleState.Playing)
+            if (Generation != expectedGeneration || State.CurrentValue != PuzzleState.Playing || _isLosing.Value)
                 return false;
             _road.AddCapacity(2 * Slice.PerCube);
-            _undo.CancelRescue();
             return true;
         }
 
@@ -214,18 +223,18 @@ namespace LoopMaster.Development.Scripts.Game.Session
             if (State.CurrentValue == PuzzleState.Won) return false;
             if (extraSlots < 0) throw new ArgumentOutOfRangeException(nameof(extraSlots));
             if (extraSlots > 0) _road.AddCapacity(extraSlots * Slice.PerCube);
-            // Bỏ đếm ngược cứu hộ và mở khóa phiên để Tick()/TrySend() chạy lại bình thường.
-            _undo.CancelRescue();
+            // Hồi sinh phải bỏ pha chậm dần (nếu còn) và mở khóa phiên để Tick()/TrySend() chạy lại bình thường.
+            CancelDefeatSlowdown();
             if (State.CurrentValue == PuzzleState.Failed)
                 ChangePuzzleState(PuzzleState.Playing);
-            _undo.UpdateCanUndo(State.CurrentValue, _conveyor.Slices);
+            UpdateUndoAvailability();
             ValidateInvariantsInDevelopmentBuild();
             return true;
         }
 
         public bool HasAnySwapableBox()
         {
-            if (State.CurrentValue != PuzzleState.Playing) return false;
+            if (State.CurrentValue != PuzzleState.Playing || _isLosing.Value) return false;
             for (int i = 0; i < _boxes.Length; i++)
                 if (_boxes[i] != null && _boxes[i].CanSwap) return true;
             return false;
@@ -235,7 +244,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
 
         public bool TrySwapBox(Box box, int expectedGeneration)
         {
-            if (Generation != expectedGeneration || State.CurrentValue != PuzzleState.Playing || box == null)
+            if (Generation != expectedGeneration || State.CurrentValue != PuzzleState.Playing || _isLosing.Value || box == null)
                 return false;
             if (!box.TrySwapCubes())
                 return false;
@@ -251,14 +260,14 @@ namespace LoopMaster.Development.Scripts.Game.Session
 
         public MoveResult TrySend(int boxId)
         {
-            if (State.CurrentValue != PuzzleState.Playing) return MoveResult.NotPlaying;
+            if (State.CurrentValue != PuzzleState.Playing || _isLosing.Value) return MoveResult.NotPlaying;
             if ((uint)boxId >= (uint)_boxes.Length) return MoveResult.InvalidBox;
             return TrySend(_boxes[boxId]);
         }
 
         public MoveResult TrySend(Box source)
         {
-            if (State.CurrentValue != PuzzleState.Playing) return MoveResult.NotPlaying;
+            if (State.CurrentValue != PuzzleState.Playing || _isLosing.Value) return MoveResult.NotPlaying;
             if (source == null || (uint)source.Id >= (uint)_boxes.Length || _boxes[source.Id] != source)
                 return MoveResult.InvalidBox;
             if (!source.CanSend) return MoveResult.Blocked;
@@ -309,8 +318,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
         {
             if (deltaTime <= 0 || float.IsNaN(deltaTime) || float.IsInfinity(deltaTime)) return;
 
-            _undo.UpdateCanUndo(State.CurrentValue, _conveyor.Slices);
-            _undo.TickRescue(deltaTime, () => ChangePuzzleState(PuzzleState.Failed));
+            UpdateUndoAvailability();
             if (State.CurrentValue == PuzzleState.Failed) return;
 
             while (deltaTime > 0)
@@ -318,24 +326,76 @@ namespace LoopMaster.Development.Scripts.Game.Session
                 float step = Math.Min(deltaTime, SimulationStep);
                 SimulateStep(step);
                 deltaTime -= step;
+                // Pha chậm dần đã chạy hết: chốt thua ngay trong tick này.
+                if (_isLosing.Value && _defeatSlowdownTimer <= 0f)
+                {
+                    ChangePuzzleState(PuzzleState.Failed);
+                    break;
+                }
             }
             ValidateInvariantsInDevelopmentBuild();
         }
 
         private void SimulateStep(float deltaTime)
         {
+            // Đã nhận diện thua thì toàn bộ chuyển động giảm tốc tuyến tính 1 -> 0 trong DefeatSlowdownDuration.
+            float speedScale = ConsumeDefeatSlowdown(deltaTime);
             _conveyor.SelectEmittingBoxForEachPath(_road, _boxes);
             _conveyor.CommitFinishedReceivingSlices(deltaTime, ReceiveDuration, _cubeFactory, _layout, _undo, box => _rules.CompleteBoxesThatAreReady(box, _boxes, _publisher));
-            _traffic.CalculateAllowedSliceTravel(_conveyor.Slices, _road, deltaTime * PathSpeed);
+            _traffic.CalculateAllowedSliceTravel(_conveyor.Slices, _road, deltaTime * PathSpeed * speedScale);
             _conveyor.MoveSlicesAlongPathOrBeginReceiving(_traffic, _road, _boxes);
             _conveyor.FinishSlicesEnteringPath(deltaTime, EmissionDuration, _road);
-            _conveyor.StartNextSliceEmissionOnEachPath(deltaTime, PathSpeed, EmissionDuration, _road, _traffic, _sliceFactory, _undo);
+            if (speedScale > 0f)
+                _conveyor.StartNextSliceEmissionOnEachPath(deltaTime, PathSpeed * speedScale, EmissionDuration, _road, _traffic, _sliceFactory, _undo);
             EvaluateWinOrLoss();
+        }
+
+        /// <summary>
+        /// Hệ số tốc độ của bước mô phỏng hiện tại: 1 khi bình thường, giảm tuyến tính về 0 trong
+        /// <see cref="DefeatSlowdownDuration"/> khi đã nhận diện thua.
+        /// </summary>
+        private float ConsumeDefeatSlowdown(float deltaTime)
+        {
+            if (!_isLosing.Value) return 1f;
+            if (DefeatSlowdownDuration <= 0f) return 0f;
+            float scale = Mathf.Clamp01(_defeatSlowdownTimer / DefeatSlowdownDuration);
+            _defeatSlowdownTimer = Mathf.Max(0f, _defeatSlowdownTimer - deltaTime);
+            return scale;
+        }
+
+        /// <summary>Bắt đầu pha chậm dần để thua; không khởi động lại nếu đang chạy.</summary>
+        private void BeginDefeatSlowdown()
+        {
+            if (_isLosing.Value) return;
+            _isLosing.Value = true;
+            _defeatSlowdownTimer = DefeatSlowdownDuration;
+            // Khóa Undo ngay trong tick phát hiện thua, không đợi tick sau.
+            _undo.CanUseUndo.Value = false;
+        }
+
+        private void CancelDefeatSlowdown()
+        {
+            if (!_isLosing.Value) return;
+            _isLosing.Value = false;
+            _defeatSlowdownTimer = 0f;
+        }
+
+        private void UpdateUndoAvailability()
+        {
+            // Không cho hoàn tác khi đang chậm dần để thua (và đương nhiên khi đã thua).
+            _undo.CanUseUndo.Value = !_isLosing.Value && _undo.CanUndo(State.CurrentValue, _conveyor.Slices);
         }
 
         private void EvaluateWinOrLoss()
         {
-            _rules.EvaluateWinOrLoss(_boxes, _conveyor.Slices, _road, _undo, State.CurrentValue, ChangePuzzleState);
+            bool jammed = _rules.EvaluateWinOrLoss(_boxes, _conveyor.Slices, _road, State.CurrentValue, ChangePuzzleState);
+            if (State.CurrentValue != PuzzleState.Playing)
+            {
+                CancelDefeatSlowdown();
+                return;
+            }
+            if (jammed) BeginDefeatSlowdown();
+            else CancelDefeatSlowdown();
         }
 
         private void ChangePuzzleState(PuzzleState state)
@@ -344,7 +404,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
             _state.Value = state;
             if (state != PuzzleState.Playing)
             {
-                _undo.CancelRescue();
+                CancelDefeatSlowdown();
                 _undo.InvalidateRecord();
             }
         }
@@ -353,7 +413,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
 
         #region Hoàn tác (Undo)
 
-        public bool CanUndo() => _undo.CanUndo(State.CurrentValue, _conveyor.Slices);
+        public bool CanUndo() => !_isLosing.Value && _undo.CanUndo(State.CurrentValue, _conveyor.Slices);
 
         public UniTask<bool> ExecuteUndoWithAnimationAsync(MapBuilder layout = null, CancellationToken cancellationToken = default)
         {
@@ -428,6 +488,8 @@ namespace LoopMaster.Development.Scripts.Game.Session
             _emissionOrder = 0;
             _paths = Array.Empty<PathRuntime>();
             _isBound = false;
+            _isLosing.Value = false;
+            _defeatSlowdownTimer = 0f;
             ChangePuzzleState(PuzzleState.Playing);
         }
 

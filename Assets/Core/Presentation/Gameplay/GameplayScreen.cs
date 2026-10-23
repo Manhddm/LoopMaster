@@ -1,6 +1,8 @@
 using System;
 using Cysharp.Threading.Tasks;
+using LitMotion;
 using LitMotion.Animation;
+using LitMotion.Extensions;
 using MXEngine.MXEngine.MVP;
 using R3;
 // using R3.UnityUIComponentExtensions;
@@ -46,7 +48,10 @@ namespace Core.Presentation.Gameplay
         {
             _currentCapacity = capacity;
             textCapacity.SetText("{0}/{1}", capacity, _maxCapacity);
-            progressBar.fillAmount = _maxCapacity > 0 ? capacity / (float)_maxCapacity : 0f;
+            var currentAmount = progressBar.fillAmount;
+            var nextAmount = capacity / (float)_maxCapacity;
+            LMotion.Create(currentAmount, nextAmount, 0.15f).BindToFillAmount(progressBar);
+            // progressBar.fillAmount =  capacity / (float)_maxCapacity;
         }
         protected override void OnDestroy()
         {
