@@ -1,6 +1,7 @@
 using System;
 using Core.Domain.Level;
 using Core.Presentation.Currency;
+using Core.Presentation.EndGame.LoseGame;
 using Core.Presentation.EndGame.WinGame;
 using Core.Presentation.Gameplay;
 using Core.Presentation.Loading;
@@ -175,11 +176,11 @@ namespace Core.Presentation.Shared
             return presenter;
         }
 
-        public async UniTask<WinGamePresenter> ShowWinGameModal()
+        public async UniTask<WinGamePresenter> ShowWinGameModal(Action screenMoveOut)
         {
             var presenter = await ShowModalPresenterAsync<WinGamePresenter, WinGameModal, WinGameState>(
                 "WinGameModal",
-                modal => new WinGamePresenter(modal), 0f
+                modal => new WinGamePresenter(modal,screenMoveOut), 0f
             );
             return presenter;
         }
@@ -194,9 +195,15 @@ namespace Core.Presentation.Shared
                 container: _loadingContainer);
             return presenter;
         }
+        public async UniTask<LoseGamePresenter> ShowLoseGameModal(string location)
+        {
+            var presenter = await ShowModalPresenterAsync<LoseGamePresenter, LoseGameModal, LoseGameViewState>(
+                "LoseGameModal",
+                modal => new LoseGamePresenter(modal, location));
+            return presenter;
+        }
 
         private CurrencyEndGamePresenter _currencyEndGamePresenter;
-        public CurrencyEndGamePresenter CurrencyEndGamePresenter => _currencyEndGamePresenter;
 
         public async UniTask<CurrencyEndGamePresenter> ShowCurrencyActivity(bool isShow = true,
             bool canShowEnergy = false, bool playAnimation = true)

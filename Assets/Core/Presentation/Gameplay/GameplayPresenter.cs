@@ -5,6 +5,7 @@ using Core.Domain.Commands;
 using Core.Domain.Level;
 using Core.UseCase.Booster;
 using Core.UseCase.Level;
+using Core.Utility;
 using Cysharp.Threading.Tasks;
 using MXEngine.MXEngine.MVP;
 using R3;
@@ -23,8 +24,14 @@ namespace Core.Presentation.Gameplay
         [Inject] private BoosterUseCase _boosterUseCase;
         [Inject] private LevelUseCase _levelUseCase;
         [Inject] private IBoosterRepository _boosterRepository;
-        public ReactiveProperty<int> RoadOccupied { get; } = new();
+        public ReactiveProperty<int> SlotOccupied { get; } = new();
         public ReactiveProperty<int> MaxCapacity { get; } = new();
+
+        /// <summary>
+        /// Session báo có hoàn tác được hay không (đẩy sang từ <c>PuzzleSession.CanUseUndo</c>).
+        /// Dùng ReactiveProperty thay vì Func để UI tự cập nhật theo trạng thái.
+        /// </summary>
+        public ReactiveProperty<bool> CanUseUndo { get; } = new();
         public ReactiveCommand PauseGameCommand { get; } = new();
         public ReactiveCommand<BoosterType> UseBoosterCommand { get; } = new();
 
@@ -38,7 +45,6 @@ namespace Core.Presentation.Gameplay
         private Func<bool> _canUseExtraSlot;
         private Func<int> _getGeneration;
         private Func<int, bool> _tryAddExtraSlots;
-        private Func<bool> _canUseUndo;
         private Func<CancellationToken, UniTask<bool>> _tryExecuteUndoAsync;
         private int _generation;
         private bool _pending;
@@ -50,7 +56,7 @@ namespace Core.Presentation.Gameplay
             _levelType = levelType;
             _capacity = capacity;
             _maxCapacity = maxCapacity;
-            RoadOccupied.Value = capacity;
+            SlotOccupied.Value = capacity;
             MaxCapacity.Value = maxCapacity;
         }
 
@@ -68,8 +74,9 @@ namespace Core.Presentation.Gameplay
             state.LevelType = _levelType;
             state.MaxCapacity.Value = MaxCapacity.Value;
             state.CurrentCapacity.Value = _capacity;
-            RoadOccupied.Subscribe(capacity => state.CurrentCapacity.Value = capacity).AddTo(ref _bag);
+            SlotOccupied.Subscribe(capacity => state.CurrentCapacity.Value = capacity).AddTo(ref _bag);
             MaxCapacity.Subscribe(maxCapacity => state.MaxCapacity.Value = maxCapacity).AddTo(ref _bag);
+            CanUseUndo.Subscribe(canUse => state.Undo.CanUse.Value = canUse).AddTo(ref _bag);
             await ConfigureBoosterView(_currentLevel);
         }
 
@@ -87,9 +94,12 @@ namespace Core.Presentation.Gameplay
             _tryAddExtraSlots = tryAddExtraSlots;
         }
 
-        public void BindUndo(Func<bool> canUseUndo, Func<CancellationToken, UniTask<bool>> tryExecuteUndoAsync)
+        /// <summary>
+        /// Chỉ nối phần hành động (thực thi undo). Trạng thái "có dùng được không"
+        /// đi qua <see cref="CanUseUndo"/> (ReactiveProperty), không dùng Func.
+        /// </summary>
+        public void BindUndo(Func<CancellationToken, UniTask<bool>> tryExecuteUndoAsync)
         {
-            _canUseUndo = canUseUndo;
             _tryExecuteUndoAsync = tryExecuteUndoAsync;
         }
 
@@ -110,6 +120,8 @@ namespace Core.Presentation.Gameplay
             {
                 _state.Undo.Amount.Value = amount;
             }).AddTo(ref _bag);
+            _state.Undo.LevelUnlock.Value = undoData.LevelUnlock;
+            CanUseUndo.SubscribeToReactiveProperty(_state.Undo.CanUse).AddTo(ref _bag);
             _state.Undo.UseCommand.Subscribe(_ => UseUndoAsync().Forget()).AddTo(ref _bag);
 
             _extraSlot = await _boosterUseCase.GetBooster(BoosterType.ExtraSlot);
@@ -122,6 +134,7 @@ namespace Core.Presentation.Gameplay
                 // Inventory changes immediately; the visual badge changes at 0.13s.
                 if (!_pending) _state.ExtraSlot.Amount.Value = amount;
             }).AddTo(ref _bag);
+            _state.ExtraSlot.LevelUnlock.Value = data.LevelUnlock;
             _state.ExtraSlot.UseCommand.Subscribe(_ => UseExtraSlot().Forget()).AddTo(ref _bag);
 
             _swap = await _boosterUseCase.GetBooster(BoosterType.Swap);
@@ -133,6 +146,7 @@ namespace Core.Presentation.Gameplay
             {
                 _state.Swap.Amount.Value = amount;
             }).AddTo(ref _bag);
+            _state.Swap.LevelUnlock.Value = swapData.LevelUnlock;
             _state.Swap.UseCommand.Subscribe(_ =>
             {
                 if (_state.Swap.IsBusy.Value || !_state.Swap.IsUnlocked.Value || _swap.Value.Value <= 0) return;
@@ -144,8 +158,8 @@ namespace Core.Presentation.Gameplay
         {
             if (_state.Undo.IsBusy.Value || !_state.Undo.IsUnlocked.Value || _undo.Value.Value <= 0)
                 return;
-
-            if (_canUseUndo == null || !_canUseUndo() || _tryExecuteUndoAsync == null)
+            // Trạng thái lấy từ ReactiveProperty do session đẩy sang (không còn Func).
+            if (!CanUseUndo.Value || _tryExecuteUndoAsync == null)
                 return;
 
             _state.Undo.IsBusy.Value = true;
@@ -237,7 +251,6 @@ namespace Core.Presentation.Gameplay
             _canUseExtraSlot = null;
             _getGeneration = null;
             _tryAddExtraSlots = null;
-            _canUseUndo = null;
             _tryExecuteUndoAsync = null;
             _bag.Dispose();
         }

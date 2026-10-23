@@ -32,6 +32,7 @@ namespace Core.Presentation.EndGame.WinGame
         [SerializeField] private TMP_Text claimAdsAmountText;
 
         private Vector3 _cachedClaimPosition;
+        private ReactiveCommand _preParticleDone;
 
         protected override void Awake()
         {
@@ -52,6 +53,7 @@ namespace Core.Presentation.EndGame.WinGame
 
         public override UniTask InitializeState(WinGameState state, Memory<object> args)
         {
+            _preParticleDone = state.PreParticleDone;
             if (claimButton != null)
             {
                 claimButton.interactable = true;
@@ -91,6 +93,7 @@ namespace Core.Presentation.EndGame.WinGame
                     }
                 }
             }
+            _preParticleDone.Execute(Unit.Default);
             await UniTask.Delay(TimeSpan.FromSeconds(duration), cancellationToken: token);
             if (backgroundImage != null)
             {
@@ -232,7 +235,7 @@ namespace Core.Presentation.EndGame.WinGame
 
     public class WinGameState : ViewState
     {
-        public ReactiveCommand Play { get; } = new ReactiveCommand();
+        public ReactiveCommand PreParticleDone { get; } = new ReactiveCommand();
         public ReactiveCommand Claim { get; } = new ReactiveCommand();
         public ReactiveCommand ClaimAds { get; } = new ReactiveCommand();
     }

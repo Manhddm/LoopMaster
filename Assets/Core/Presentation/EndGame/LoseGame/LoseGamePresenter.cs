@@ -34,9 +34,9 @@ namespace Core.Presentation.EndGame.LoseGame
         // private PurchaseService _purchaseService;
         // private InAppPurchaseUseCase _inAppPurchaseUseCase;
         public UniTask<bool> IsContinue => _continueCommand.ToNextValueUniTask();
-        public LoseGamePresenter(LoseGameModal view, float reviveTime, string location) : base(view)
+        public LoseGamePresenter(LoseGameModal view, string location) : base(view)
         {
-            _reviveTime = reviveTime;
+            // _reviveTime = reviveTime;
             _location = location;
         }
         
@@ -63,6 +63,7 @@ namespace Core.Presentation.EndGame.LoseGame
             // state.ReviveBundleMetadata = reviveBundleMetadata;
             
             //GoldCost = _remoteConfigUseCase.GetConfigRevivePrice(_levelStatsUseCase.ReviveTime);
+            GoldCost = 900;
             state.ReviveGoldAmount.Value = GoldCost;
             state.WatchAdsCommand
                  .Subscribe(_ => OnWatchAdsButtonClicked().Forget())
@@ -74,7 +75,7 @@ namespace Core.Presentation.EndGame.LoseGame
             state.CloseCommand
                  .SubscribeAwait(OnCloseButtonClicked)
                  .AddTo(ref _bag);
-            state.ReviveTime.Value = _reviveTime;
+            // state.ReviveTime.Value = _reviveTime;
             // state.PurchaseBundleCommand
             //      .SubscribeAwait(OnPurchaseAsync)
             //      .AddTo(ref _bag);
@@ -132,7 +133,7 @@ namespace Core.Presentation.EndGame.LoseGame
             if (!_hasPlayedChangeContent)
             {
                 _hasPlayedChangeContent = true;
-                View.PlayChangeContentMotion();
+                View.PlayChangeContent();
                 return;
             }
 
@@ -153,7 +154,8 @@ namespace Core.Presentation.EndGame.LoseGame
             var isRewarded = true;
             if (isRewarded)
             {
-                // ClosePopup("watch_ads");
+                // Phải đóng popup trước khi báo continue, nếu không modal vẫn phủ lên bàn chơi.
+                ClosePopup("watch_ads");
                 // _levelStatsUseCase.ReviveTimeByAds++;
                 // _levelStatsUseCase.ReviveTime++;
                 // _levelStatsUseCase.LastReviveTime = DateTime.Now;

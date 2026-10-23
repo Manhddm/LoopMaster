@@ -176,7 +176,7 @@ Not done until:
 1. Compiles; Console shows **no new errors or warnings** after recompile and after a Play-mode run.
 2. EditMode tests pass; `ValidateInvariants` never throws during play (it runs every tick in Editor/Development builds).
 3. **Play-mode check** from `Splash`, including retry/next level (state must not leak: no orphan slices/cubes after `Clear()`).
-4. Gameplay changes: run the manual checklist: send → emit → travel/wrap → receive; multiple boxes on one path (emission order, gate); box completion and color unlock; jam → undo rescue → continue; swap booster freezes slices; extra slot; win → `WonState`, lose → `LostState`.
+4. Gameplay changes: run the manual checklist: send → emit → travel/wrap → receive; multiple boxes on one path (emission order, gate); box completion and color unlock; jam → undo rescue → continue; swap booster freezes slices; extra slot; chuỗi cùng màu boost 1.5x dồn hàng (chuỗi 3 slice cùng màu cách xa nhau; chuỗi bị ngắt bởi slice khác màu; chuỗi gồm slice đang giữ ở miệng khay IsHeldOnPath / ReleaseWait > 0; một slice giữa chuỗi rẽ vào khay giữa lúc đang đuổi; ray vòng wrap không đuổi vô tận); win → `WonState`, lose → `LostState`.
 5. `git status` / `git diff --stat` show only intended files; every new asset has its `.meta`.
 6. Docs updated (§1).
 

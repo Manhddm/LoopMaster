@@ -23,13 +23,16 @@ namespace Core.Presentation.EndGame.WinGame
         private bool _isClaiming;
 
         public UniTask Claimed => _claimed.AsSystemObservable().ToUniTask(true);
+        private Action _screenMoveOut;
 
-        public WinGamePresenter(WinGameModal view) : base(view)
+        public WinGamePresenter(WinGameModal view, Action screenMoveOut) : base(view)
         {
+            _screenMoveOut = screenMoveOut;
         }
 
         [Inject]
-        public void Construct(CurrencyUseCase currencyUseCase, CurrencyPresenterFactory currencyPresenterFactory, TransitionService transitionService)
+        public void Construct(CurrencyUseCase currencyUseCase, CurrencyPresenterFactory currencyPresenterFactory,
+            TransitionService transitionService)
         {
             _currencyUseCase = currencyUseCase;
             _currencyPresenterFactory = currencyPresenterFactory;
@@ -45,6 +48,7 @@ namespace Core.Presentation.EndGame.WinGame
             state.ClaimAds
                 .Subscribe(_ => ClaimWithRewardAsync(true).Forget())
                 .AddTo(ref _bag);
+            state.PreParticleDone.Subscribe(_ => _screenMoveOut?.Invoke()).AddTo(ref _bag);
 
             return UniTask.CompletedTask;
         }
@@ -66,39 +70,30 @@ namespace Core.Presentation.EndGame.WinGame
 
             // 3. Đảm bảo CurrencyEndgameActivity đang hiển thị trên HUD
             CurrencyEndGamePresenter currencyPresenter = null;
-            if (_transitionService != null)
+
+            currencyPresenter = await _transitionService.ShowCurrencyActivity(true, false);
+            currencyPresenter.HoldGoldAutoUpdate(true);
+
+
+            var currencyModel = await _currencyUseCase.GetModel(CurrencyType.Gold);
+            await _currencyUseCase.AddCurrency(currencyModel, rewardAmount, GameConfig.WIN_CLAIM_POSITION);
+
+
+            try
             {
-                currencyPresenter = await _transitionService.ShowCurrencyActivity(true, false);
+                await currencyPresenter.PlayFlyCoinsAsync(startPos, flyCoinCount,
+                    View.GetCancellationTokenOnDestroy());
+            }
+            catch (OperationCanceledException)
+            {
+                // Bỏ qua khi modal bị hủy giữa chừng
             }
 
-            if (currencyPresenter != null)
-            {
-                currencyPresenter.HoldGoldAutoUpdate(true);
-            }
-
-            if (_currencyUseCase != null)
-            {
-                var currencyModel = await _currencyUseCase.GetModel(CurrencyType.Gold);
-                await _currencyUseCase.AddCurrency(currencyModel, rewardAmount, GameConfig.WIN_CLAIM_POSITION);
-            }
-
-            if (currencyPresenter != null)
-            {
-                try
-                {
-                    await currencyPresenter.PlayFlyCoinsAsync(startPos, flyCoinCount, View.GetCancellationTokenOnDestroy());
-                }
-                catch (OperationCanceledException)
-                {
-                    // Bỏ qua khi modal bị hủy giữa chừng
-                }
-            }
 
             // 4. Tắt CurrencyEndgameActivity khi nhận tiền xong
-            if (_transitionService != null)
-            {
-                await _transitionService.ShowCurrencyActivity(false);
-            }
+
+            await _transitionService.ShowCurrencyActivity(false);
+
 
             _claimed.Execute(Unit.Default);
         }
@@ -106,20 +101,12 @@ namespace Core.Presentation.EndGame.WinGame
         protected override void DidPushEnter(Memory<object> args, WinGameState state, WinGameModal view)
         {
             view.PlayCelebration().Forget(UnityEngine.Debug.LogException);
-            if (_transitionService != null)
-            {
-                _transitionService.ShowCurrencyActivity(true, false).Forget(UnityEngine.Debug.LogException);
-            }
             base.DidPushEnter(args, state, view);
         }
 
         protected override void Dispose(WinGameState state, WinGameModal view)
         {
             _bag.Dispose();
-            if (_transitionService != null)
-            {
-                _transitionService.ShowCurrencyActivity(false).Forget(UnityEngine.Debug.LogException);
-            }
             base.Dispose(state, view);
         }
     }

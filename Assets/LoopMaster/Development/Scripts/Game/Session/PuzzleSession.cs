@@ -50,6 +50,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
 
         private readonly ReactiveProperty<PuzzleState> _state = new(PuzzleState.Playing);
         private bool _isBound;
+        private IDisposable _slotOccupiedSubscription;
 
         #endregion
 
@@ -67,6 +68,20 @@ namespace LoopMaster.Development.Scripts.Game.Session
         public const float UndoRescueDuration = PuzzleUndoService.UndoRescueDuration;
 
         public int RoadCapacity => _road.RoadCapacity;
+
+        /// <summary>
+        /// Số ô (tính theo cube) đang bị chiếm trên đường ray. Một cube đã bắt đầu nhả
+        /// được tính là một ô nguyên vẹn, nên giá trị làm tròn LÊN: 35/70 slice -> 4/7 ô.
+        /// </summary>
+        public ReactiveProperty<int> SlotOccupied { get; } = new(0);
+
+        /// <summary>Tổng số ô của đường ray, tính theo cube (RoadCapacity / Slice.PerCube).</summary>
+        public int SlotCapacity => SlicesToSlots(RoadCapacity);
+
+        /// <summary>Đổi số slice sang số ô, làm tròn lên vì cube không bao giờ chiếm nửa ô.</summary>
+        public static int SlicesToSlots(int slices) =>
+            slices <= 0 ? 0 : (slices + Slice.PerCube - 1) / Slice.PerCube;
+
         public ReactiveProperty<int> RoadOccupied => _road.RoadOccupied;
         public int RoadReserved => _road.RoadReserved;
         public int RoadAvailable => _road.RoadAvailable;
@@ -160,6 +175,11 @@ namespace LoopMaster.Development.Scripts.Game.Session
 
             Generation++;
             _emissionOrder = 0;
+            // Một cube chiếm nguyên một ô kể cả khi mới nhả một phần số slice của nó,
+            // nên UI đếm ô bằng phép làm tròn lên (35/70 slice -> 4/7 ô).
+            _slotOccupiedSubscription?.Dispose();
+            _slotOccupiedSubscription = _road.RoadOccupied
+                .Subscribe(occupied => SlotOccupied.Value = SlicesToSlots(occupied));
 
             ChangePuzzleState(PuzzleState.Playing);
             for (int i = 0; i < _boxes.Length; i++) _rules.CompleteBoxesThatAreReady(_boxes[i], _boxes, _publisher);
@@ -179,6 +199,27 @@ namespace LoopMaster.Development.Scripts.Game.Session
                 return false;
             _road.AddCapacity(2 * Slice.PerCube);
             _undo.CancelRescue();
+            return true;
+        }
+
+        /// <summary>
+        /// Hồi sinh sau khi thua: cộng thêm ô trống và đưa phiên từ <see cref="PuzzleState.Failed"/>
+        /// trở lại <see cref="PuzzleState.Playing"/> để người chơi đánh tiếp.
+        /// Khác <see cref="TryAddExtraSlots"/>: hàm này KHÔNG phụ thuộc Generation và chấp nhận
+        /// state Failed (chính là lý do người chơi cần hồi sinh).
+        /// </summary>
+        /// <param name="extraSlots">Số ô (cube) cộng thêm vào capacity đường ray.</param>
+        public bool TryRevive(int extraSlots)
+        {
+            if (State.CurrentValue == PuzzleState.Won) return false;
+            if (extraSlots < 0) throw new ArgumentOutOfRangeException(nameof(extraSlots));
+            if (extraSlots > 0) _road.AddCapacity(extraSlots * Slice.PerCube);
+            // Bỏ đếm ngược cứu hộ và mở khóa phiên để Tick()/TrySend() chạy lại bình thường.
+            _undo.CancelRescue();
+            if (State.CurrentValue == PuzzleState.Failed)
+                ChangePuzzleState(PuzzleState.Playing);
+            _undo.UpdateCanUndo(State.CurrentValue, _conveyor.Slices);
+            ValidateInvariantsInDevelopmentBuild();
             return true;
         }
 
@@ -221,13 +262,16 @@ namespace LoopMaster.Development.Scripts.Game.Session
             if (source == null || (uint)source.Id >= (uint)_boxes.Length || _boxes[source.Id] != source)
                 return MoveResult.InvalidBox;
             if (!source.CanSend) return MoveResult.Blocked;
-            int groupSlices = source.GetExposedGroupSize(out int color);
+            int groupSlices = source.GetEmittableGroupSize(int.MaxValue, out int color);
             if (groupSlices == 0) return MoveResult.HiddenOrFixed;
             var destination = SliceConveyor.FindNearestBoxThatCanReceiveColor(_boxes, source.Path, source.PortDistance, color, float.MaxValue);
-            int amount = destination != null ? Math.Min(groupSlices, destination.AvailableSlices) : groupSlices;
-            var path = source.Path;
-            amount = Math.Min(amount, RoadAvailable);
+            int budget = destination != null ? Math.Min(groupSlices, destination.AvailableSlices) : groupSlices;
+            budget = Math.Min(budget, RoadAvailable);
+            // Cube không nhả nửa vời: chỉ nhả các cube trọn vẹn lọt vào chỗ trống,
+            // nên cube 10 slice sẽ không đi ra khi đường chỉ còn 8 slice.
+            int amount = source.GetEmittableGroupSize(budget, out _);
             if (amount <= 0) return MoveResult.PathFull;
+            var path = source.Path;
 
             var undoRecord = _undo.BeginRecord(source, color, _emissionOrder + 1, amount, source.StoredSlices - amount);
             int remainingToEmit = amount;
@@ -265,7 +309,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
         {
             if (deltaTime <= 0 || float.IsNaN(deltaTime) || float.IsInfinity(deltaTime)) return;
 
-            _undo.UpdateCanUndo(State.CurrentValue);
+            _undo.UpdateCanUndo(State.CurrentValue, _conveyor.Slices);
             _undo.TickRescue(deltaTime, () => ChangePuzzleState(PuzzleState.Failed));
             if (State.CurrentValue == PuzzleState.Failed) return;
 
@@ -309,12 +353,12 @@ namespace LoopMaster.Development.Scripts.Game.Session
 
         #region Hoàn tác (Undo)
 
-        public bool CanUndo() => _undo.CanUndo(State.CurrentValue);
+        public bool CanUndo() => _undo.CanUndo(State.CurrentValue, _conveyor.Slices);
 
         public UniTask<bool> ExecuteUndoWithAnimationAsync(MapBuilder layout = null, CancellationToken cancellationToken = default)
         {
             var targetLayout = layout != null ? layout : _layout;
-            return _undo.ExecuteUndoWithAnimationAsync(_road, _cubeFactory, targetLayout, () => EvaluateWinOrLoss(), State.CurrentValue, cancellationToken);
+            return _undo.ExecuteUndoWithAnimationAsync(_road, _cubeFactory, targetLayout, () => EvaluateWinOrLoss(), State.CurrentValue, _conveyor.Slices, cancellationToken);
         }
 
         #endregion
@@ -365,6 +409,9 @@ namespace LoopMaster.Development.Scripts.Game.Session
         public void Clear()
         {
             Generation++;
+            _slotOccupiedSubscription?.Dispose();
+            _slotOccupiedSubscription = null;
+            SlotOccupied.Value = 0;
             _undo.Clear();
             _conveyor.Clear();
             _rules.Reset();

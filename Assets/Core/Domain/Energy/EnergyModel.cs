@@ -8,7 +8,7 @@ namespace Core.Domain.Energy
     {
         public ReactiveProperty<TimeSpan> RestoreCountDown { get; } = new();
 
-        public ReactiveProperty<TimeSpan> InfiniteCountDown { get; } = new();
+        public ReactiveProperty<TimeSpan> InfiniteCountDown { get; } = new(TimeSpan.FromSeconds(600));
 
         //public ReactiveProperty<bool> ShowMax { get; } = new();
         public ReactiveProperty<int> Energy { get; } = new();

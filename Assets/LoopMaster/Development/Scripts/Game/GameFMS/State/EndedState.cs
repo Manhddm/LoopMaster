@@ -40,9 +40,18 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
         private async UniTask ProcessRevive()
         {
             await UniTask.WaitWhile(() => _transitionService.IsModalInTransition);
-            // var presenter = await _transitionService.ShowLoseGameModal(11, "game_play_screen");
-            // var isContinue = await presenter.IsContinue;
-            StateMachine.FireAsync(GameCommand.Lose);
+            var presenter = await _transitionService.ShowLoseGameModal( "game_play_screen");
+            var isContinue = await presenter.IsContinue;
+            if (isContinue)
+            {
+                // Context.RetryCount++;
+                StateMachine.Fire(Context.ReviveTrigger, 2);
+                // TurnOnBGMMusic();
+            }
+            else
+            {
+                StateMachine.FireAsync(GameCommand.Lose);
+            }
         }
         public void Dispose()
         {

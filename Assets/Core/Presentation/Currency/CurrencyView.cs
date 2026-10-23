@@ -2,6 +2,7 @@ using System.Threading;
 using Core.Utility;
 using Cysharp.Threading.Tasks;
 using LitMotion;
+using LitMotion.Animation;
 using MXEngine.MXEngine.MVP;
 using R3;
 using TMPro;
@@ -16,7 +17,7 @@ namespace Core.Presentation.Currency
         [SerializeField] private Button addMoreButton;
         [SerializeField] private Image icon;
         [SerializeField] private ParticleSystem receiveParticle;
-
+        [SerializeField] private LitMotionAnimation receiveAnimation;
         [SerializeField] private RectTransform sfxPanel;
 
         // [SerializeField] private DOTweenAnimation updateAnimation;
@@ -100,17 +101,19 @@ namespace Core.Presentation.Currency
                 receiveParticle.Play(true);
             }
 
-            if (icon != null)
-            {
-                Transform iconTr = icon.transform;
-                LMotion.Create(Vector3.one * 1.28f, Vector3.one, 0.18f)
-                    .WithEase(Ease.OutBack)
-                    .WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
-                    .Bind(iconTr, static (scale, tr) =>
-                    {
-                        if (tr != null) tr.localScale = scale;
-                    });
-            }
+            // if (icon != null)
+            // {
+            //     Transform iconTr = icon.transform;
+            //     LMotion.Create(Vector3.one * 1.28f, Vector3.one, 0.18f)
+            //         .WithEase(Ease.OutBack)
+            //         .WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
+            //         .Bind(iconTr, static (scale, tr) =>
+            //         {
+            //             if (tr != null) tr.localScale = scale;
+            //         });
+            // }
+            if (receiveAnimation.IsPlaying) return;
+            receiveAnimation.Restart();
         }
 
         public async UniTask UpdateCurrentAmountAsync(float duration = 0.55f)

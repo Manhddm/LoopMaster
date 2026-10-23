@@ -17,7 +17,10 @@ namespace Core.Presentation.Gameplay.Booster
         [SerializeField] private Image boosterIcon;
         [SerializeField] private Image amountBadge;
         [SerializeField] private Sprite emptyBadgeSprite;
+        [SerializeField] private Sprite busySprite;
+        [SerializeField] private Sprite norSprite;
         [SerializeField] private RectTransform lockedPanel;
+        [SerializeField] private TMP_Text levelUnlockText;
         [SerializeField] private RectTransform unlockedPanel;
         private DisposableBag _bag;
         private BoosterViewState _state;
@@ -29,11 +32,27 @@ namespace Core.Presentation.Gameplay.Booster
                 .AddTo(ref _bag);
             state.Amount.Subscribe(RefreshAmount)
                 .AddTo(ref _bag);
+            state.CanUse.Subscribe(UpdateBoosterIcon).AddTo(ref _bag);
             state.IsBusy.Subscribe(_ => RefreshInteractable()).AddTo(ref _bag);
+            state.IsBusy.Subscribe(_ => Debug.Log($"Booster {state.BoosterType} is busy: {_}")).AddTo(ref _bag);
             state.IsUnlocked
                 .Subscribe(OnBoosterUnlocked)
                 .AddTo(ref _bag);
+            state.LevelUnlock.Subscribe(level => levelUnlockText.SetText("Lvl.{0}", level));
             return UniTask.CompletedTask;
+        }
+
+        private void UpdateBoosterIcon(bool canUse)
+        {
+            if (busySprite == null || norSprite == null) return;
+            if (canUse)
+            {
+                boosterIcon.sprite = norSprite;
+            }
+            else
+            {
+                boosterIcon.sprite = busySprite;
+            }
         }
         private void RefreshAmount(int amount)
         {
@@ -57,19 +76,20 @@ namespace Core.Presentation.Gameplay.Booster
     public class BoosterViewState : ViewState
     {
         public ReactiveCommand UseCommand { get; } = new();
-        public ReactiveCommand QuoteCommand { get; } = new();
+        public ReactiveProperty<bool> CanUse { get; } = new();
         public ReactiveProperty<int> Amount { get; } = new();
         public ReactiveProperty<bool> IsUnlocked { get; } = new();
         public ReactiveProperty<bool> IsBusy { get; } = new();
+        public ReactiveProperty<int> LevelUnlock { get; } = new();
         public BoosterType BoosterType { get; set; }
         public BoosterMetadata Data { get; set; }
         protected override void InternalDispose()
         {
             UseCommand.Dispose();
-            QuoteCommand.Dispose();
             Amount.Dispose();
             IsUnlocked.Dispose();
             IsBusy.Dispose();
+            CanUse.Dispose();
         }
     }
 }

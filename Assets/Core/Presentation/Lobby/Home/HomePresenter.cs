@@ -92,6 +92,7 @@ namespace Core.Presentation.Lobby.Home
             await InitializeLiveOp(view);
             _homeSheet = view;
             _energyModel = await _energyUseCase.GetEnergyModel();
+            _energyModel.InfiniteCountDown.Subscribe(view.InfiniteEnergyTimer.UpdateTimer).AddTo(ref _bag);
             var levelModel = await _levelUseCase.GetModel();
             var goldPresenter = _currencyPresenterFactory.Create(View.GoldView, CurrencyType.Gold, OnClickedAddGold);
             goldPresenter.Initialize();

@@ -269,6 +269,149 @@ namespace LoopMaster.Tests.Editor
             _session.ValidateInvariants();
         }
 
+        [Test]
+        public void Emission_RejectsCubeWhenRemainingRoadCapacityCannotHoldIt()
+        {
+            // Capacity 10 slice; box0 nhả 2 slice (cube trên cùng chỉ có 2 slice) -> còn trống 8.
+            // box1 có cube 10 slice nên KHÔNG được nhả nửa vời: không nhả slice nào.
+            var path = new PathRuntime(CreateClosedSpline());
+            var paths = new[] { path };
+
+            var box0 = CreateBox(0, BoxType.Normal, new[] { 2, 1 });
+            box0.Cubes[1].SetSliceCount(2);
+            var box1 = CreateBox(1, BoxType.Normal, new[] { 1 });
+            var boxes = new[] { box0, box1 };
+
+            var routes = new[] { new BoxRoute(0, 0f), new BoxRoute(0, 10f) };
+            var level = CreateLevel(1,
+                (BoxType.Normal, new[] { 2, 1 }, 0),
+                (BoxType.Normal, new[] { 1 }, 0)
+            );
+
+            _session.Initialize(level, paths, routes, boxes);
+            _session.ValidateInvariants();
+
+            Assert.AreEqual(MoveResult.Accepted, _session.TrySend(0));
+            StepSimulationUntil(() => _session.RoadOccupied.Value == 2);
+
+            Assert.AreEqual(8, _session.RoadAvailable);
+            Assert.AreEqual(MoveResult.PathFull, _session.TrySend(1));
+
+            // Bị từ chối thì không được đổi bất kỳ con số nào.
+            Assert.AreEqual(0, box1.PendingEmission);
+            Assert.AreEqual(0, _session.RoadReserved);
+            Assert.AreEqual(1, box1.Count);
+            Assert.AreEqual(10, box1.Cubes[0].SliceCount);
+            _session.ValidateInvariants();
+        }
+
+        [Test]
+        public void Emission_AcceptsCubeThatFitsExactlyInRemainingRoadCapacity()
+        {
+            // Cùng tình huống trên nhưng cube của box1 chỉ có 8 slice -> vừa khít chỗ trống nên được nhả.
+            var path = new PathRuntime(CreateClosedSpline());
+            var paths = new[] { path };
+
+            var box0 = CreateBox(0, BoxType.Normal, new[] { 2, 1 });
+            box0.Cubes[1].SetSliceCount(2);
+            var box1 = CreateBox(1, BoxType.Normal, new[] { 1 });
+            box1.Cubes[0].SetSliceCount(8);
+            var boxes = new[] { box0, box1 };
+
+            var routes = new[] { new BoxRoute(0, 0f), new BoxRoute(0, 10f) };
+            var level = CreateLevel(1,
+                (BoxType.Normal, new[] { 2, 1 }, 0),
+                (BoxType.Normal, new[] { 1 }, 0)
+            );
+
+            _session.Initialize(level, paths, routes, boxes);
+            _session.ValidateInvariants();
+
+            Assert.AreEqual(MoveResult.Accepted, _session.TrySend(0));
+            StepSimulationUntil(() => _session.RoadOccupied.Value == 2);
+
+            Assert.AreEqual(8, _session.RoadAvailable);
+            Assert.AreEqual(MoveResult.Accepted, _session.TrySend(1));
+            Assert.AreEqual(8, box1.PendingEmission);
+            Assert.AreEqual(8, _session.RoadReserved);
+            _session.ValidateInvariants();
+        }
+
+        [Test]
+        public void Slots_CountWholeCubesRoundedUp()
+        {
+            // 35/70 slice = 3.5 cube -> UI phải hiện 4/7.
+            Assert.AreEqual(0, PuzzleSession.SlicesToSlots(0));
+            Assert.AreEqual(1, PuzzleSession.SlicesToSlots(1));
+            Assert.AreEqual(1, PuzzleSession.SlicesToSlots(10));
+            Assert.AreEqual(2, PuzzleSession.SlicesToSlots(11));
+            Assert.AreEqual(4, PuzzleSession.SlicesToSlots(35));
+            Assert.AreEqual(7, PuzzleSession.SlicesToSlots(70));
+
+            var path = new PathRuntime(CreateClosedSpline());
+            var paths = new[] { path };
+
+            var box0 = CreateBox(0, BoxType.Normal, new[] { 2, 1 });
+            var boxes = new[] { box0 };
+            var routes = new[] { new BoxRoute(0, 0f) };
+            var level = CreateLevel(2, (BoxType.Normal, new[] { 2, 1 }, 0));
+
+            _session.Initialize(level, paths, routes, boxes);
+            Assert.AreEqual(2, _session.SlotCapacity);
+            Assert.AreEqual(0, _session.SlotOccupied.Value);
+
+            Assert.AreEqual(MoveResult.Accepted, _session.TrySend(0));
+            StepSimulationUntil(() => _session.RoadOccupied.Value == 10);
+
+            // 10/20 slice = một cube nguyên vẹn -> 1 ô (không phải 0.5).
+            Assert.AreEqual(1, _session.SlotOccupied.Value);
+
+            _session.Clear();
+            Assert.AreEqual(0, _session.SlotOccupied.Value);
+        }
+
+        [Test]
+        public void Revive_AfterFailure_ReturnsToPlayingAndAddsCapacity()
+        {
+            var spline = CreateClosedSpline();
+            var path = new PathRuntime(spline);
+            var paths = new[] { path };
+
+            var box0 = CreateBox(0, BoxType.Normal, new[] { 2, 1 });
+            var box1 = CreateBox(1, BoxType.Normal, new[] { 2, 2, 2, 2 });
+            var boxes = new[] { box0, box1 };
+
+            var routes = new[]
+            {
+                new BoxRoute(0, 0f),
+                new BoxRoute(0, 10f)
+            };
+
+            var level = CreateLevel(1,
+                (BoxType.Normal, new[] { 2, 1 }, 0),
+                (BoxType.Normal, new[] { 2, 2, 2, 2 }, 1)
+            );
+
+            _session.Initialize(level, paths, routes, boxes);
+            _session.ValidateInvariants();
+
+            Assert.AreEqual(MoveResult.Accepted, _session.TrySend(0));
+            StepSimulationUntil(() => _session.State.CurrentValue == PuzzleState.Failed);
+
+            // Sau khi thua thì mọi thao tác gửi phải bị chặn.
+            Assert.AreEqual(MoveResult.NotPlaying, _session.TrySend(0));
+
+            int capacityBefore = _session.RoadCapacity;
+            Assert.IsTrue(_session.TryRevive(2));
+
+            // Hồi sinh phải mở khóa phiên (nếu không Tick/TrySend vẫn đứng im) và cộng thêm 2 ô.
+            Assert.AreEqual(PuzzleState.Playing, _session.State.CurrentValue);
+            Assert.AreEqual(capacityBefore + 2 * 10, _session.RoadCapacity);
+            Assert.AreEqual(3, _session.SlotCapacity);
+            Assert.IsFalse(_session.IsWaitingUndoRescue.Value);
+            _session.ValidateInvariants();
+        }
+
         private class FakeCubeFactory : ICubeFactory
         {
             private readonly List<GameObject> _tracked;
