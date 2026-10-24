@@ -27,6 +27,12 @@
       "dependencies": {},
       "hash": "e11ce9c12c65c12f3bc35ae2ef7cacde6826e503"
     },
+    "com.brogrammist.jsam": {
+      "version": "file:com.brogrammist.jsam",
+      "depth": 0,
+      "source": "embedded",
+      "dependencies": {}
+    },
     "com.coffee.ui-particle": {
       "version": "file:com.coffee.ui-particle",
       "depth": 0,
