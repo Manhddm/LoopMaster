@@ -53,25 +53,25 @@ namespace LoopMaster.Development.Scripts.Game
         public void ActiveBootLoader(bool isActive)
         {
             _playTest = isActive;
-            if (audioListener != null) audioListener.enabled = isActive;
-            if (eventSystem != null) eventSystem.gameObject.SetActive(isActive);
-            if (canvas != null) canvas.gameObject.SetActive(isActive);
+            // Fail-Fast: 3 reference này là bắt buộc, thiếu trên Inspector thì nổ ngay tại đây.
+            audioListener.enabled = isActive;
+            eventSystem.gameObject.SetActive(isActive);
+            canvas.gameObject.SetActive(isActive);
         }
 
         private void ConfigureSharedCanvas()
         {
-            if (_transitionService != null)
+            var rootCanvas = _transitionService.RootCanvas;
+            // Optional: RootCanvas chỉ tồn tại sau TransitionService.FindContainer(), có thể chưa có lúc Construct.
+            if (rootCanvas != null)
             {
-                var rootCanvas = _transitionService.RootCanvas;
-                if (rootCanvas != null)
+                // Keep UI projection independent from the camera framing the map.
+                _sharedUiCamera = rootCanvas.worldCamera;
+                // Optional: canvas Screen Space - Overlay không có worldCamera nên không cần add vào stack.
+                if (_sharedUiCamera != null)
                 {
-                    // Keep UI projection independent from the camera framing the map.
-                    _sharedUiCamera = rootCanvas.worldCamera;
-                    if (_sharedUiCamera != null)
-                    {
-                        var stack = _camera.GetUniversalAdditionalCameraData().cameraStack;
-                        if (!stack.Contains(_sharedUiCamera)) stack.Add(_sharedUiCamera);
-                    }
+                    var stack = _camera.GetUniversalAdditionalCameraData().cameraStack;
+                    if (!stack.Contains(_sharedUiCamera)) stack.Add(_sharedUiCamera);
                 }
             }
         }
@@ -174,6 +174,7 @@ namespace LoopMaster.Development.Scripts.Game
         {
             if (_disposed) return;
             _disposed = true;
+            // Guard vòng đời: camera có thể đã bị destroy trước entry point khi unload scene.
             if (_camera != null && _sharedUiCamera != null)
                 _camera.GetUniversalAdditionalCameraData().cameraStack.Remove(_sharedUiCamera);
             UnmapRoutes();

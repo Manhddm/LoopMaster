@@ -6,7 +6,10 @@ using Core.Domain.Booster;
 using Core.Domain.Commands;
 using Core.UseCase.Booster;
 using Cysharp.Threading.Tasks;
+using JSAM;
+using LitMotion;
 using LoopMaster.Development.Scripts.Game.GameFMS;
+using LoopMaster.Development.Scripts.Util;
 using LoopMaster.Core.Actor.Box;
 using LoopMaster.Core.Actor.Path;
 using LoopMaster.Core.Domain;
@@ -38,6 +41,8 @@ namespace LoopMaster.Development.Scripts.Game.Map
         private Cube _feedbackCube;
         private bool _started, _disposed;
         private bool _isExecutingUndo;
+        private MotionHandle _defeatSlowdownMotion;
+        private bool _defeatSlowdownRunning;
         public PuzzleSession Session => _session;
         public event Action<MoveResult> MoveRejected;
         public ReactiveProperty<int> RoadOccupied { get; } = new ReactiveProperty<int>();
@@ -47,9 +52,10 @@ namespace LoopMaster.Development.Scripts.Game.Map
         private const int HighlightLayer = 6; // Khớp với CullingMask = 64 của TopCamera trong Gameplay.unity
         private bool _isSelectingSwap;
         private Action<Boxs.Box> _onSwapBoxSelected;
+        private int _matchSoundToggle;
+        private int _blastSoundToggle;
 
         public bool IsSelectingSwap => _isSelectingSwap;
-        public bool IsSelectingShuffle => _isSelectingSwap;
 
         public BoardController(MapBuilder mapBuilder, ITouch touch, Camera camera,
             PuzzleSession session, ICubeFinishFactory cubeFinishFactory,
@@ -64,6 +70,10 @@ namespace LoopMaster.Development.Scripts.Game.Map
             _boosterUseCase = boosterUseCase;
             _machine = machine;
             _session.RoadOccupied.Subscribe(value => RoadOccupied.Value = value).AddTo(ref _bag);
+            _session.SliceCommitted += HandleSliceCommitted;
+            _session.IsLosing.Where(losing => losing)
+                .Subscribe(_ => PlaySfx(LoopMasterAudioSounds.fail))
+                .AddTo(ref _bag);
             // _inputSettings = inputSettings ?? new GameplayInputSettings();
         }
 
@@ -127,26 +137,28 @@ namespace LoopMaster.Development.Scripts.Game.Map
             if (_disposed) return;
             if (_feedbackCube != null && !_feedbackCube.AdvanceRejectedFeedback(Time.unscaledDeltaTime))
                 _feedbackCube = null;
-            if ((_machine == null || _machine.State == GameState.Started) && !_isSelectingSwap) _session.Tick(Time.deltaTime);
+            if ((_machine == null || _machine.State == GameState.Started) && !_isSelectingSwap) _session.Tick(Time.deltaTime, Time.unscaledDeltaTime);
+            SyncDefeatSlowdown();
             // This only evaluates moving actor poses. No state copies, ID mapping or list rebuilding.
             foreach (var slice in _session.Slices) slice.UpdatePose(_mapBuilder);
             RefreshInputState();
         }
 
         public bool CanUseBooster => !_disposed && !_isSelectingSwap && !_isExecutingUndo &&
-            !_session.IsWaitingUndoRescue.Value &&
+            !_session.IsLosing.CurrentValue &&
             (_machine == null || _machine.State == GameState.Started) &&
             _session.State.CurrentValue == PuzzleState.Playing;
 
         public void RefreshInputState() => _touch.IsActive = !_disposed &&
             !_isExecutingUndo &&
-            !_session.IsWaitingUndoRescue.Value &&
+            !_session.IsLosing.CurrentValue &&
             (_machine == null || _machine.State == GameState.Started) &&
             _session.State.CurrentValue == PuzzleState.Playing;
 
         public bool BeginSwapSelection(Action<Boxs.Box> onBoxSelected = null)
         {
-            if (_disposed || _session.State.CurrentValue != PuzzleState.Playing || !_session.HasAnySwapableBox())
+            if (_disposed || _session.State.CurrentValue != PuzzleState.Playing || _session.IsLosing.CurrentValue ||
+                !_session.HasAnySwapableBox())
                 return false;
 
             _isSelectingSwap = true;
@@ -203,6 +215,55 @@ namespace LoopMaster.Development.Scripts.Game.Map
             }
         }
 
+        /// <summary>
+        /// Pha chậm dần để thua: session đếm thời gian thực và chốt Failed, còn việc giảm tốc
+        /// do Time.timeScale đảm nhiệm chung cho cả game (không nhân speedScale từng hệ con).
+        /// </summary>
+        private void SyncDefeatSlowdown()
+        {
+            bool started = _machine == null || _machine.State == GameState.Started;
+
+            if (!_session.IsLosing.CurrentValue)
+            {
+                if (_defeatSlowdownRunning)
+                {
+                    _defeatSlowdownRunning = false;
+                    _defeatSlowdownMotion.TryCancel();
+                    // Đã chốt thua: ép đóng băng đúng 0f một lần thay vì tin vào giá trị cuối của
+                    // tween (tween có thể bị cancel lệch một frame, còn sót lại 0.01–0.02).
+                    if (_session.State.CurrentValue == PuzzleState.Failed)
+                        Time.timeScale = 0f;
+                }
+                // Chỉ trả tốc độ khi phiên thực sự chơi tiếp (revive); Won thì để state kế tiếp xử lý.
+                if (_session.State.CurrentValue == PuzzleState.Playing && Time.timeScale < 1f)
+                    Time.timeScale = 1f;
+                return;
+            }
+
+            if (!started)
+            {
+                // Pause: nhường Time.timeScale cho FSM, không để tween ghi đè giá trị 0f của Pause.
+                if (_defeatSlowdownRunning)
+                {
+                    _defeatSlowdownRunning = false;
+                    _defeatSlowdownMotion.TryCancel();
+                }
+                return;
+            }
+
+            if (_defeatSlowdownRunning) return;
+
+            // Chạy nốt phần thời gian còn lại (pause có thể đã chen giữa).
+            float remaining = Mathf.Max(0f, _session.DefeatSlowdownRemaining);
+            if (remaining <= 0f)
+            {
+                Time.timeScale = 0f;
+                return;
+            }
+            _defeatSlowdownRunning = true;
+            _defeatSlowdownMotion = MotionHelper.TimeScaleTo(Time.timeScale, 0f, remaining);
+        }
+
         private static void SetLayerRecursively(GameObject obj, int layer)
         {
             obj.layer = layer;
@@ -221,7 +282,8 @@ namespace LoopMaster.Development.Scripts.Game.Map
 
             try
             {
-                await _session.ExecuteUndoWithAnimationAsync(_mapBuilder, cancellationToken);
+                bool undone = await _session.ExecuteUndoWithAnimationAsync(_mapBuilder, cancellationToken);
+                if (undone) PlaySfx(LoopMasterAudioSounds.tool_recall);
                 return true;
             }
             finally
@@ -242,7 +304,12 @@ namespace LoopMaster.Development.Scripts.Game.Map
             if (_disposed || (_machine != null && _machine.State != GameState.Started))
                 return Reject(box, MoveResult.NotPlaying);
             var result = _session.TrySend(box);
-            return result == MoveResult.Accepted ? result : Reject(box, result);
+            if (result == MoveResult.Accepted)
+            {
+                PlaySfx(LoopMasterAudioSounds.pop);
+                return result;
+            }
+            return Reject(box, result);
         }
 
         private MoveResult Reject(Boxs.Box box, MoveResult reason)
@@ -300,6 +367,8 @@ namespace LoopMaster.Development.Scripts.Game.Map
                 return;
             }
 
+            PlaySfx(LoopMasterAudioSounds.tool_exchange);
+
             if (_boosterUseCase != null)
             {
                 try
@@ -319,6 +388,8 @@ namespace LoopMaster.Development.Scripts.Game.Map
         private void ClearBindings()
         {
             EndSwapSelection();
+            _defeatSlowdownMotion.TryCancel();
+            Time.timeScale = 1f;
             _touch.IsActive = false;
             if (_feedbackCube != null) _feedbackCube.ClearRejectedFeedback();
             _feedbackCube = null;
@@ -366,11 +437,30 @@ namespace LoopMaster.Development.Scripts.Game.Map
             _finishViews.Add(finish);
             finish.PlayAnimation();
             finish.ActiveSprite(true);
+            PlaySfx((_blastSoundToggle++ & 1) == 0
+                ? LoopMasterAudioSounds.rock_blast
+                : LoopMasterAudioSounds.snow_blast);
+        }
+
+        private void HandleSliceCommitted()
+        {
+            PlaySfx((_matchSoundToggle++ & 1) == 0
+                ? LoopMasterAudioSounds.match
+                : LoopMasterAudioSounds.match_2);
+        }
+
+        /// <summary>
+        /// Gọi JSAM trực tiếp, chỉ chặn khi AudioManager chưa tồn tại (EditMode test/khởi động sớm).
+        /// </summary>
+        private static void PlaySfx(LoopMasterAudioSounds sound)
+        {
+            if (AudioManager.Instance != null) AudioManager.PlaySound(sound);
         }
 
         public void Dispose()
         {
             if (_disposed) return;
+            _session.SliceCommitted -= HandleSliceCommitted;
             _bag.Dispose();
             _disposed = true;
             UnmapRoutes();

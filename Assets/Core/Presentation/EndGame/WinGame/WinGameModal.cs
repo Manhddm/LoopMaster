@@ -48,7 +48,31 @@ namespace Core.Presentation.EndGame.WinGame
             {
                 coinsSpine.gameObject.SetActive(false);
             }
+            ApplyUnscaledTime();
             base.Awake();
+        }
+
+        /// <summary>
+        /// Popup phải chạy độc lập Time.timeScale (pause / slowdown), nên ép Spine và particle
+        /// dùng unscaled time thay vì sửa serialized value trên từng prefab.
+        /// </summary>
+        private void ApplyUnscaledTime()
+        {
+            if (skeletonGraphic != null)
+            {
+                skeletonGraphic.UnscaledTime = true;
+            }
+            if (coinsSpine != null)
+            {
+                coinsSpine.UnscaledTime = true;
+            }
+
+            var particles = GetComponentsInChildren<ParticleSystem>(true);
+            for (int i = 0; i < particles.Length; i++)
+            {
+                var main = particles[i].main;
+                main.useUnscaledTime = true;
+            }
         }
 
         public override UniTask InitializeState(WinGameState state, Memory<object> args)
@@ -94,7 +118,7 @@ namespace Core.Presentation.EndGame.WinGame
                 }
             }
             _preParticleDone.Execute(Unit.Default);
-            await UniTask.Delay(TimeSpan.FromSeconds(duration), cancellationToken: token);
+            await UniTask.Delay(TimeSpan.FromSeconds(duration), ignoreTimeScale: true, cancellationToken: token);
             if (backgroundImage != null)
             {
                 backgroundImage.enabled = true;

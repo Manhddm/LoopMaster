@@ -90,60 +90,53 @@ namespace LoopMaster.Development.Scripts.Game.Session
             }
         }
 
-        public void EvaluateWinOrLoss(
+        /// <summary>
+        /// Đánh giá thắng/thua. Trả về <c>true</c> khi đường ray đã kẹt cứng (thua).
+        /// Người gọi chịu trách nhiệm chạy pha chậm dần rồi mới chốt state <see cref="PuzzleState.Failed"/>.
+        /// </summary>
+        public bool EvaluateWinOrLoss(
             IReadOnlyList<Box> boxes,
             IReadOnlyList<Slice> slices,
             RoadLedger road,
-            PuzzleUndoService undo,
             PuzzleState currentState,
             Action<PuzzleState> onStateChange)
         {
-            if (currentState != PuzzleState.Playing && !undo.IsWaitingUndoRescue.Value) return;
+            if (currentState != PuzzleState.Playing) return false;
 
             if (CompletedUnits == TotalUnits)
             {
-                undo.CancelRescue();
                 onStateChange?.Invoke(PuzzleState.Won);
-                return;
+                return false;
             }
 
-            if (HasUnsupportedRules) return;
+            if (HasUnsupportedRules) return false;
 
             // Đợi các lát đang phát/đang nhận xong rồi mới xét kẹt, vì chúng còn có thể mở chỗ.
             for (int i = 0; i < boxes.Count; i++)
             {
-                if (boxes[i].IsEmitting) return;
+                if (boxes[i].IsEmitting) return false;
             }
 
             for (int i = 0; i < slices.Count; i++)
             {
-                if (slices[i].Location == SliceLocation.Receiving) return;
+                if (slices[i].Location == SliceLocation.Receiving) return false;
             }
 
-            // Kiểm tra điều kiện kẹt: đường ray đầy và không khay nào nhận được
-            bool isJammed = false;
-            if (road.RoadOccupied.Value >= road.RoadCapacity && road.RoadReserved <= 0)
+            // Điều kiện kẹt: đường ray đầy và không khay nào nhận được
+            if (road.RoadOccupied.Value < road.RoadCapacity || road.RoadReserved > 0) return false;
+
+            for (int i = 0; i < slices.Count; i++)
             {
-                bool anyCanReceive = false;
-                for (int i = 0; i < slices.Count; i++)
+                var slice = slices[i];
+                if (slice.Location != SliceLocation.OnPath) continue;
+                for (int b = 0; b < boxes.Count; b++)
                 {
-                    var slice = slices[i];
-                    if (slice.Location != SliceLocation.OnPath) continue;
-                    for (int b = 0; b < boxes.Count; b++)
-                    {
-                        if (boxes[b].Path == slice.Path && boxes[b].CanReceiveColor(slice.ColorId))
-                        {
-                            anyCanReceive = true;
-                            break;
-                        }
-                    }
-                    if (anyCanReceive) break;
+                    if (boxes[b].Path == slice.Path && boxes[b].CanReceiveColor(slice.ColorId))
+                        return false;
                 }
-                if (!anyCanReceive)
-                    isJammed = true;
             }
 
-            undo.EvaluateJamRescue(isJammed, currentState, slices, () => onStateChange?.Invoke(PuzzleState.Failed));
+            return true;
         }
     }
 }

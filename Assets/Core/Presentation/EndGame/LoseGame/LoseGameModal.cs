@@ -32,6 +32,17 @@ namespace Core.Presentation.EndGame.LoseGame
         private DisposableBag _bag;
         private bool _isShowContentHeart;
 
+        protected override void Awake()
+        {
+            // Popup phải chạy độc lập Time.timeScale (pause / slowdown),
+            // nên ép Spine dùng unscaled time thay vì sửa prefab.
+            if (skeletonGraphic != null)
+            {
+                skeletonGraphic.UnscaledTime = true;
+            }
+            base.Awake();
+        }
+
         public override UniTask InitializeState(LoseGameViewState state, Memory<object> args)
         {
             contentExtraSlot.gameObject.SetActive(true);
@@ -80,9 +91,9 @@ namespace Core.Presentation.EndGame.LoseGame
             contentExtraSlot.gameObject.SetActive(false);
             contentHeart.gameObject.SetActive(true);
             var trackEntry = skeletonGraphic.AnimationState.SetAnimation(0, "entrance", false);
-            await UniTask.WaitUntil(() => trackEntry.IsComplete);
-            skeletonGraphic.AnimationState.SetAnimation(0, "idle", true); 
-            
+            await UniTask.WaitUntil(() => trackEntry.IsComplete, PlayerLoopTiming.Update, this.GetCancellationTokenOnDestroy());
+            skeletonGraphic.AnimationState.SetAnimation(0, "idle", true);
+
         }
 
         public void ShowPanel(bool isShow)

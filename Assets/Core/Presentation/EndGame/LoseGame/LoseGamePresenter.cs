@@ -172,7 +172,7 @@ namespace Core.Presentation.EndGame.LoseGame
             {
                 await _currencyUseCase.SpendCurrency(_goldModel, GoldCost, View.Identifier);
                 _currencyUseCase.PublishUpdateCommand(CurrencyType.Gold).Forget();
-                await UniTask.Delay(TimeSpan.FromSeconds(0.5f));
+                await UniTask.Delay(TimeSpan.FromSeconds(0.5f), ignoreTimeScale: true);
                 ClosePopup("spend_gold");
                 //_transitionService.ShowCurrencyActivity(false).Forget();
                 // _levelStatsUseCase.ReviveTime++;

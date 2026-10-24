@@ -236,7 +236,7 @@ namespace LoopMaster.Tests.Editor
         }
 
         [Test]
-        public void JamDetection_TriggersRescueAndAllowsUndo()
+        public void JamDetection_SlowsDownThenFailsWithoutUndoWindow()
         {
             var spline = CreateClosedSpline();
             var path = new PathRuntime(spline);
@@ -262,10 +262,18 @@ namespace LoopMaster.Tests.Editor
 
             Assert.AreEqual(MoveResult.Accepted, _session.TrySend(0));
 
-            StepSimulationUntil(() => _session.IsWaitingUndoRescue.Value && _session.CanUndo());
+            // Kẹt cứng: bắt đầu pha chậm dần. State vẫn Playing nhưng mọi thao tác bị chặn,
+            // không còn cửa sổ 5 s để bấm Undo.
+            StepSimulationUntil(() => _session.IsLosing.CurrentValue);
 
-            Assert.IsTrue(_session.IsWaitingUndoRescue.Value);
-            Assert.IsTrue(_session.CanUndo());
+            Assert.AreEqual(PuzzleState.Playing, _session.State.CurrentValue);
+            Assert.IsFalse(_session.CanUndo());
+            Assert.AreEqual(MoveResult.NotPlaying, _session.TrySend(0));
+            _session.ValidateInvariants();
+
+            // Chậm dần rồi dừng hẳn -> chốt thua.
+            StepSimulationUntil(() => _session.State.CurrentValue == PuzzleState.Failed);
+            Assert.IsFalse(_session.IsLosing.CurrentValue);
             _session.ValidateInvariants();
         }
 
@@ -408,7 +416,7 @@ namespace LoopMaster.Tests.Editor
             Assert.AreEqual(PuzzleState.Playing, _session.State.CurrentValue);
             Assert.AreEqual(capacityBefore + 2 * 10, _session.RoadCapacity);
             Assert.AreEqual(3, _session.SlotCapacity);
-            Assert.IsFalse(_session.IsWaitingUndoRescue.Value);
+            Assert.IsFalse(_session.IsLosing.CurrentValue);
             _session.ValidateInvariants();
         }
 

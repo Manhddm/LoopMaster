@@ -63,7 +63,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
                 if (box.TopCube == null || box.TopCube.SliceCount == Slice.PerCube)
                     box.AddReceivingCube(cubeFactory.Create(slice.Type, layout));
                 box.CommitSlice();
-                box.TopCube?.PlayReceiveFeedback();
+                if (box.TopCube != null) box.TopCube.PlayReceiveFeedback();
                 undo.HandleSliceCommitted(slice, box);
                 slice.Deactivate();
                 onBoxCommitted?.Invoke(box);
@@ -91,14 +91,19 @@ namespace LoopMaster.Development.Scripts.Game.Session
                 else
                 {
                     var lane = road.GetLane(path);
-                    float toPortBefore = lane?.EmittingBox != null ? path.Wrap(lane.EmittingBox.PortDistance - slice.Distance) : 0;
+                    var emittingBoxBefore = lane != null ? lane.EmittingBox : null;
+                    float toPortBefore = emittingBoxBefore != null ? path.Wrap(emittingBoxBefore.PortDistance - slice.Distance) : 0;
                     slice.Distance = path.Wrap(slice.Distance + travel);
                     slice.Travelled += travel;
-                    if (slice.GatePassOrder != 0 && lane?.EmittingBox != null)
+                    if (slice.GatePassOrder != 0 && lane != null)
                     {
-                        float toPortAfter = path.Wrap(lane.EmittingBox.PortDistance - slice.Distance);
-                        if (toPortBefore <= travel + PathTrafficSystem.DistanceTolerance && toPortAfter > toPortBefore)
-                            slice.GatePassOrder = 0;
+                        var emittingBoxAfter = lane.EmittingBox;
+                        if (emittingBoxAfter != null)
+                        {
+                            float toPortAfter = path.Wrap(emittingBoxAfter.PortDistance - slice.Distance);
+                            if (toPortBefore <= travel + PathTrafficSystem.DistanceTolerance && toPortAfter > toPortBefore)
+                                slice.GatePassOrder = 0;
+                        }
                     }
                 }
             }

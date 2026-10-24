@@ -1,6 +1,7 @@
 using System;
 using Core.Presentation.Shared;
 using Cysharp.Threading.Tasks;
+using JSAM;
 using LoopMaster.Development.Scripts.Game.Session;
 using LoopMaster.Core.Domain;
 using R3;
@@ -39,6 +40,12 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
 
         private async UniTask ProcessRevive()
         {
+            // AudioManager là optional: có thể chưa tồn tại trong EditMode test / scene không có audio.
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.FadeMainMusicOut(0.4f);
+                AudioManager.PlaySound(LoopMasterAudioSounds.fail_window);
+            }
             await UniTask.WaitWhile(() => _transitionService.IsModalInTransition);
             var presenter = await _transitionService.ShowLoseGameModal( "game_play_screen");
             var isContinue = await presenter.IsContinue;

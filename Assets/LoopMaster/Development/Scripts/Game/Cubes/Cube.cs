@@ -185,6 +185,7 @@ namespace LoopMaster.Development.Scripts.Game.Cubes
             Vector3 currentScale = CachedTransform.localScale;
             _receiveFeedbackMotion = LMotion.Punch.Create(currentScale, new Vector3(0.05f, 0.05f, 0.05f), 0.1f)
                 .WithFrequency(5)
+                .WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
                 .BindToLocalScale(CachedTransform)
                 .AddTo(this);
         }
@@ -199,7 +200,7 @@ namespace LoopMaster.Development.Scripts.Game.Cubes
             SlotIndex = -1;
             IsFixed = false;
             _layout = null;
-            _animation?.Stop();
+            if (_animation != null) _animation.Stop();
             _returned = true;
             CachedTransform.localScale = _initialScale;
             IsSecret.Value = false;

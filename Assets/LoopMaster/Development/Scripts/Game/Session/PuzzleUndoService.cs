@@ -7,6 +7,7 @@ using LoopMaster.Development.Scripts.Game.Boxs;
 using LoopMaster.Development.Scripts.Game.Cubes;
 using LoopMaster.Development.Scripts.Game.Factory.Cube;
 using LoopMaster.Development.Scripts.Game.Map;
+using LoopMaster.Development.Scripts.Util;
 using R3;
 using UnityEngine;
 
@@ -38,18 +39,13 @@ namespace LoopMaster.Development.Scripts.Game.Session
 
     /// <summary>
     /// Quản lý việc ghi nhận nước đi gần nhất, kiểm tra điều kiện hoàn tác,
-    /// đếm ngược giải cứu khi tắc đường (jam rescue), và thực thi hoàn tác lát/khối.
+    /// và thực thi hoàn tác lát/khối.
     /// </summary>
     public sealed class PuzzleUndoService
     {
-        public const float UndoRescueDuration = 5f;
-
         private readonly UndoMoveRecord _cachedRecord = new();
         private UndoMoveRecord _lastRecord;
-        private bool _isWaitingRescue;
-        private float _rescueTimer;
 
-        public ReactiveProperty<bool> IsWaitingUndoRescue { get; } = new(false);
         public ReactiveProperty<bool> CanUseUndo { get; } = new(false);
 
         public UndoMoveRecord LastRecord => _lastRecord;
@@ -57,10 +53,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
         public void Clear()
         {
             _lastRecord = null;
-            _isWaitingRescue = false;
-            IsWaitingUndoRescue.Value = false;
             CanUseUndo.Value = false;
-            _rescueTimer = 0f;
             _cachedRecord.Reset();
         }
 
@@ -109,7 +102,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
             if (_lastRecord == null || _lastRecord.SourceBox == null)
                 return false;
 
-            if (currentState != PuzzleState.Playing && !_isWaitingRescue)
+            if (currentState != PuzzleState.Playing)
                 return false;
 
             // Có lát đang bay ra ray (Emitting) hoặc đang bay vào khay (Receiving) thì chưa hoàn tác được:
@@ -154,64 +147,6 @@ namespace LoopMaster.Development.Scripts.Game.Session
             return false;
         }
 
-        public void UpdateCanUndo(PuzzleState currentState, IReadOnlyList<Slice> slices)
-        {
-            CanUseUndo.Value = CanUndo(currentState, slices);
-        }
-
-        public void TickRescue(float deltaTime, Action onTimeout)
-        {
-            if (!_isWaitingRescue) return;
-
-            _rescueTimer -= deltaTime;
-            if (_rescueTimer <= 0f)
-            {
-                _isWaitingRescue = false;
-                IsWaitingUndoRescue.Value = false;
-                onTimeout?.Invoke();
-            }
-        }
-
-        public void EvaluateJamRescue(bool isJammed, PuzzleState currentState, IReadOnlyList<Slice> slices, Action onFailed)
-        {
-            if (isJammed)
-            {
-                if (CanUndo(currentState, slices))
-                {
-                    if (!_isWaitingRescue)
-                    {
-                        _isWaitingRescue = true;
-                        IsWaitingUndoRescue.Value = true;
-                        _rescueTimer = UndoRescueDuration;
-                    }
-                }
-                else
-                {
-                    if (_isWaitingRescue)
-                    {
-                        _isWaitingRescue = false;
-                        IsWaitingUndoRescue.Value = false;
-                    }
-                    onFailed?.Invoke();
-                }
-            }
-            else
-            {
-                if (_isWaitingRescue)
-                {
-                    _isWaitingRescue = false;
-                    IsWaitingUndoRescue.Value = false;
-                }
-            }
-        }
-
-        public void CancelRescue()
-        {
-            _isWaitingRescue = false;
-            IsWaitingUndoRescue.Value = false;
-            _rescueTimer = 0f;
-        }
-
         public async UniTask<bool> ExecuteUndoWithAnimationAsync(
             RoadLedger road,
             ICubeFactory cubeFactory,
@@ -226,7 +161,6 @@ namespace LoopMaster.Development.Scripts.Game.Session
             var record = _lastRecord;
             _lastRecord = null;
             CanUseUndo.Value = false;
-            CancelRescue();
 
             var source = record.SourceBox;
             var emptiedCubes = new List<Cube>();
@@ -245,30 +179,14 @@ namespace LoopMaster.Development.Scripts.Game.Session
             {
                 var slice = record.ActiveSlices[i];
                 if (slice != null && slice.gameObject.activeInHierarchy)
-                {
-                    var tr = slice.CachedTransform;
-                    var task = LMotion.Create(tr.localScale, Vector3.zero, 0.2f)
-                        .WithEase(Ease.InQuad)
-                        .WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
-                        .Bind(tr, static (s, t) => { if (t != null) t.localScale = s; })
-                        .ToUniTask(cancellationToken);
-                    fadeOutTasks.Add(task);
-                }
+                    fadeOutTasks.Add(MotionHelper.ScaleAsync(slice.CachedTransform, Vector3.zero, 0.2f, Ease.InQuad, cancellationToken));
             }
 
             foreach (var kvp in record.CommittedSlicesByTarget)
             {
                 var targetBox = kvp.Key;
                 if (targetBox != null && targetBox.TopCube != null && targetBox.TopCube.gameObject.activeInHierarchy)
-                {
-                    var tr = targetBox.TopCube.CachedTransform;
-                    var task = LMotion.Create(tr.localScale, Vector3.zero, 0.2f)
-                        .WithEase(Ease.InQuad)
-                        .WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
-                        .Bind(tr, static (s, t) => { if (t != null) t.localScale = s; })
-                        .ToUniTask(cancellationToken);
-                    fadeOutTasks.Add(task);
-                }
+                    fadeOutTasks.Add(MotionHelper.ScaleAsync(targetBox.TopCube.CachedTransform, Vector3.zero, 0.2f, Ease.InQuad, cancellationToken));
             }
 
             try
@@ -348,13 +266,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
                 var tr = cube.CachedTransform;
                 Vector3 targetScale = tr.localScale;
                 tr.localScale = Vector3.zero;
-
-                var task = LMotion.Create(Vector3.zero, targetScale, 0.25f)
-                    .WithEase(Ease.OutBack)
-                    .WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
-                    .Bind(tr, static (s, t) => { if (t != null) t.localScale = s; })
-                    .ToUniTask(cancellationToken);
-                fadeInTasks.Add(task);
+                fadeInTasks.Add(MotionHelper.ScaleAsync(tr, targetScale, 0.25f, Ease.OutBack, cancellationToken));
             }
 
             try
