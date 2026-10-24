@@ -1,0 +1,88 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2204bf128383ced4f8a374a536984a4c, type: 3}
+  m_Name: LoopMasterAudio
+  m_EditorClassIdentifier: 
+  soundCategories:
+  - 
+  musicCategories:
+  - 
+  Sounds:
+  - {fileID: 11400000, guid: b4d35ac90d7d2be42b9b16ac4e651378, type: 2}
+  - {fileID: 11400000, guid: 9abc559935dcf5b4bb56748c7e0bd681, type: 2}
+  - {fileID: 11400000, guid: 42b07f10be786d343bb540a305df54cb, type: 2}
+  - {fileID: 11400000, guid: 38c161af034d80e439d998656bef77c0, type: 2}
+  - {fileID: 11400000, guid: 253c6ebd3ad597f49bebd685651aee8c, type: 2}
+  - {fileID: 11400000, guid: 07050ad782adc6044a7da09928a54142, type: 2}
+  - {fileID: 11400000, guid: 5acce46f138d0a04fa2f383d65eebcc8, type: 2}
+  - {fileID: 11400000, guid: d32ee0b4560a2a149afe6027458db1e9, type: 2}
+  - {fileID: 11400000, guid: 5caca9156dff4e040a02a972955ff559, type: 2}
+  - {fileID: 11400000, guid: 2084d7198990a594fa43c578b5db8f46, type: 2}
+  - {fileID: 11400000, guid: d6bd22fba21e4a24fb7bd7ae04e4b958, type: 2}
+  - {fileID: 11400000, guid: e51cbbf6d0ad6ec4692d265c5d1681aa, type: 2}
+  - {fileID: 11400000, guid: 447729c02dbce7b478956b4dc4b6b4ce, type: 2}
+  - {fileID: 11400000, guid: 179d76ef7b56e2a4aad3b6e58d5a0de2, type: 2}
+  - {fileID: 11400000, guid: 1f0185578a6311f4ab6d62d39da9f0f5, type: 2}
+  - {fileID: 11400000, guid: a76e856445258bf4c9290b5521ed1294, type: 2}
+  - {fileID: 11400000, guid: 60d7a58997cdb79429b47149e791e006, type: 2}
+  - {fileID: 11400000, guid: 74f1e8c284c33bd4bbe27fcfec09ad9f, type: 2}
+  - {fileID: 11400000, guid: c63626dfe7fce084f9fa52f8d648b2c5, type: 2}
+  - {fileID: 11400000, guid: 22637c49b24c24f45935c2fe23a714f8, type: 2}
+  - {fileID: 11400000, guid: f054fd212e420e847a0c5344679ac53f, type: 2}
+  - {fileID: 11400000, guid: d0a82d6eca31a0e4b8f57d3772f32c6a, type: 2}
+  Music:
+  - {fileID: 11400000, guid: 076559834bce1ac4da74ca180c09a54d, type: 2}
+  - {fileID: 11400000, guid: b58671a1b4abd66419be0b115316db3d, type: 2}
+  useCustomNames: 0
+  generatedName: LoopMasterAudio
+  musicEnum: LoopMasterAudioMusic
+  musicEnumGenerated: LoopMasterAudioMusic
+  musicNamespace: 
+  musicNamespaceGenerated: 
+  musicAssembly: 
+  soundEnum: LoopMasterAudioSounds
+  soundEnumGenerated: LoopMasterAudioSounds
+  soundNamespace: 
+  soundNamespaceGenerated: 
+  soundAssembly: 
+  soundCategoriesToList:
+  - name: 
+    files:
+    - {fileID: 11400000, guid: b4d35ac90d7d2be42b9b16ac4e651378, type: 2}
+    - {fileID: 11400000, guid: 9abc559935dcf5b4bb56748c7e0bd681, type: 2}
+    - {fileID: 11400000, guid: 42b07f10be786d343bb540a305df54cb, type: 2}
+    - {fileID: 11400000, guid: 38c161af034d80e439d998656bef77c0, type: 2}
+    - {fileID: 11400000, guid: 253c6ebd3ad597f49bebd685651aee8c, type: 2}
+    - {fileID: 11400000, guid: 07050ad782adc6044a7da09928a54142, type: 2}
+    - {fileID: 11400000, guid: 5acce46f138d0a04fa2f383d65eebcc8, type: 2}
+    - {fileID: 11400000, guid: d32ee0b4560a2a149afe6027458db1e9, type: 2}
+    - {fileID: 11400000, guid: 5caca9156dff4e040a02a972955ff559, type: 2}
+    - {fileID: 11400000, guid: 2084d7198990a594fa43c578b5db8f46, type: 2}
+    - {fileID: 11400000, guid: d6bd22fba21e4a24fb7bd7ae04e4b958, type: 2}
+    - {fileID: 11400000, guid: e51cbbf6d0ad6ec4692d265c5d1681aa, type: 2}
+    - {fileID: 11400000, guid: 447729c02dbce7b478956b4dc4b6b4ce, type: 2}
+    - {fileID: 11400000, guid: 179d76ef7b56e2a4aad3b6e58d5a0de2, type: 2}
+    - {fileID: 11400000, guid: 1f0185578a6311f4ab6d62d39da9f0f5, type: 2}
+    - {fileID: 11400000, guid: a76e856445258bf4c9290b5521ed1294, type: 2}
+    - {fileID: 11400000, guid: 60d7a58997cdb79429b47149e791e006, type: 2}
+    - {fileID: 11400000, guid: 74f1e8c284c33bd4bbe27fcfec09ad9f, type: 2}
+    - {fileID: 11400000, guid: c63626dfe7fce084f9fa52f8d648b2c5, type: 2}
+    - {fileID: 11400000, guid: 22637c49b24c24f45935c2fe23a714f8, type: 2}
+    - {fileID: 11400000, guid: f054fd212e420e847a0c5344679ac53f, type: 2}
+    - {fileID: 11400000, guid: d0a82d6eca31a0e4b8f57d3772f32c6a, type: 2}
+    foldout: 1
+  musicCategoriesToList:
+  - name: 
+    files:
+    - {fileID: 11400000, guid: 076559834bce1ac4da74ca180c09a54d, type: 2}
+    - {fileID: 11400000, guid: b58671a1b4abd66419be0b115316db3d, type: 2}
+    foldout: 1

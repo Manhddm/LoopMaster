@@ -1,5 +1,6 @@
 using System;
 using Core.Domain.Level;
+using Core.UseCase.Setting;
 using Core.Presentation.Currency;
 using Core.Presentation.EndGame.LoseGame;
 using Core.Presentation.EndGame.WinGame;
@@ -7,6 +8,7 @@ using Core.Presentation.Gameplay;
 using Core.Presentation.Loading;
 using Core.Presentation.Lobby;
 using Core.Presentation.PauseGame;
+using Core.Presentation.Setting;
 using Core.Utility;
 using Cysharp.Threading.Tasks;
 using MXEngine.MXEngine.MVP;
@@ -35,6 +37,8 @@ namespace Core.Presentation.Shared
         private ActivityContainer _loadingContainer;
         private ScreenContainer _screenContainer;
         private Canvas _rootCanvas;
+        // Chặn mở SettingsDialog 2 lần trong cùng frame (Push là async, modal chưa có trong container ngay).
+        private bool _settingModalOpening;
         public Canvas RootCanvas => _rootCanvas;
         public bool IsInitialized { get; private set; }
         public bool IsModalInTransition => _modalContainer.IsInTransition;
@@ -174,6 +178,24 @@ namespace Core.Presentation.Shared
                 modal => new PauseGamePresenter(modal)
             );
             return presenter;
+        }
+
+        public async UniTask<SettingPresenter> ShowSettingModal()
+        {
+            // Tránh mở chồng SettingsDialog: Push là async nên phải chặn cả trong cùng frame.
+            if (_settingModalOpening || _modalContainer.FindIndexOfRecentlyPushed("SettingsDialog", out _))
+                return null;
+            _settingModalOpening = true;
+            try
+            {
+                var settings = _resolver.Resolve<ISettingService>();
+                return await ShowModalPresenterAsync<SettingPresenter, SettingModal, SettingViewState>(
+                    "SettingsDialog",
+                    modal => new SettingPresenter(modal, settings, ClosePopup),
+                    backdropAlpha: 0.7f
+                );
+            }
+            finally { _settingModalOpening = false; }
         }
 
         public async UniTask<WinGamePresenter> ShowWinGameModal(Action screenMoveOut)

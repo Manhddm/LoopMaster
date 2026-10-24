@@ -2,6 +2,7 @@ using Core.APIGateway.Level;
 using Core.DI.ModuleInstaller;
 using Core.Presentation.Shared;
 using Core.UseCase.Level;
+using Core.UseCase.Setting;
 using UnityEngine;
 using VContainer;
 using VContainer.Unity;
@@ -24,6 +25,7 @@ namespace Core.DI
             builder.RegisterModuleInstaller<BoosterModuleInstaller>();
             
             builder.Register<TransitionService>(Lifetime.Singleton);
+            builder.Register<ISettingService, SettingService>(Lifetime.Singleton);
             builder.Register<LevelAPIGateway>(Lifetime.Singleton);
             builder.RegisterSelfAsEntryPoint<LevelUseCase>();
         }

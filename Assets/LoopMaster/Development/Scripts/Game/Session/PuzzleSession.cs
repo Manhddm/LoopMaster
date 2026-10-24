@@ -31,7 +31,11 @@ namespace LoopMaster.Development.Scripts.Game.Session
         public const float ReceiveDuration = 0.35f;
         public const float EmissionDuration = 0.2f;
         public const float SliceSpacing = PathTrafficSystem.SliceSpacing;
-        /// <summary>Thời gian chậm dần rồi dừng hẳn khi đã nhận diện thua, trước khi chốt state Failed.</summary>
+        /// <summary>
+        /// Thời gian chậm dần rồi dừng hẳn khi đã nhận diện thua, trước khi chốt state Failed.
+        /// BoardController tween Time.timeScale theo đúng khoảng này; session chỉ đếm thời gian thực
+        /// để chốt thua nên vẫn test được mà không cần LitMotion.
+        /// </summary>
         public const float DefeatSlowdownDuration = 3f;
         private const float SimulationStep = SliceSpacing / PathSpeed * 0.5f;
 
@@ -74,6 +78,16 @@ namespace LoopMaster.Development.Scripts.Game.Session
         /// <see cref="PuzzleState.Playing"/> cho tới khi dừng hẳn. Mọi thao tác đều bị chặn trong pha này.
         /// </summary>
         public ReadOnlyReactiveProperty<bool> IsLosing => _isLosing;
+
+        /// <summary>
+        /// Bắn ra khi một lát được chốt xong vào khay nhận (một lần/lát, không phải mỗi frame).
+        /// Dùng cho âm thanh/feedback ở lớp trình bày; session không tự gọi audio để giữ test được.
+        /// </summary>
+        public event Action SliceCommitted;
+
+        /// <summary>Thời gian thực còn lại của pha chậm dần (0 khi không ở pha này).</summary>
+        public float DefeatSlowdownRemaining =>
+            _isLosing.Value ? Mathf.Clamp(_defeatSlowdownTimer, 0f, DefeatSlowdownDuration) : 0f;
 
         public int RoadCapacity => _road.RoadCapacity;
 
@@ -240,7 +254,6 @@ namespace LoopMaster.Development.Scripts.Game.Session
             return false;
         }
 
-        public bool HasAnyShuffleableBox() => HasAnySwapableBox();
 
         public bool TrySwapBox(Box box, int expectedGeneration)
         {
@@ -256,7 +269,6 @@ namespace LoopMaster.Development.Scripts.Game.Session
             return true;
         }
 
-        public bool TryShuffleBox(Box box, int expectedGeneration) => TrySwapBox(box, expectedGeneration);
 
         public MoveResult TrySend(int boxId)
         {
@@ -314,8 +326,17 @@ namespace LoopMaster.Development.Scripts.Game.Session
 
         #region Vòng lặp mô phỏng (Tick)
 
-        public void Tick(float deltaTime)
+        public void Tick(float deltaTime) => Tick(deltaTime, deltaTime);
+
+        /// <summary>
+        /// <paramref name="deltaTime"/> là thời gian đã scale (dùng để mô phỏng);
+        /// <paramref name="unscaledDeltaTime"/> là thời gian thực (dùng cho pha chậm dần,
+        /// vì lúc đó Time.timeScale đang được tween về 0).
+        /// </summary>
+        public void Tick(float deltaTime, float unscaledDeltaTime)
         {
+            // Pha chậm dần phải chốt thua được kể cả khi Time.timeScale đã về 0 (deltaTime == 0).
+            if (UpdateDefeatSlowdown(unscaledDeltaTime)) return;
             if (deltaTime <= 0 || float.IsNaN(deltaTime) || float.IsInfinity(deltaTime)) return;
 
             UpdateUndoAvailability();
@@ -326,41 +347,43 @@ namespace LoopMaster.Development.Scripts.Game.Session
                 float step = Math.Min(deltaTime, SimulationStep);
                 SimulateStep(step);
                 deltaTime -= step;
-                // Pha chậm dần đã chạy hết: chốt thua ngay trong tick này.
-                if (_isLosing.Value && _defeatSlowdownTimer <= 0f)
-                {
-                    ChangePuzzleState(PuzzleState.Failed);
-                    break;
-                }
             }
             ValidateInvariantsInDevelopmentBuild();
         }
 
         private void SimulateStep(float deltaTime)
         {
-            // Đã nhận diện thua thì toàn bộ chuyển động giảm tốc tuyến tính 1 -> 0 trong DefeatSlowdownDuration.
-            float speedScale = ConsumeDefeatSlowdown(deltaTime);
+            // Pha chậm dần do BoardController tween Time.timeScale; ở đây chỉ mô phỏng bằng
+            // deltaTime đã được scale sẵn nên mọi chuyển động chậm lại đồng bộ.
             _conveyor.SelectEmittingBoxForEachPath(_road, _boxes);
-            _conveyor.CommitFinishedReceivingSlices(deltaTime, ReceiveDuration, _cubeFactory, _layout, _undo, box => _rules.CompleteBoxesThatAreReady(box, _boxes, _publisher));
-            _traffic.CalculateAllowedSliceTravel(_conveyor.Slices, _road, deltaTime * PathSpeed * speedScale);
+            _conveyor.CommitFinishedReceivingSlices(deltaTime, ReceiveDuration, _cubeFactory, _layout, _undo, box =>
+            {
+                _rules.CompleteBoxesThatAreReady(box, _boxes, _publisher);
+                SliceCommitted?.Invoke();
+            });
+            _traffic.CalculateAllowedSliceTravel(_conveyor.Slices, _road, deltaTime * PathSpeed);
             _conveyor.MoveSlicesAlongPathOrBeginReceiving(_traffic, _road, _boxes);
             _conveyor.FinishSlicesEnteringPath(deltaTime, EmissionDuration, _road);
-            if (speedScale > 0f)
-                _conveyor.StartNextSliceEmissionOnEachPath(deltaTime, PathSpeed * speedScale, EmissionDuration, _road, _traffic, _sliceFactory, _undo);
+            _conveyor.StartNextSliceEmissionOnEachPath(deltaTime, PathSpeed, EmissionDuration, _road, _traffic, _sliceFactory, _undo);
             EvaluateWinOrLoss();
         }
 
         /// <summary>
-        /// Hệ số tốc độ của bước mô phỏng hiện tại: 1 khi bình thường, giảm tuyến tính về 0 trong
-        /// <see cref="DefeatSlowdownDuration"/> khi đã nhận diện thua.
+        /// Đếm pha chậm dần bằng thời gian thực; trả về true khi vừa chốt thua trong lần gọi này.
         /// </summary>
-        private float ConsumeDefeatSlowdown(float deltaTime)
+        private bool UpdateDefeatSlowdown(float unscaledDeltaTime)
         {
-            if (!_isLosing.Value) return 1f;
-            if (DefeatSlowdownDuration <= 0f) return 0f;
-            float scale = Mathf.Clamp01(_defeatSlowdownTimer / DefeatSlowdownDuration);
-            _defeatSlowdownTimer = Mathf.Max(0f, _defeatSlowdownTimer - deltaTime);
-            return scale;
+            if (!_isLosing.Value) return false;
+            if (DefeatSlowdownDuration > 0f)
+            {
+                if (unscaledDeltaTime > 0f)
+                    _defeatSlowdownTimer = Mathf.Max(0f, _defeatSlowdownTimer - unscaledDeltaTime);
+                if (_defeatSlowdownTimer > 0f) return false;
+            }
+
+            ChangePuzzleState(PuzzleState.Failed);
+            ValidateInvariantsInDevelopmentBuild();
+            return true;
         }
 
         /// <summary>Bắt đầu pha chậm dần để thua; không khởi động lại nếu đang chạy.</summary>

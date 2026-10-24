@@ -17766,8 +17766,8 @@ MonoBehaviour:
   initialSkinName: 
   initialFlipX: 0
   initialFlipY: 0
-  startingAnimation: static
-  startingLoop: 0
+  startingAnimation: idle
+  startingLoop: 1
   timeScale: 1
   freeze: 0
   layoutScaleMode: 0

@@ -22,7 +22,7 @@ namespace Core.APIGateway.Energy
         }
         public TimeSpan InfiniteCountDown
         {
-            get => TimeSpan.FromSeconds(PlayerPrefs.GetInt($"InfiniteCountDown", 0));
+            get => TimeSpan.FromSeconds(PlayerPrefs.GetInt($"InfiniteCountDown", 1000));
             set => PlayerPrefs.SetInt("InfiniteCountDown", (int)value.TotalSeconds);
         }
         public TimeSpan RestoreCountDown

@@ -3,6 +3,7 @@ using Core.Presentation.Shared;
 using Core.UseCase.Energy;
 using Core.UseCase.Level;
 using Cysharp.Threading.Tasks;
+using JSAM;
 using LoopMaster.Core.Domain;
 using LoopMaster.Development.Scripts.Util;
 using Unity.VisualScripting;
@@ -26,6 +27,13 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
 
         private async UniTask OnEntry()
         {
+            // AudioManager là optional: có thể chưa tồn tại trong EditMode test / scene không có audio.
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.FadeMainMusicOut(0.4f);
+                AudioManager.PlaySound(LoopMasterAudioSounds.win_reward);
+                AudioManager.PlaySound(LoopMasterAudioSounds.popper_cheer);
+            }
             // await Context.GameplayPresenter.MoveOut();
 
             // 1. Thắng màn chơi: hồi lại 1 tim đã bị trừ trước đó

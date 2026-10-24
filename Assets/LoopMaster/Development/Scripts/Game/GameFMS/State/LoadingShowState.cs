@@ -2,6 +2,7 @@ using LoopMaster.Development.Scripts.Game.Session;
 using System;
 using Core.Presentation.Shared;
 using Cysharp.Threading.Tasks;
+using JSAM;
 using LoopMaster.Core.Domain;
 using LoopMaster.Development.Scripts.Game.Map;
 using R3;
@@ -61,6 +62,8 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
                 generation =>
                 {
                     if (!_puzzleSession.TryAddExtraSlots(generation)) return false;
+                    // AudioManager là optional: có thể chưa tồn tại trong EditMode test / scene không có audio.
+                    if (AudioManager.Instance != null) AudioManager.PlaySound(LoopMasterAudioSounds.tool_add_space);
                     gamePresenter.MaxCapacity.Value = _puzzleSession.SlotCapacity;
                     return true;
                 });
@@ -82,7 +85,8 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
         {
             if (state != PuzzleState.Playing)
             {
-                Context.GameplayPresenter?.StopExtraSlot();
+                // Required: presenter được gán trước khi subscribe (cùng ShowCampaignScreenAndInitialize).
+                Context.GameplayPresenter.StopExtraSlot();
             }
         }
 

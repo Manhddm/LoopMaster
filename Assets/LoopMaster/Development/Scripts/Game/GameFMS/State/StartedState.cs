@@ -40,7 +40,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
         }
         private void OnEntryFromStart()
         {
-            Debug.Log("StartedState OnEntryFromStart");
+            
 
             // _unityEventUseCase.ApplicationPauseCommand
             //                   .Where(_ => Context.CanSuspend)
@@ -79,8 +79,8 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
             // không phải số ô) vừa bị từ chối vì session đang ở state Failed -> bàn chơi đứng im.
             if (!_session.TryRevive(GameConfig.ADD_EXTRA_SLOT_FROM_REVICE))
                 Debug.LogWarning($"[StartedState] Revive bị từ chối: state = {_session.State.CurrentValue}");
-            if (Context.GameplayPresenter != null)
-                Context.GameplayPresenter.MaxCapacity.Value = _session.SlotCapacity;
+            // Required: revive chỉ xảy ra sau khi gameplay presenter đã được tạo.
+            Context.GameplayPresenter.MaxCapacity.Value = _session.SlotCapacity;
             _touchInput.IsActive = true;
             // Context.GameStopwatch.Start();
         }
@@ -98,7 +98,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
         }
         private void OnExit()
         {
-            Debug.Log("StartedState OnExit");
+            
             // _motionHandle.TryCancel();
             _touchInput.IsActive = false;
             // AudioManager.StopAllMusic();
@@ -106,14 +106,13 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
 
         public void Tick()
         {
-            if (Keyboard.current.wKey.wasPressedThisFrame)
-            {
-                WinAndTakeOut(true);
-            }
-            if (Keyboard.current.lKey.wasPressedThisFrame)
-            {
-                WinAndTakeOut(false);
-            }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // Phím tắt kiểm thử: W = thắng ngay, L = thua ngay. Không tồn tại trên build phát hành.
+            var keyboard = Keyboard.current;
+            if (keyboard == null) return;
+            if (keyboard.wKey.wasPressedThisFrame) WinAndTakeOut(true);
+            else if (keyboard.lKey.wasPressedThisFrame) WinAndTakeOut(false);
+#endif
         }
     }
 }

@@ -11,6 +11,7 @@ using LoopMaster.Development.Scripts.Game.Cubes;
 using LoopMaster.Development.Scripts.Game.Factory.Box;
 using LoopMaster.Development.Scripts.Game.Factory.Cube;
 using LoopMaster.Development.Scripts.Game.Factory.Path;
+using LoopMaster.Development.Scripts.Util;
 using LoopMaster.Scripts.Level;
 using LoopMaster.Scripts.Map;
 using Sirenix.OdinInspector;
@@ -92,69 +93,63 @@ namespace LoopMaster.Development.Scripts.Game.Map
         public void SetDimmerActive(bool active)
         {
             _dimmerFadeMotion.TryCancel();
+            // Guard vòng đời: lúc scene teardown reference có thể đã bị destroy trước MapBuilder.
+            // Thiếu reference trên Inspector đã bị Debug.Assert trong Awake bắt.
             if (gameBgDark != null) gameBgDark.SetActive(active);
         }
 
         public void FadeDimmer(bool active, float duration = 0.25f)
         {
+            // Guard vòng đời (đã destroy khi teardown); misconfig bị bắt ở Awake.
             if (gameBgDark == null) return;
             _dimmerFadeMotion.TryCancel();
-
-            if (_dimmerSprites == null || _dimmerSprites.Length == 0)
-            {
-                _dimmerSprites = gameBgDark.GetComponentsInChildren<SpriteRenderer>(true);
-                _initialDimmerAlphas = new float[_dimmerSprites.Length];
-                for (int i = 0; i < _dimmerSprites.Length; i++)
-                {
-                    _initialDimmerAlphas[i] = _dimmerSprites[i] != null ? _dimmerSprites[i].color.a : 1f;
-                }
-            }
+            EnsureDimmerSprites();
 
             if (active)
             {
                 gameBgDark.SetActive(true);
-                _dimmerFadeMotion = LMotion.Create(0f, 1f, duration)
-                    .WithEase(Ease.OutQuad)
-                    .Bind(t =>
-                    {
-                        for (int i = 0; i < _dimmerSprites.Length; i++)
-                        {
-                            if (_dimmerSprites[i] == null) continue;
-                            var c = _dimmerSprites[i].color;
-                            c.a = _initialDimmerAlphas[i] * t;
-                            _dimmerSprites[i].color = c;
-                        }
-                    });
+                _dimmerFadeMotion = MotionHelper.Fade(0f, 1f, duration, Ease.OutQuad, ApplyDimmerAlpha);
+                return;
             }
-            else
+
+            float currentT = 1f;
+            if (_dimmerSprites.Length > 0 && _dimmerSprites[0] != null && _initialDimmerAlphas[0] > 0.001f)
+                currentT = Mathf.Clamp01(_dimmerSprites[0].color.a / _initialDimmerAlphas[0]);
+            _dimmerFadeMotion = MotionHelper.Fade(currentT, 0f, duration, Ease.OutQuad, ApplyDimmerAlpha,
+                () => { if (gameBgDark != null) gameBgDark.SetActive(false); });
+        }
+
+        private void EnsureDimmerSprites()
+        {
+            if (_dimmerSprites != null && _dimmerSprites.Length > 0) return;
+            _dimmerSprites = gameBgDark.GetComponentsInChildren<SpriteRenderer>(true);
+            _initialDimmerAlphas = new float[_dimmerSprites.Length];
+            for (int i = 0; i < _dimmerSprites.Length; i++)
+                _initialDimmerAlphas[i] = _dimmerSprites[i] != null ? _dimmerSprites[i].color.a : 1f;
+        }
+
+        private void ApplyDimmerAlpha(float t)
+        {
+            for (int i = 0; i < _dimmerSprites.Length; i++)
             {
-                float currentT = 1f;
-                if (_dimmerSprites.Length > 0 && _dimmerSprites[0] != null && _initialDimmerAlphas[0] > 0.001f)
-                {
-                    currentT = Mathf.Clamp01(_dimmerSprites[0].color.a / _initialDimmerAlphas[0]);
-                }
-                _dimmerFadeMotion = LMotion.Create(currentT, 0f, duration)
-                    .WithEase(Ease.OutQuad)
-                    .WithOnComplete(() =>
-                    {
-                        if (gameBgDark != null) gameBgDark.SetActive(false);
-                    })
-                    .Bind(t =>
-                    {
-                        for (int i = 0; i < _dimmerSprites.Length; i++)
-                        {
-                            if (_dimmerSprites[i] == null) continue;
-                            var c = _dimmerSprites[i].color;
-                            c.a = _initialDimmerAlphas[i] * t;
-                            _dimmerSprites[i].color = c;
-                        }
-                    });
+                if (_dimmerSprites[i] == null) continue;
+                var c = _dimmerSprites[i].color;
+                c.a = _initialDimmerAlphas[i] * t;
+                _dimmerSprites[i].color = c;
             }
         }
 
         public void SetTopCameraActive(bool active)
         {
+            // Guard vòng đời (reference có thể đã bị destroy khi teardown); misconfig bị bắt ở Awake.
             if (topCamera != null) topCamera.enabled = active;
+        }
+
+        private void Awake()
+        {
+            // Fail-Fast: thiếu reference bắt buộc trên Inspector phải nổ ngay thay vì im lặng bỏ qua.
+            Debug.Assert(topCamera != null, $"[MapBuilder] topCamera chưa được gán trên {name}!", this);
+            Debug.Assert(gameBgDark != null, $"[MapBuilder] gameBgDark chưa được gán trên {name}!", this);
         }
 
         [Inject]
@@ -192,11 +187,9 @@ namespace LoopMaster.Development.Scripts.Game.Map
         public void BuildFromData(LevelGameData levelData)
         {
             int cubeCount = ValidateLevel(levelData);
-            if (_mainCamera != null)
-            {
-                _mainCamera.orthographicSize = levelData.Size;
-                if (topCamera != null) topCamera.orthographicSize = levelData.Size;
-            }
+            // Bắt buộc: mainCamera/topCamera được inject + gán trên Inspector (đã assert ở Awake).
+            _mainCamera.orthographicSize = levelData.Size;
+            topCamera.orthographicSize = levelData.Size;
             EnsureCapacity(_builtBoxes, levelData.Boxes.Count);
             EnsureCapacity(_builtCubes, cubeCount);
             EnsureCapacity(_builtMapItems, levelData.MapData != null ? levelData.MapData.Count : 0);
@@ -225,6 +218,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
             try
             {
                 generatedRoot = new GameObject("Generated Map").transform;
+                // Optional: chưa gán parentTransform thì parent vào chính MapBuilder.
                 generatedRoot.SetParent(parentTransform != null ? parentTransform : transform, false);
 
                 BuildBoxes(levelData.Boxes);
@@ -284,6 +278,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
 
         private GameObject GetMapPrefab(string itemName)
         {
+            // Optional: danh sách khởi tạo sẵn; guard cho asset cũ serialize null.
             if (mapPrefabs != null)
             {
                 for (var i = 0; i < mapPrefabs.Count; i++)
@@ -370,6 +365,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
                 }
                 else
                 {
+                    // Optional theo thiết kế: chưa có roadPrefab thì dựng road bằng các section rời.
                     // Sections are a fallback, not additional copies of a complete road mesh.
                     BuildSections(SplineSampler.Sample(spline, sectionDistance), spline.Closed);
                 }
@@ -444,6 +440,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
                 Vector3 direction = nextIndex < points.Length
                     ? points[nextIndex] - points[i]
                     : isClosed ? points[0] - points[i] : points[i] - points[i - 1];
+                // Optional theo thiết kế: chưa có pathSectionPrefab thì dùng khối primitive để preview.
                 var section = pathSectionPrefab != null
                     ? Instantiate(pathSectionPrefab, generatedRoot)
                     : CreatePreviewSection();

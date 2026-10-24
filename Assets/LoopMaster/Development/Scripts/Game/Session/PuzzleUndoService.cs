@@ -7,6 +7,7 @@ using LoopMaster.Development.Scripts.Game.Boxs;
 using LoopMaster.Development.Scripts.Game.Cubes;
 using LoopMaster.Development.Scripts.Game.Factory.Cube;
 using LoopMaster.Development.Scripts.Game.Map;
+using LoopMaster.Development.Scripts.Util;
 using R3;
 using UnityEngine;
 
@@ -178,30 +179,14 @@ namespace LoopMaster.Development.Scripts.Game.Session
             {
                 var slice = record.ActiveSlices[i];
                 if (slice != null && slice.gameObject.activeInHierarchy)
-                {
-                    var tr = slice.CachedTransform;
-                    var task = LMotion.Create(tr.localScale, Vector3.zero, 0.2f)
-                        .WithEase(Ease.InQuad)
-                        .WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
-                        .Bind(tr, static (s, t) => { if (t != null) t.localScale = s; })
-                        .ToUniTask(cancellationToken);
-                    fadeOutTasks.Add(task);
-                }
+                    fadeOutTasks.Add(MotionHelper.ScaleAsync(slice.CachedTransform, Vector3.zero, 0.2f, Ease.InQuad, cancellationToken));
             }
 
             foreach (var kvp in record.CommittedSlicesByTarget)
             {
                 var targetBox = kvp.Key;
                 if (targetBox != null && targetBox.TopCube != null && targetBox.TopCube.gameObject.activeInHierarchy)
-                {
-                    var tr = targetBox.TopCube.CachedTransform;
-                    var task = LMotion.Create(tr.localScale, Vector3.zero, 0.2f)
-                        .WithEase(Ease.InQuad)
-                        .WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
-                        .Bind(tr, static (s, t) => { if (t != null) t.localScale = s; })
-                        .ToUniTask(cancellationToken);
-                    fadeOutTasks.Add(task);
-                }
+                    fadeOutTasks.Add(MotionHelper.ScaleAsync(targetBox.TopCube.CachedTransform, Vector3.zero, 0.2f, Ease.InQuad, cancellationToken));
             }
 
             try
@@ -281,13 +266,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
                 var tr = cube.CachedTransform;
                 Vector3 targetScale = tr.localScale;
                 tr.localScale = Vector3.zero;
-
-                var task = LMotion.Create(Vector3.zero, targetScale, 0.25f)
-                    .WithEase(Ease.OutBack)
-                    .WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
-                    .Bind(tr, static (s, t) => { if (t != null) t.localScale = s; })
-                    .ToUniTask(cancellationToken);
-                fadeInTasks.Add(task);
+                fadeInTasks.Add(MotionHelper.ScaleAsync(tr, targetScale, 0.25f, Ease.OutBack, cancellationToken));
             }
 
             try

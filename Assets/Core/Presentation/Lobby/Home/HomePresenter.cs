@@ -288,7 +288,7 @@ namespace Core.Presentation.Lobby.Home
         private void OnClickedSettingButton(Unit _)
         {
             // _transitionService.ShowSettingModal(SettingLayoutType.HideButton, false, "lobby_screen").Forget();
-            Debug.LogError("Chưa làm setting modal");
+            _transitionService.ShowSettingModal().Forget();
         }
 
         private void OnClickedAddGold()
