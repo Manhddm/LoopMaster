@@ -16,6 +16,7 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
         [SerializeField] private TMP_Text countText;
         [SerializeField] private GameObject counterRoot;
         [SerializeField] private GameObject iceRoot;
+        [SerializeField] private Canvas canvas;
 
         [Header("Vỡ băng")]
         [SerializeField] private ParticleSystem[] breakParticles;
@@ -24,14 +25,7 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
         public int BoxId { get; private set; } = -1;
         public int Count { get; private set; }
         public bool IsBroken { get; private set; }
-
-        private void Awake()
-        {
-            // Fail-Fast: thiếu reference bắt buộc thì nổ ngay thay vì hiện overlay câm.
-            Debug.Assert(countText != null, $"[BoxNumLock] countText chưa được gán trên {name}!", this);
-            Debug.Assert(counterRoot != null, $"[BoxNumLock] counterRoot chưa được gán trên {name}!", this);
-            Debug.Assert(iceRoot != null, $"[BoxNumLock] iceRoot chưa được gán trên {name}!", this);
-        }
+        public Canvas Canvas => canvas;
 
         public void Bind(int boxId, int count)
         {

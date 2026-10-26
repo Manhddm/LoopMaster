@@ -34,7 +34,7 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
         public bool HasUnsupportedRules { get; private set; }
         public bool IsCompleted { get; private set; }
         public int CompletedColor { get; private set; }
-        public bool IsLocked => LockColor != 0;
+        public bool IsLocked => LockColor != 0 || NumLock > 0;
         public bool IsEmitting => PendingEmission > 0 || EmittingSlices > 0;
         public int AvailableSlices => Capacity * Slice.PerCube - StoredSlices - ReservedSlices;
         public Cube TopCube => Count > 0 ? Cubes[Count - 1] : null;

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using Core.Presentation.Shared;
 using Cysharp.Threading.Tasks;
 using LitMotion;
 using LoopMaster.Core.Actor.Box;
@@ -47,6 +48,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
         private IBoxLockFactory _boxLockFactory;
         private IBoxNumLockFactory _boxNumLockFactory;
         private Camera _mainCamera;
+        private TransitionService _transitionService;
         private bool _isBuilding;
         private readonly List<Boxs.Box> _builtBoxes = new List<Boxs.Box>();
         private readonly List<BoxLock> _builtBoxLocks = new List<BoxLock>();
@@ -157,11 +159,12 @@ namespace LoopMaster.Development.Scripts.Game.Map
 
         [Inject]
         private void Construct(LevelDatabase levelDatabase, ICubeFactory cubeFactory, Camera mainCamera,
-            IBoxLockFactory boxLockFactory, IBoxNumLockFactory boxNumLockFactory)
+            TransitionService transitionService, IBoxLockFactory boxLockFactory, IBoxNumLockFactory boxNumLockFactory)
         {
             _levelDatabase = levelDatabase;
             _cubeFactory = cubeFactory;
             _mainCamera = mainCamera;
+            _transitionService = transitionService;
             _boxLockFactory = boxLockFactory;
             _boxNumLockFactory = boxNumLockFactory;
         }
@@ -387,13 +390,17 @@ namespace LoopMaster.Development.Scripts.Game.Map
                     var boxLock = _boxLockFactory.Create(boxData.Position, boxData.Rotation, boxData.LockColor);
                     _builtBoxLocks.Add(boxLock);
                 }
+
                 var box = Instantiate(boxPrefab, generatedRoot);
                 _builtBoxes.Add(box);
                 box.transform.SetLocalPositionAndRotation(boxData.Position, Quaternion.Euler(boxData.Rotation));
                 // Khay số chỉ cần lớp phủ băng; luật khóa nằm trong Box nên vẫn dùng chung boxPrefab.
                 if (boxData.NumLock > 0)
-                    _builtNumLocks.Add(_boxNumLockFactory.Create(generatedRoot, boxData.Position,
+                {
+                    _builtNumLocks.Add(_boxNumLockFactory.Create(generatedRoot, _transitionService.RootCanvas.worldCamera, boxData.Position,
                         boxData.Rotation, i, boxData.NumLock));
+                    
+                }
                 BuildCubes(box, boxData);
             }
         }
