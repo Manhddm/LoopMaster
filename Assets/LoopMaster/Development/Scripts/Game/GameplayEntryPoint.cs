@@ -130,12 +130,13 @@ namespace LoopMaster.Development.Scripts.Game
 
             await UniTask.WaitUntil(() => _transitionService.IsInitialized);
             _gameStateController.LoadMap(levelMap);
-            _gameStateController.Context.OnBackToLobby = () => OnBackToLobby();
+            _gameStateController.Context.OnBackToLobby = () => OnBackToLobby(_gameStateController.Context.IsWon);
             _gameStateController.Context.OnRetry = () => OnRetry();
         }
 
-        private async UniTask OnBackToLobby()
+        private async UniTask OnBackToLobby(bool isWon)
         {
+            Debug.Log($"GameplayEntryPoint OnBackToLobby IsWon : {isWon}");
             // _suspendUseCase.ClearModel();
             Time.timeScale = 1f;
             var progress = new ProgressReactiveProperty();
@@ -149,7 +150,7 @@ namespace LoopMaster.Development.Scripts.Game
             await UniTask.WhenAll(loadingTask, presenter.ShowLoadingTask());
             var levelModel = await _levelUseCase.GetModel();
             _publisher.Publish(
-                new ActiveLobbyScreenCommand { Level = levelModel.CurrentLevel.Value });
+                new ActiveLobbyScreenCommand { Level = levelModel.CurrentLevel.Value, IsWonLevel = isWon });
             await _transitionService.BackToPreviousScreen(playAnimation: false);
             await _transitionService.HideLoadingScreen(playAnimation: true);
         }

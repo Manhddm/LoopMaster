@@ -18698,7 +18698,7 @@ GameObject:
   m_Component:
   - component: {fileID: 224632457200066912}
   - component: {fileID: 223634108722742392}
-  m_Layer: 5
+  m_Layer: 0
   m_Name: Canvas
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -18759,7 +18759,7 @@ GameObject:
   - component: {fileID: 224642988549198181}
   - component: {fileID: 222946936116752871}
   - component: {fileID: 3515307410059329236}
-  m_Layer: 5
+  m_Layer: 0
   m_Name: Count
   m_TagString: Untagged
   m_Icon: {fileID: 0}
@@ -21257,6 +21257,9 @@ MonoBehaviour:
   countText: {fileID: 3515307410059329236}
   counterRoot: {fileID: 1618682377417806}
   iceRoot: {fileID: 1724804207875695}
+  canvas: {fileID: 223634108722742392}
+  decParticle: {fileID: 198344419225485095}
+  unlockParticle: {fileID: 198875609422105747}
   breakParticles:
   - {fileID: 198875609422105747}
   - {fileID: 198320256170494724}

@@ -14,6 +14,7 @@ namespace Core.Presentation.Splash
     public class SplashLoading : MonoBehaviour
     {
         [SerializeField] private CanvasGroup loadingCanvasGroup;
+        [SerializeField] private RectTransform contentGroup;
         // [SerializeField] private LifetimeScope appLifetimeScope;
         [SerializeField] private SplashLifetimeScope splashLifetimeScope;
         [Inject] private ICommandPublisher _publisher;
@@ -52,6 +53,7 @@ namespace Core.Presentation.Splash
         }
         private UniTask DoFade()
         {
+            contentGroup.gameObject.SetActive(false);
             return LMotion.Create(1f, 0f, 0.75f)
                 .BindToAlpha(loadingCanvasGroup)
                 .ToUniTask();

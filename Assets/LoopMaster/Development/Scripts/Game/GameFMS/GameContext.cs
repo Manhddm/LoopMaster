@@ -12,6 +12,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS
     {
         public GameplayPresenter GameplayPresenter { get; set; }
         public ReactiveProperty<int> CurrentLevel { get; } = new();
+        public bool IsWon { get; set; }
         public ReactiveProperty<LevelType> CurrentLevelType { get; } = new();
         public LevelGameData LevelGameData { get; set; }
         public GameStateMachine.TriggerWithParameters<BoosterType> ChooseBoosterTrigger { get; set; }

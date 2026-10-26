@@ -6,6 +6,7 @@ using Core.Utility;
 using Cysharp.Threading.Tasks;
 using MXEngine.MXEngine.MVP;
 using R3;
+using Spine.Unity;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -14,6 +15,7 @@ namespace Core.Presentation.Lobby.Home
 {
     public sealed class HomeSheet : Sheet<HomeViewState>
     {
+        [SerializeField] private SkeletonGraphic machine;
         [SerializeField] private EnergyView energyView;
         [SerializeField] private CurrencyView goldView;
         [SerializeField] private CurrencyView starView;
@@ -72,6 +74,8 @@ namespace Core.Presentation.Lobby.Home
                 .Select(_ => false)
                 .Subscribe(onNext: SetCanPlayButton)
                 .AddTo(this);
+            state.BackToLobbyCommand
+                .Subscribe(machineAnimationState => UpdateAnimationMachine(machineAnimationState).Forget()).AddTo(this);
             // state.ShowPreBooster
             //     .Select(x => !x)
             //     .Subscribe(playButton.gameObject.SetActive);
@@ -99,6 +103,7 @@ namespace Core.Presentation.Lobby.Home
 
             return UniTask.CompletedTask;
         }
+
         // private void UpdateLevelType(LevelType levelType)
         // {
         //     switch (levelType)
@@ -119,10 +124,33 @@ namespace Core.Presentation.Lobby.Home
         //             break;
         //     }
         // }
+        private async UniTaskVoid UpdateAnimationMachine(MachineAnimationState state)
+        {
+            switch (state)
+            {
+                case MachineAnimationState.Idle:
+                    machine.AnimationState.SetAnimation(0, "idle", true);
+                    break;
+                case MachineAnimationState.Enter:
+                    machine.AnimationState.SetAnimation(0, "first", false);
+                    await UniTask.WaitUntil(() => machine.AnimationState.GetCurrent(0).IsComplete,
+                        cancellationToken: this.GetCancellationTokenOnDestroy());
+                    machine.AnimationState.SetAnimation(0, "idle", true);
+                    break;
+                case MachineAnimationState.Done:
+                    machine.AnimationState.SetAnimation(0, "last", false);
+                    await UniTask.WaitUntil(() => machine.AnimationState.GetCurrent(0).IsComplete,
+                        cancellationToken: this.GetCancellationTokenOnDestroy());
+                    machine.AnimationState.SetAnimation(0, "idle", true);
+                    break;
+            }
+        }
+
         public void UpdateLevelText(int level)
         {
             levelText.text = $"Level {level}";
         }
+
         private void SetCanPlayButton(bool canPlay)
         {
             if (canPlay)
@@ -134,5 +162,12 @@ namespace Core.Presentation.Lobby.Home
                 playButton.interactable = false;
             }
         }
+    }
+
+    public enum MachineAnimationState
+    {
+        Idle,
+        Enter,
+        Done
     }
 }
