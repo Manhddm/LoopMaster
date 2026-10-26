@@ -4064,7 +4064,7 @@ GameObject:
   - component: {fileID: 114045458335737618}
   - component: {fileID: 5275090343438492814}
   m_Layer: 5
-  m_Name: SettingsDialog
+  m_Name: SettingModal
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0

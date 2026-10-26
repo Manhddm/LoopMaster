@@ -10,8 +10,8 @@ namespace Core.Presentation.Setting
     public sealed class SettingPresenter : ModalPresenter<SettingModal, SettingViewState>
     {
         // ponytail: placeholder cho tới khi có IAP / auth / Help Center thật.
-        private const string SupportEmail = "support@example.com";
-        private const string PrivacyUrl = "https://example.com/privacy";
+        private const string SupportEmail = "manhducdongyb@gmail.com";
+        private const string PrivacyUrl = "https://github.com/Manhddm";
 
         private readonly ISettingService _settings;
         private readonly Func<UniTask> _closeAction;
