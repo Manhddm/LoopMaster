@@ -28,6 +28,7 @@ namespace LoopMaster.Development.Scripts.Game.GameFMS.State
         private async UniTask OnEntry()
         {
             // AudioManager là optional: có thể chưa tồn tại trong EditMode test / scene không có audio.
+            Context.IsWon = true;
             if (AudioManager.Instance != null)
             {
                 AudioManager.FadeMainMusicOut(0.4f);

@@ -19,10 +19,12 @@ using R3;
 using UnityEngine;
 using VContainer;
 using MXEngine.MXEngine.MVP;
+using VitalRouter;
 
 namespace Core.Presentation.Lobby.Home
 {
-    public class HomePresenter : SheetPresenter<HomeSheet, HomeViewState>
+    [Routes]
+    public partial class HomePresenter : SheetPresenter<HomeSheet, HomeViewState>
     {
         private LevelUseCase _levelUseCase;
         private IHomeAnimation _homeAnimation;
@@ -37,6 +39,7 @@ namespace Core.Presentation.Lobby.Home
         private DisposableBag _bag;
         private EnergyModel _energyModel;
         private HomeSheet _homeSheet;
+        private ICommandSubscribable _commandSubscribable;
         // private ProfilePresenter _profilePresenter;
         // [Inject] private RemoteConfigUseCase _remoteConfigUseCase;
         // [Inject] private LevelProgressUseCase _levelProgressUseCase;
@@ -49,6 +52,7 @@ namespace Core.Presentation.Lobby.Home
         
         public ReactiveCommand PlayEnterCommand { get; } = new();
         public ReactiveCommand<string> AddGoldCommand { get; } = new();
+        private ReactiveCommand<MachineAnimationState> _backLobbyCommand { get; } = new();
 
         // private List<LiveOpType> _leftLiveOpTypes = new()
         //     { LiveOpType.StarterPack};
@@ -72,7 +76,8 @@ namespace Core.Presentation.Lobby.Home
         [Inject]
         public void Construct(EnergyUseCase energyUseCase, LevelUseCase levelUseCase,
             TransitionService transitionService,
-            CurrencyPresenterFactory currencyPresenterFactory, EnergyPresenterFactory energyPresenterFactory)
+            CurrencyPresenterFactory currencyPresenterFactory, EnergyPresenterFactory energyPresenterFactory,
+            ICommandSubscribable commandSubscribable)
         {
             // _shopItemUseCase = shopItemUseCase;
             _energyUseCase = energyUseCase;
@@ -84,11 +89,13 @@ namespace Core.Presentation.Lobby.Home
             // _frameRepository = frameRepository;
             _currencyPresenterFactory = currencyPresenterFactory;
             _energyPresenterFactory = energyPresenterFactory;
+            _commandSubscribable = commandSubscribable;
             // _levelDataFactory = levelDataFactory;
         }
 
         protected override async UniTask Initialize(HomeViewState state, HomeSheet view)
         {
+            MapTo(_commandSubscribable);
             await InitializeLiveOp(view);
             _homeSheet = view;
             _energyModel = await _energyUseCase.GetEnergyModel();
@@ -134,6 +141,7 @@ namespace Core.Presentation.Lobby.Home
             state.PlayCommand
                  .Subscribe(_ => OnLeave(state.LeaveCommand).Forget())
                  .AddTo(ref _bag);
+            _backLobbyCommand.SubscribeToCommand(state.BackToLobbyCommand).AddTo(ref _bag);
 
             // state.ShowProfileCommand.Subscribe(_ => ShowProfile().Forget()).AddTo(ref _bag);
 
@@ -152,6 +160,19 @@ namespace Core.Presentation.Lobby.Home
         // {
         //     return savedLevel > 0 && savedLevel <= currentLevel ? savedLevel : currentLevel;
         // }
+        [Route]
+        private async UniTask OnActiveLobbyScreenCommand(ActiveLobbyScreenCommand command)
+        {
+            // _updateLevelCommand.Execute(command.Level);
+            var state = command.IsWonLevel switch
+            {
+                true => MachineAnimationState.Enter,
+                _ => MachineAnimationState.Idle
+            };
+            await UniTask.WaitWhile(() => _transitionService.IsScreenInTransition, cancellationToken: View.GetCancellationTokenOnDestroy());
+            _backLobbyCommand.Execute(state);
+            UpdateLevelText(command.Level);
+        }
 
         public void UpdateLevelText(int level)
         {
@@ -375,6 +396,7 @@ namespace Core.Presentation.Lobby.Home
 
         protected override void OnDispose(HomeSheet view)
         {
+            UnmapRoutes();
             _bag.Dispose();
             _tickCts?.Cancel();
             _tickCts?.Dispose();

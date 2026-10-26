@@ -1586,8 +1586,8 @@ MonoBehaviour:
   m_RequiresOpaqueTextureOption: 2
   m_CameraType: 0
   m_Cameras:
-  - {fileID: 47}
   - {fileID: 45}
+  - {fileID: 47}
   m_RendererIndex: -1
   m_VolumeLayerMask:
     serializedVersion: 2
@@ -2034,6 +2034,7 @@ MonoBehaviour:
   eventSystem: {fileID: 469325274}
   canvas: {fileID: 2035172943}
   audioListener: {fileID: 49}
+  uiCamera: {fileID: 45}
 --- !u!114 &1994442477
 MonoBehaviour:
   m_ObjectHideFlags: 0

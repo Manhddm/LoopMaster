@@ -31,7 +31,7 @@ namespace LoopMaster.Development.Scripts.Lobby
         // [Inject] private LevelProgressUseCase _levelProgressUseCase;
         [Inject] private CurrencyUseCase _currencyUseCase;
         // [Inject] private MigrationUseCase _migrationUseCase;
-        private ReactiveCommand<int> _updateLevelCommand = new();
+        // private ReactiveCommand<int> _updateLevelCommand = new();
         
         private bool _busy = false;
         
@@ -48,13 +48,7 @@ namespace LoopMaster.Development.Scripts.Lobby
             var levelModel = await _levelUseCase.GetModel();
             var presenter = await _transitionService.ShowLobbyScreen(levelModel.CurrentLevel.Value);
             presenter.StartLevel.SubscribeAwait(LoadGameplayScene).AddTo(this);
-            _updateLevelCommand.Subscribe(presenter.UpdateLevelText).AddTo(this);
-        }
-        [Route]
-        private UniTask OnActiveLobbyScreenCommand(ActiveLobbyScreenCommand command)
-        {
-            _updateLevelCommand.Execute(command.Level);
-            return UniTask.CompletedTask;
+            // _updateLevelCommand.Subscribe(presenter.UpdateLevelText).AddTo(this);
         }
 
         private async ValueTask LoadGameplayScene(Unit arg1, CancellationToken token)

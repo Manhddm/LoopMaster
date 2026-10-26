@@ -69,6 +69,9 @@ namespace LoopMaster.Development.Scripts.Game.Session
             };
             CompletedBoxes++;
             CompletedUnits += box.StoredSlices;
+            // Mỗi khay hoàn thành làm mọi khay số (BoxNumLock) giảm 1 điểm; về 0 thì vỡ băng.
+            for (int i = 0; i < boxes.Count; i++)
+                boxes[i]?.ConsumeNumLock();
             box.ReleaseCubes();
             UnlockBoxesWithColor(box.CompletedColor, boxes);
             // Lỗi hiệu ứng không được đảo ngược tiến độ hoặc thao tác mở khóa.

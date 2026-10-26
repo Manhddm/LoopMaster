@@ -346,6 +346,77 @@ namespace LoopMaster.Tests.Editor
         }
 
         [Test]
+        public void BoxNumLock_BlocksReceivingUntilCountReachesZero()
+        {
+            var path = new PathRuntime(CreateClosedSpline());
+            var box = CreateBox(0, BoxType.Normal, new[] { 1 });
+            var data = new BoxData
+            {
+                BoxType = BoxType.Normal,
+                NumLock = 2,
+                Cubes = new List<CubeData> { new CubeData { Type = 1 } }
+            };
+
+            box.Initialize(0, data, path, 0f, false);
+
+            Assert.AreEqual(2, box.NumLock);
+            Assert.IsTrue(box.IsNumLocked);
+            Assert.IsFalse(box.CanReceive);
+            Assert.IsFalse(box.CanReceiveColor(1));
+            // Number lock là luật đã hỗ trợ: không được đẩy level vào trạng thái unsupported.
+            Assert.IsFalse(box.HasUnsupportedRules);
+
+            Assert.IsFalse(box.ConsumeNumLock());
+            Assert.AreEqual(1, box.NumLock);
+            Assert.IsFalse(box.CanReceive);
+
+            Assert.IsTrue(box.ConsumeNumLock());
+            Assert.AreEqual(0, box.NumLock);
+            Assert.IsFalse(box.IsNumLocked);
+            Assert.IsTrue(box.CanReceive);
+            Assert.IsTrue(box.CanReceiveColor(1));
+        }
+
+        [Test]
+        public void BoxNumLock_DecrementsOnAnyBoxCompletion()
+        {
+            var path = new PathRuntime(CreateClosedSpline());
+            var paths = new[] { path };
+
+            var box0 = CreateBox(0, BoxType.Normal, new[] { 1 });
+            var box1 = CreateBox(1, BoxType.Normal, new[] { 1, 1, 1 });
+            var box2 = CreateBox(2, BoxType.Normal, new[] { 2 });
+            var boxes = new[] { box0, box1, box2 };
+            var routes = new[]
+            {
+                new BoxRoute(0, 0f),
+                new BoxRoute(0, 10f),
+                new BoxRoute(0, 20f)
+            };
+            var level = CreateLevel(5,
+                (BoxType.Normal, new[] { 1 }, 0),
+                (BoxType.Normal, new[] { 1, 1, 1 }, 0),
+                (BoxType.Normal, new[] { 2 }, 0)
+            );
+            level.Boxes[2].NumLock = 2;
+
+            _session.Initialize(level, paths, routes, boxes);
+            _session.ValidateInvariants();
+            Assert.AreEqual(2, box2.NumLock);
+            Assert.IsFalse(box2.CanReceive);
+            Assert.IsFalse(_session.HasUnsupportedRules);
+
+            Assert.AreEqual(MoveResult.Accepted, _session.TrySend(0));
+            StepSimulationUntil(() => _session.CompletedBoxes == 1);
+
+            // Mọi khay số giảm 1 khi bất kỳ khay màu nào hoàn thành, kể cả khay đang bị băng.
+            Assert.AreEqual(1, box2.NumLock);
+            Assert.IsFalse(box2.CanReceive);
+            Assert.AreEqual(PuzzleState.Playing, _session.State.CurrentValue);
+            _session.ValidateInvariants();
+        }
+
+        [Test]
         public void Slots_CountWholeCubesRoundedUp()
         {
             // 35/70 slice = 3.5 cube -> UI phải hiện 4/7.

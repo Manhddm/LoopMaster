@@ -27,11 +27,14 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
         public PathRuntime Path { get; private set; }
         public float PortDistance { get; private set; }
         public int LockColor { get => lockColorId; internal set => lockColorId = value; }
+        // Số lần hoàn thành khay còn lại trước khi lớp băng vỡ (BoxNumLock). 0 = khay bình thường.
+        public int NumLock { get; private set; }
+        public bool IsNumLocked => NumLock > 0;
         public bool IsEnterOnly { get; private set; }
         public bool HasUnsupportedRules { get; private set; }
         public bool IsCompleted { get; private set; }
         public int CompletedColor { get; private set; }
-        public bool IsLocked => LockColor != 0;
+        public bool IsLocked => LockColor != 0 || NumLock > 0;
         public bool IsEmitting => PendingEmission > 0 || EmittingSlices > 0;
         public int AvailableSlices => Capacity * Slice.PerCube - StoredSlices - ReservedSlices;
         public Cube TopCube => Count > 0 ? Cubes[Count - 1] : null;
@@ -40,7 +43,9 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
         public bool CanSend => !IsLocked && !IsCompleted && !HasUnsupportedRules && !IsEnterOnly &&
             !IsEmitting && ReservedSlices == 0 && Count > 0;
         // Preserve the current color-lock behavior: lock blocks sending/completion, not receiving.
-        public bool CanReceive => !IsCompleted && !HasUnsupportedRules && !IsEmitting && AvailableSlices > 0;
+        // Number lock ngược lại: chỉ chặn nhận, khay vẫn được phép gửi cube ra băng chuyền.
+        public bool CanReceive => !IsCompleted && !HasUnsupportedRules && !IsEmitting && !IsNumLocked &&
+            AvailableSlices > 0;
 
         internal void Initialize(int id, BoxData data, PathRuntime path, float portDistance, bool groupBlocked)
         {
@@ -52,7 +57,8 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
             PortDistance = portDistance;
             IsEnterOnly = data.IsEnterOnly != 0;
             LockColor = data.LockColor;
-            HasUnsupportedRules = groupBlocked || data.BoxType == BoxType.Single || data.NumLock != 0 ||
+            NumLock = Mathf.Max(0, data.NumLock);
+            HasUnsupportedRules = groupBlocked || data.BoxType == BoxType.Single ||
                 data.LimitedColor != 0 || data.IsAdjacentLocked != 0 ||
                 (data.MultiColorLock != null && data.MultiColorLock.Count > 0) ||
                 (data.LinkedCubes != null && data.LinkedCubes.Count > 0);
@@ -121,8 +127,9 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
         {
             get
             {
-                // Box phải đang rảnh, không bị khóa rule đặc biệt và có từ 2 cube trở lên
-                if (IsLocked ||IsCompleted || IsEmitting || ReservedSlices > 0 || HasUnsupportedRules || Count <= 1)
+                // Box phải đang rảnh, không bị khóa rule đặc biệt (kể cả số/băng) và có từ 2 cube trở lên
+                if (IsLocked || IsNumLocked || IsCompleted || IsEmitting || ReservedSlices > 0 ||
+                    HasUnsupportedRules || Count <= 1)
                     return false;
 
                 // Không đảo nếu TopCube đang bị lẻ lát (chưa đủ 10 lát) để tránh lệch vị trí đáy
@@ -167,8 +174,9 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
             SwapBuffer.Clear();
 
             // Cập nhật lại SlotIndex và vị trí 3D cho từng cube
+            // Cụm trên rẽ sang sườn trái, cụm dưới sang sườn phải như bản gốc Box::PlayCubeShuffle.
             for (int i = 0; i < Count; i++)
-                Cubes[i].UpdateSlotAfterSwap(i);
+                Cubes[i].UpdateSlotAfterSwap(i, animate: true, isLeft: i < topCount);
 
             // Chi tiết 1: Chỉ khi nào đảo Secret lên vị trí TopCube (Count - 1) thì mới mở
             RevealExposedCube();
@@ -302,6 +310,17 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
             return true;
         }
 
+        /// <summary>
+        /// Giảm chỉ số khóa của khay số (BoxNumLock) khi một khay bất kỳ hoàn thành.
+        /// Trả về true khi chỉ số vừa chạm 0 (lớp băng vỡ).
+        /// </summary>
+        internal bool ConsumeNumLock()
+        {
+            if (NumLock <= 0) return false;
+            NumLock--;
+            return NumLock == 0;
+        }
+
         internal void ReleaseCubes()
         {
             for (int i = Count - 1; i >= 0; i--) Cubes[i].ReturnToPool();
@@ -318,6 +337,7 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
             Path = null;
             PortDistance = 0;
             LockColor = 0;
+            NumLock = 0;
             IsCompleted = IsEnterOnly = HasUnsupportedRules = false;
             Id = -1;
             Capacity = 0;

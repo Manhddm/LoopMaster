@@ -23,16 +23,22 @@ namespace Core.Presentation.Gameplay
         [SerializeField] private Booster.BoosterView extraSlotButton;
         [SerializeField] private Booster.BoosterView swapButton;
         [SerializeField] private Booster.ExtraSlotEffect extraSlotEffect;
-        
+        [SerializeField] private GameObject shuffleMask;
+        [SerializeField] private Button shuffleCloseButton;
+
         private DisposableBag _bag;
         private int _maxCapacity;
         private int _currentCapacity;
         public bool CanPlayExtraSlot => extraSlotEffect != null && extraSlotEffect.isActiveAndEnabled && !extraSlotEffect.IsPlaying;
+        public Subject<Unit> ShuffleCloseRequested { get; } = new();
+
         public override async UniTask InitializeState(GameplayScreenState state, Memory<object> args)
         {
             textCurrentLevel.text = $"{state.CurrentLevel}";
             _maxCapacity = state.MaxCapacity.Value;
             pauseButton.OnClickAsObservable().Subscribe(_ => state.PauseCommand.Execute(_)).AddTo(ref _bag);
+            shuffleCloseButton.OnClickAsObservable()
+                .Subscribe(_ => ShuffleCloseRequested.OnNext(Unit.Default)).AddTo(ref _bag);
             state.CurrentCapacity.Subscribe(UpdateCapacity).AddTo(ref _bag);
             state.MaxCapacity.Subscribe(maximum =>
             {
@@ -42,6 +48,20 @@ namespace Core.Presentation.Gameplay
             if (undoButton != null) await undoButton.InitializeAsync(state.Undo);
             if (extraSlotButton != null) await extraSlotButton.InitializeAsync(state.ExtraSlot);
             if (swapButton != null) await swapButton.InitializeAsync(state.Swap);
+        }
+
+        /// <summary>
+        /// Bật/tắt ShuffleMask (màn tối + nút X) theo SwapSelectionCommand, và khóa
+        /// tương tác các nút HUD trong lúc đang chọn khay Swap/Shuffle.
+        /// </summary>
+        public void SetShuffleMaskActive(bool active)
+        {
+            shuffleMask.SetActive(active);
+            pauseButton.interactable = !active;
+            // Booster có thể chưa được cấu hình trên prefab; giữ đúng optional như InitializeState.
+            if (undoButton != null) undoButton.SetLocked(active);
+            if (extraSlotButton != null) extraSlotButton.SetLocked(active);
+            if (swapButton != null) swapButton.SetLocked(active);
         }
 
         private void UpdateCapacity(int capacity)
@@ -57,6 +77,7 @@ namespace Core.Presentation.Gameplay
         {
             CancelExtraSlot();
             _bag.Dispose();
+            ShuffleCloseRequested.Dispose();
             // _isDisposed = true;
         }
         protected override void OnDisable()

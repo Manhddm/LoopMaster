@@ -15,7 +15,8 @@ using UnityEngine;
 
 namespace Core.Presentation.Gameplay
 {
-    public class GameplayPresenter : ScreenPresenter<GameplayScreen, GameplayScreenState>
+    [Routes]
+    public partial class GameplayPresenter : ScreenPresenter<GameplayScreen, GameplayScreenState>
     {
         private readonly int _currentLevel;
         private readonly LevelType _levelType;
@@ -77,8 +78,19 @@ namespace Core.Presentation.Gameplay
             SlotOccupied.Subscribe(capacity => state.CurrentCapacity.Value = capacity).AddTo(ref _bag);
             MaxCapacity.Subscribe(maxCapacity => state.MaxCapacity.Value = maxCapacity).AddTo(ref _bag);
             CanUseUndo.Subscribe(canUse => state.Undo.CanUse.Value = canUse).AddTo(ref _bag);
+            if (_subscribable != null)
+            {
+                MapTo(_subscribable);
+                View.ShuffleCloseRequested.Subscribe(_ =>
+                {
+                    if (_publisher != null) _publisher.Publish(new CancelBoosterCommand { Type = BoosterType.Swap });
+                }).AddTo(ref _bag);
+            }
             await ConfigureBoosterView(_currentLevel);
         }
+
+        [Route]
+        private void On(SwapSelectionCommand command) => View.SetShuffleMaskActive(command.Active);
 
         public async UniTask MoveOut()
         {
@@ -253,6 +265,7 @@ namespace Core.Presentation.Gameplay
             _tryAddExtraSlots = null;
             _tryExecuteUndoAsync = null;
             _bag.Dispose();
+            if (_subscribable != null) UnmapRoutes();
         }
 
         public override void Dispose()

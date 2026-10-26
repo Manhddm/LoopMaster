@@ -27,6 +27,7 @@ namespace LoopMaster.Development.Scripts.Game
         [SerializeField] private EventSystem eventSystem;
         [SerializeField] private Canvas canvas;
         [SerializeField] private AudioListener audioListener;
+        [SerializeField] private Camera uiCamera;
         private GameStateController _gameStateController;
         private LevelDatabase _levelDatabase;
         private TransitionService _transitionService;
@@ -57,6 +58,7 @@ namespace LoopMaster.Development.Scripts.Game
             audioListener.enabled = isActive;
             eventSystem.gameObject.SetActive(isActive);
             canvas.gameObject.SetActive(isActive);
+            uiCamera.gameObject.SetActive(isActive);
         }
 
         private void ConfigureSharedCanvas()
@@ -71,7 +73,9 @@ namespace LoopMaster.Development.Scripts.Game
                 if (_sharedUiCamera != null)
                 {
                     var stack = _camera.GetUniversalAdditionalCameraData().cameraStack;
-                    if (!stack.Contains(_sharedUiCamera)) stack.Add(_sharedUiCamera);
+                    // UICamera (HUD + ShuffleMask) phải vẽ TRƯỚC TopCamera: TopCamera đứng cuối
+                    // stack để các khay Highlight (layer 6) nổi lên trên màn tối của ShuffleMask.
+                    if (!stack.Contains(_sharedUiCamera)) stack.Insert(0, _sharedUiCamera);
                 }
             }
         }
@@ -128,12 +132,13 @@ namespace LoopMaster.Development.Scripts.Game
 
             await UniTask.WaitUntil(() => _transitionService.IsInitialized);
             _gameStateController.LoadMap(levelMap);
-            _gameStateController.Context.OnBackToLobby = () => OnBackToLobby();
+            _gameStateController.Context.OnBackToLobby = () => OnBackToLobby(_gameStateController.Context.IsWon);
             _gameStateController.Context.OnRetry = () => OnRetry();
         }
 
-        private async UniTask OnBackToLobby()
+        private async UniTask OnBackToLobby(bool isWon)
         {
+            Debug.Log($"GameplayEntryPoint OnBackToLobby IsWon : {isWon}");
             // _suspendUseCase.ClearModel();
             Time.timeScale = 1f;
             var progress = new ProgressReactiveProperty();
@@ -145,8 +150,9 @@ namespace LoopMaster.Development.Scripts.Game
                 ? unloadSceneAsync.ToUniTask()
                 : UniTask.CompletedTask;
             await UniTask.WhenAll(loadingTask, presenter.ShowLoadingTask());
+            var levelModel = await _levelUseCase.GetModel();
             _publisher.Publish(
-                new ActiveLobbyScreenCommand { Level = _gameStateController.Context.CurrentLevel.Value });
+                new ActiveLobbyScreenCommand { Level = levelModel.CurrentLevel.Value, IsWonLevel = isWon });
             await _transitionService.BackToPreviousScreen(playAnimation: false);
             await _transitionService.HideLoadingScreen(playAnimation: true);
         }

@@ -52,6 +52,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
         private const int HighlightLayer = 6; // Khớp với CullingMask = 64 của TopCamera trong Gameplay.unity
         private bool _isSelectingSwap;
         private Action<Boxs.Box> _onSwapBoxSelected;
+        private readonly ICommandPublisher _publisher;
         private int _matchSoundToggle;
         private int _blastSoundToggle;
 
@@ -60,7 +61,8 @@ namespace LoopMaster.Development.Scripts.Game.Map
         public BoardController(MapBuilder mapBuilder, ITouch touch, Camera camera,
             PuzzleSession session, ICubeFinishFactory cubeFinishFactory,
             BoosterUseCase boosterUseCase = null,
-            GameStateMachine machine = null)
+            GameStateMachine machine = null,
+            ICommandPublisher publisher = null)
         {
             _mapBuilder = mapBuilder;
             _touch = touch;
@@ -69,6 +71,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
             _cubeFinishFactory = cubeFinishFactory;
             _boosterUseCase = boosterUseCase;
             _machine = machine;
+            _publisher = publisher;
             _session.RoadOccupied.Subscribe(value => RoadOccupied.Value = value).AddTo(ref _bag);
             _session.SliceCommitted += HandleSliceCommitted;
             _session.IsLosing.Where(losing => losing)
@@ -167,9 +170,9 @@ namespace LoopMaster.Development.Scripts.Game.Map
             // Chi tiết 3: Dừng toàn bộ Slice trên đường ray
 
 
-            // Bật tấm chắn mờ 3D (fade mượt) và TopCamera (Overlay Highlight)
-            _mapBuilder.FadeDimmer(true);
+            // Bật TopCamera (Overlay Highlight); màn tối do ShuffleMask trên UI đảm nhiệm.
             _mapBuilder.SetTopCameraActive(true);
+            _publisher?.Publish(new SwapSelectionCommand { Active = true });
 
             // Đưa các Box hợp lệ và toàn bộ Cube bên trong sang Layer 6 (TopCamera)
             SetSwapHighlightLayers(true);
@@ -185,9 +188,9 @@ namespace LoopMaster.Development.Scripts.Game.Map
             _isSelectingSwap = false;
             _onSwapBoxSelected = null;
 
-            // Tắt tấm chắn mờ 3D và TopCamera
-            _mapBuilder.FadeDimmer(false);
+            // Tắt TopCamera; tắt ShuffleMask qua SwapSelectionCommand, UI tự đồng bộ.
             _mapBuilder.SetTopCameraActive(false);
+            _publisher?.Publish(new SwapSelectionCommand { Active = false });
 
             SetSwapHighlightLayers(false);
 
@@ -433,6 +436,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
             int doneColor = box.CompletedColor;
             foreach (var boxLock in _mapBuilder.BoxLocks)
                 if (boxLock != null && boxLock.ColorId == doneColor) boxLock.UnlockBox().Forget();
+            SyncNumLocks();
             var finish = _cubeFinishFactory.Create(command.Position, command.Rotation.eulerAngles, doneColor);
             _finishViews.Add(finish);
             finish.PlayAnimation();
@@ -440,6 +444,25 @@ namespace LoopMaster.Development.Scripts.Game.Map
             PlaySfx((_blastSoundToggle++ & 1) == 0
                 ? LoopMasterAudioSounds.rock_blast
                 : LoopMasterAudioSounds.snow_blast);
+        }
+
+        /// <summary>
+        /// Đồng bộ số trên các lớp phủ BoxNumLock theo luật trong session. Hoàn thành một khay
+        /// giảm 1 điểm ở mọi khay số, nên mỗi DoneBoxCommand chỉ cần đọc lại trạng thái hiện tại.
+        /// </summary>
+        private void SyncNumLocks()
+        {
+            var numLocks = _mapBuilder.NumLocks;
+            for (int i = 0; i < numLocks.Count; i++)
+            {
+                var view = numLocks[i];
+                if (view == null || view.IsBroken) continue;
+                if ((uint)view.BoxId >= (uint)_session.Boxes.Length) continue;
+                var lockedBox = _session.Boxes[view.BoxId];
+                if (lockedBox == null) continue;
+                view.SetCount(lockedBox.NumLock);
+                if (lockedBox.NumLock == 0) view.Break();
+            }
         }
 
         private void HandleSliceCommitted()

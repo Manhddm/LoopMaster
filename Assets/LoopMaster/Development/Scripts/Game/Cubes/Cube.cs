@@ -43,6 +43,10 @@ namespace LoopMaster.Development.Scripts.Game.Cubes
         private bool _feedbackActive;
         private Color _feedbackColor;
         private MotionHandle _receiveFeedbackMotion;
+        private MotionHandle _swapMotion;
+        // Thông số lấy từ bản gốc: 3 nhịp × 0.2 s, tách sườn ±0.5 theo trục X local của khay.
+        private const float SwapBeatDuration = 0.2f;
+        private const float SwapSideOffset = 0.5f;
 
         internal void Initialize(CubeData data, MapBuilder layout = null)
         {
@@ -80,18 +84,59 @@ namespace LoopMaster.Development.Scripts.Game.Cubes
 
         private void RefreshPose()
         {
+            // Slice nhận giữa lúc đang bay hoán đổi thì pose thật thắng, huỷ animation.
+            CancelSwapMotion();
             SetSize(FillRatio);
             if (_layout != null && Box != null)
                 CachedTransform.SetPositionAndRotation(_layout.GetFilledCubeWorldPosition(Box, this), Box.transform.rotation);
         }
 
-        internal void UpdateSlotAfterSwap(int newSlotIndex)
+        internal void UpdateSlotAfterSwap(int newSlotIndex, bool animate = false, bool isLeft = false)
         {
+            CancelSwapMotion();
             SlotIndex = newSlotIndex;
+            if (!animate || !Application.isPlaying)
+            {
+                RefreshPose();
+                return;
+            }
+
+            // Dữ liệu (SlotIndex) chốt ngay để invariant không thấy trạng thái trung gian;
+            // chỉ phần nhìn chạy animation trong lòng khay.
+            Vector3 startLocal = CachedTransform.localPosition;
             RefreshPose();
+            Vector3 targetLocal = CachedTransform.localPosition;
+            CachedTransform.localPosition = startLocal;
+            PlaySwapSequence(startLocal, targetLocal, isLeft);
         }
 
-        internal void UpdateSlotAfterShuffle(int newSlotIndex) => UpdateSlotAfterSwap(newSlotIndex);
+        internal void UpdateSlotAfterShuffle(int newSlotIndex, bool animate = false, bool isLeft = false) =>
+            UpdateSlotAfterSwap(newSlotIndex, animate, isLeft);
+
+        /// <summary>
+        /// Ba nhịp 0.2 s theo bản gốc (<c>Box::PlayCubeShuffle</c>): tách ngang ra sườn khay,
+        /// trượt dọc tới slot mới, rồi khép vào tâm. Unscaled time để không phụ thuộc Time.timeScale.
+        /// </summary>
+        private void PlaySwapSequence(Vector3 start, Vector3 target, bool isLeft)
+        {
+            // Bên trái/vai phải của khay là trục X local của CubeParent (Cube nằm trong parent này).
+            float side = isLeft ? -SwapSideOffset : SwapSideOffset;
+            Vector3 split = new Vector3(start.x + side, start.y, start.z);
+            Vector3 slide = new Vector3(target.x + side, target.y, target.z);
+            _swapMotion = LSequence.Create()
+                .Append(LMotion.Create(start, split, SwapBeatDuration)
+                    .WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
+                    .BindToLocalPosition(CachedTransform))
+                .Append(LMotion.Create(split, slide, SwapBeatDuration)
+                    .WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
+                    .BindToLocalPosition(CachedTransform))
+                .Append(LMotion.Create(slide, target, SwapBeatDuration)
+                    .WithScheduler(MotionScheduler.UpdateIgnoreTimeScale)
+                    .BindToLocalPosition(CachedTransform))
+                .Run();
+        }
+
+        private void CancelSwapMotion() => _swapMotion.TryCancel();
         public Material Material 
         {
             get => meshRenderer.sharedMaterial;
@@ -194,6 +239,7 @@ namespace LoopMaster.Development.Scripts.Game.Cubes
         public void OnReturn()
         {
             _receiveFeedbackMotion.TryCancel();
+            CancelSwapMotion();
             ClearRejectedFeedback();
             Box = null;
             Type = SliceCount = NumLock = GroupKeyId = 0;
@@ -209,6 +255,7 @@ namespace LoopMaster.Development.Scripts.Game.Cubes
         private void OnDestroy()
         {
             _receiveFeedbackMotion.TryCancel();
+            CancelSwapMotion();
             _secretSubscription?.Dispose();
             IsSecret.Dispose();
         }

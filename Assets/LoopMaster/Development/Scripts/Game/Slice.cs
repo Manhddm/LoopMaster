@@ -15,7 +15,7 @@ namespace LoopMaster.Development.Scripts.Game
         public const int PerCube = 10;
         // Số điểm đáp ở miệng khay: 3 điểm, phân phối theo quy tắc 3 - 3 - 4 từ xa nhất ra gần nhất.
         public const int LandingSpots = 3;
-        public const float EmissionJumpHeight = 2f;
+        public const float EmissionJumpHeight = 1f;
         public const float ReceiveJumpHeight = 2f;
 
         [SerializeField] private MeshRenderer meshRenderer;
