@@ -13,4 +13,5 @@ MonoBehaviour:
   m_Name: BoxInstaller
   m_EditorClassIdentifier: 
   boxLockPrefab: {fileID: 7374997490100018330, guid: f7bba048174d3654e9441747470fe4ba, type: 3}
+  boxNumLockPrefab: {fileID: 5668540606052463122, guid: afaa304047738f649937a3d2f4cf3c5e, type: 3}
   colorLockAsset: {fileID: 11400000, guid: 1d37f5368d24c694b978e3efd868fdcc, type: 2}

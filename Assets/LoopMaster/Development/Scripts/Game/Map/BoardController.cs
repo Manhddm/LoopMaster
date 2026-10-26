@@ -433,6 +433,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
             int doneColor = box.CompletedColor;
             foreach (var boxLock in _mapBuilder.BoxLocks)
                 if (boxLock != null && boxLock.ColorId == doneColor) boxLock.UnlockBox().Forget();
+            SyncNumLocks();
             var finish = _cubeFinishFactory.Create(command.Position, command.Rotation.eulerAngles, doneColor);
             _finishViews.Add(finish);
             finish.PlayAnimation();
@@ -440,6 +441,25 @@ namespace LoopMaster.Development.Scripts.Game.Map
             PlaySfx((_blastSoundToggle++ & 1) == 0
                 ? LoopMasterAudioSounds.rock_blast
                 : LoopMasterAudioSounds.snow_blast);
+        }
+
+        /// <summary>
+        /// Đồng bộ số trên các lớp phủ BoxNumLock theo luật trong session. Hoàn thành một khay
+        /// giảm 1 điểm ở mọi khay số, nên mỗi DoneBoxCommand chỉ cần đọc lại trạng thái hiện tại.
+        /// </summary>
+        private void SyncNumLocks()
+        {
+            var numLocks = _mapBuilder.NumLocks;
+            for (int i = 0; i < numLocks.Count; i++)
+            {
+                var view = numLocks[i];
+                if (view == null || view.IsBroken) continue;
+                if ((uint)view.BoxId >= (uint)_session.Boxes.Length) continue;
+                var lockedBox = _session.Boxes[view.BoxId];
+                if (lockedBox == null) continue;
+                view.SetCount(lockedBox.NumLock);
+                if (lockedBox.NumLock == 0) view.Break();
+            }
         }
 
         private void HandleSliceCommitted()

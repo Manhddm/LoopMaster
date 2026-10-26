@@ -45,10 +45,12 @@ namespace LoopMaster.Development.Scripts.Game.Map
         private LevelDatabase _levelDatabase;
         private ICubeFactory _cubeFactory;
         private IBoxLockFactory _boxLockFactory;
+        private IBoxNumLockFactory _boxNumLockFactory;
         private Camera _mainCamera;
         private bool _isBuilding;
         private readonly List<Boxs.Box> _builtBoxes = new List<Boxs.Box>();
         private readonly List<BoxLock> _builtBoxLocks = new List<BoxLock>();
+        private readonly List<BoxNumLock> _builtNumLocks = new List<BoxNumLock>();
         private readonly List<Cube> _builtCubes = new List<Cube>();
         private readonly List<GameObject> _builtMapItems = new List<GameObject>();
         private readonly List<Spline> _builtPaths = new List<Spline>();
@@ -59,6 +61,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
         public IReadOnlyList<GameObject> MapItems => _builtMapItems;
         public IReadOnlyList<Spline> Paths => _builtPaths;
         public IReadOnlyList<BoxLock> BoxLocks => _builtBoxLocks;
+        public IReadOnlyList<BoxNumLock> NumLocks => _builtNumLocks;
         public LevelGameData LevelData { get; private set; }
         public IReadOnlyList<Cube> Cubes => _builtCubes;
         public Transform GeneratedRoot => generatedRoot;
@@ -153,12 +156,14 @@ namespace LoopMaster.Development.Scripts.Game.Map
         }
 
         [Inject]
-        private void Construct(LevelDatabase levelDatabase, ICubeFactory cubeFactory, Camera mainCamera, IBoxLockFactory boxLockFactory)
+        private void Construct(LevelDatabase levelDatabase, ICubeFactory cubeFactory, Camera mainCamera,
+            IBoxLockFactory boxLockFactory, IBoxNumLockFactory boxNumLockFactory)
         {
             _levelDatabase = levelDatabase;
             _cubeFactory = cubeFactory;
             _mainCamera = mainCamera;
             _boxLockFactory = boxLockFactory;
+            _boxNumLockFactory = boxNumLockFactory;
         }
         
 
@@ -385,6 +390,10 @@ namespace LoopMaster.Development.Scripts.Game.Map
                 var box = Instantiate(boxPrefab, generatedRoot);
                 _builtBoxes.Add(box);
                 box.transform.SetLocalPositionAndRotation(boxData.Position, Quaternion.Euler(boxData.Rotation));
+                // Khay số chỉ cần lớp phủ băng; luật khóa nằm trong Box nên vẫn dùng chung boxPrefab.
+                if (boxData.NumLock > 0)
+                    _builtNumLocks.Add(_boxNumLockFactory.Create(generatedRoot, boxData.Position,
+                        boxData.Rotation, i, boxData.NumLock));
                 BuildCubes(box, boxData);
             }
         }
@@ -492,6 +501,9 @@ namespace LoopMaster.Development.Scripts.Game.Map
             for (int i = 0; i < _builtBoxLocks.Count; i++)
                 if (_builtBoxLocks[i] != null) DestroyGeneratedObject(_builtBoxLocks[i].gameObject);
             _builtBoxLocks.Clear();
+            for (int i = 0; i < _builtNumLocks.Count; i++)
+                if (_builtNumLocks[i] != null) DestroyGeneratedObject(_builtNumLocks[i].gameObject);
+            _builtNumLocks.Clear();
             _builtBoxes.Clear();
             _builtMapItems.Clear();
             _builtPaths.Clear();
