@@ -2034,6 +2034,7 @@ MonoBehaviour:
   eventSystem: {fileID: 469325274}
   canvas: {fileID: 2035172943}
   audioListener: {fileID: 49}
+  uiCamera: {fileID: 45}
 --- !u!114 &1994442477
 MonoBehaviour:
   m_ObjectHideFlags: 0

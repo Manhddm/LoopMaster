@@ -27,6 +27,7 @@ namespace LoopMaster.Development.Scripts.Game
         [SerializeField] private EventSystem eventSystem;
         [SerializeField] private Canvas canvas;
         [SerializeField] private AudioListener audioListener;
+        [SerializeField] private Camera uiCamera;
         private GameStateController _gameStateController;
         private LevelDatabase _levelDatabase;
         private TransitionService _transitionService;
@@ -57,6 +58,7 @@ namespace LoopMaster.Development.Scripts.Game
             audioListener.enabled = isActive;
             eventSystem.gameObject.SetActive(isActive);
             canvas.gameObject.SetActive(isActive);
+            uiCamera.gameObject.SetActive(isActive);
         }
 
         private void ConfigureSharedCanvas()
@@ -145,8 +147,9 @@ namespace LoopMaster.Development.Scripts.Game
                 ? unloadSceneAsync.ToUniTask()
                 : UniTask.CompletedTask;
             await UniTask.WhenAll(loadingTask, presenter.ShowLoadingTask());
+            var levelModel = await _levelUseCase.GetModel();
             _publisher.Publish(
-                new ActiveLobbyScreenCommand { Level = _gameStateController.Context.CurrentLevel.Value });
+                new ActiveLobbyScreenCommand { Level = levelModel.CurrentLevel.Value });
             await _transitionService.BackToPreviousScreen(playAnimation: false);
             await _transitionService.HideLoadingScreen(playAnimation: true);
         }
