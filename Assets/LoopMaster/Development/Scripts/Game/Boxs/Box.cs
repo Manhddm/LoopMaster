@@ -174,8 +174,9 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
             SwapBuffer.Clear();
 
             // Cập nhật lại SlotIndex và vị trí 3D cho từng cube
+            // Cụm trên rẽ sang sườn trái, cụm dưới sang sườn phải như bản gốc Box::PlayCubeShuffle.
             for (int i = 0; i < Count; i++)
-                Cubes[i].UpdateSlotAfterSwap(i);
+                Cubes[i].UpdateSlotAfterSwap(i, animate: true, isLeft: i < topCount);
 
             // Chi tiết 1: Chỉ khi nào đảo Secret lên vị trí TopCube (Count - 1) thì mới mở
             RevealExposedCube();

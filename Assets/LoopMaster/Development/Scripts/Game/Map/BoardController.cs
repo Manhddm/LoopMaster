@@ -52,6 +52,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
         private const int HighlightLayer = 6; // Khớp với CullingMask = 64 của TopCamera trong Gameplay.unity
         private bool _isSelectingSwap;
         private Action<Boxs.Box> _onSwapBoxSelected;
+        private readonly ICommandPublisher _publisher;
         private int _matchSoundToggle;
         private int _blastSoundToggle;
 
@@ -60,7 +61,8 @@ namespace LoopMaster.Development.Scripts.Game.Map
         public BoardController(MapBuilder mapBuilder, ITouch touch, Camera camera,
             PuzzleSession session, ICubeFinishFactory cubeFinishFactory,
             BoosterUseCase boosterUseCase = null,
-            GameStateMachine machine = null)
+            GameStateMachine machine = null,
+            ICommandPublisher publisher = null)
         {
             _mapBuilder = mapBuilder;
             _touch = touch;
@@ -69,6 +71,7 @@ namespace LoopMaster.Development.Scripts.Game.Map
             _cubeFinishFactory = cubeFinishFactory;
             _boosterUseCase = boosterUseCase;
             _machine = machine;
+            _publisher = publisher;
             _session.RoadOccupied.Subscribe(value => RoadOccupied.Value = value).AddTo(ref _bag);
             _session.SliceCommitted += HandleSliceCommitted;
             _session.IsLosing.Where(losing => losing)
@@ -167,9 +170,9 @@ namespace LoopMaster.Development.Scripts.Game.Map
             // Chi tiết 3: Dừng toàn bộ Slice trên đường ray
 
 
-            // Bật tấm chắn mờ 3D (fade mượt) và TopCamera (Overlay Highlight)
-            _mapBuilder.FadeDimmer(true);
+            // Bật TopCamera (Overlay Highlight); màn tối do ShuffleMask trên UI đảm nhiệm.
             _mapBuilder.SetTopCameraActive(true);
+            _publisher?.Publish(new SwapSelectionCommand { Active = true });
 
             // Đưa các Box hợp lệ và toàn bộ Cube bên trong sang Layer 6 (TopCamera)
             SetSwapHighlightLayers(true);
@@ -185,9 +188,9 @@ namespace LoopMaster.Development.Scripts.Game.Map
             _isSelectingSwap = false;
             _onSwapBoxSelected = null;
 
-            // Tắt tấm chắn mờ 3D và TopCamera
-            _mapBuilder.FadeDimmer(false);
+            // Tắt TopCamera; tắt ShuffleMask qua SwapSelectionCommand, UI tự đồng bộ.
             _mapBuilder.SetTopCameraActive(false);
+            _publisher?.Publish(new SwapSelectionCommand { Active = false });
 
             SetSwapHighlightLayers(false);
 

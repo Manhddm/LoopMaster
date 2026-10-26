@@ -27,9 +27,9 @@ namespace LoopMaster.Development.Scripts.Game.Session
     {
         #region Hằng số và trường dữ liệu
 
-        public const float PathSpeed = 3f;
-        public const float ReceiveDuration = 0.35f;
-        public const float EmissionDuration = 0.2f;
+        public const float PathSpeed = 3.5f;
+        public const float ReceiveDuration = 0.25f;
+        public const float EmissionDuration = 0.15f;
         public const float SliceSpacing = PathTrafficSystem.SliceSpacing;
         /// <summary>
         /// Thời gian chậm dần rồi dừng hẳn khi đã nhận diện thua, trước khi chốt state Failed.

@@ -73,7 +73,9 @@ namespace LoopMaster.Development.Scripts.Game
                 if (_sharedUiCamera != null)
                 {
                     var stack = _camera.GetUniversalAdditionalCameraData().cameraStack;
-                    if (!stack.Contains(_sharedUiCamera)) stack.Add(_sharedUiCamera);
+                    // UICamera (HUD + ShuffleMask) phải vẽ TRƯỚC TopCamera: TopCamera đứng cuối
+                    // stack để các khay Highlight (layer 6) nổi lên trên màn tối của ShuffleMask.
+                    if (!stack.Contains(_sharedUiCamera)) stack.Insert(0, _sharedUiCamera);
                 }
             }
         }

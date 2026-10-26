@@ -61,7 +61,17 @@ namespace Core.Presentation.Gameplay.Booster
             RefreshInteractable();
         }
         private void RefreshInteractable() => unlockedButton.interactable =
-            _state.IsUnlocked.Value && !_state.IsBusy.Value && _state.Amount.Value > 0;
+            !_locked && _state.IsUnlocked.Value && !_state.IsBusy.Value && _state.Amount.Value > 0;
+
+        /// <summary>
+        /// Khóa booster trong lúc ShuffleMask bật (đang chọn khay Swap/Shuffle), tự khôi phục khi lên trời.
+        /// </summary>
+        public void SetLocked(bool locked)
+        {
+            _locked = locked;
+            RefreshInteractable();
+        }
+        private bool _locked;
         private void OnBoosterUnlocked(bool isUnlocked)
         {
             if (unlockedPanel != null) unlockedPanel.gameObject.SetActive(isUnlocked);
