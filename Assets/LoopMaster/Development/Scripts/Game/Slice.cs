@@ -15,11 +15,27 @@ namespace LoopMaster.Development.Scripts.Game
         public const int PerCube = 10;
         // Số điểm đáp ở miệng khay: 3 điểm, phân phối theo quy tắc 3 - 3 - 4 từ xa nhất ra gần nhất.
         public const int LandingSpots = 3;
-        public const float EmissionJumpHeight = 1f;
-        public const float ReceiveJumpHeight = 2f;
+        public const float DefaultJumpPower = 2.2f;
+        public const float EmissionJumpHeight = DefaultJumpPower;
+        public const float ReceiveJumpHeight = DefaultJumpPower;
+        public static readonly Vector3 DefaultTransferBeltScale = new Vector3(0.68f, 0.60f, 1.20f);
+        public static readonly Vector3 DefaultBoxScale = Vector3.one;
 
+        [Header("Hiển Thị & Vị Trí")]
         [SerializeField] private MeshRenderer meshRenderer;
         [SerializeField] private float offsetY = 0.4f;
+
+        [Header("Timing Config")]
+        [Tooltip("Độ cao cung nhảy DOJump (2.2)")]
+        [SerializeField] private float jumpPower = DefaultJumpPower;
+
+        [Header("Scale Config (Squash & Stretch)")]
+        [Tooltip("Scale của Slice khi nằm trên băng chuyền (0.68, 0.6, 1.2)")]
+        [SerializeField] private Vector3 transferBeltScale = new Vector3(0.68f, 0.60f, 1.20f);
+
+        [Tooltip("Scale chuẩn của Slice khi nằm trong Box")]
+        [SerializeField] private Vector3 boxScale = Vector3.one;
+
         private Transform _cachedTransform;
         public Transform CachedTransform
         {
@@ -39,19 +55,10 @@ namespace LoopMaster.Development.Scripts.Game
         public int SlotIndex { get; internal set; }
         public SliceLocation Location { get; internal set; }
         internal long GatePassOrder;
-        // Thứ tự đợt phát của khay nguồn khi lát này được nhả ra; dùng để biết lát còn thuộc đợt đang nhả hay không.
         internal long BatchOrder;
-        // Thứ tự nhả trong đợt (0 = lát đầu tiên, xuất phát trước).
         internal int BatchIndex;
-        // Quãng đường còn phải chờ sau khi cả đợt nhả xong, để các lát tách nhau đúng SliceSpacing khi xuất phát.
         internal float ReleaseWait;
 
-        /// <summary>
-        /// Phân phối điểm đáp ở miệng khay theo tỉ lệ 3 - 3 - 4 từ xa nhất ra gần nhất:
-        /// - 3 lát đầu (0, 1, 2): spot 0 (xa nhất, offset = 2 * SliceSpacing)
-        /// - 3 lát giữa (3, 4, 5): spot 1 (ở giữa, offset = 1 * SliceSpacing)
-        /// - 4 lát cuối (6, 7, 8, 9): spot 2 (gần nhất, offset = 0 * SliceSpacing)
-        /// </summary>
         public static int LandingSpotIndex(int batchIndex)
         {
             int sub = batchIndex % PerCube;
@@ -63,17 +70,9 @@ namespace LoopMaster.Development.Scripts.Game
         public static float LandingSpotOffset(int spotIndex) =>
             (LandingSpots - 1 - spotIndex) * PathTrafficSystem.SliceSpacing;
 
-        /// <summary>Độ lệch dọc ray (so với miệng khay) của điểm đáp ứng với thứ tự lát trong đợt.</summary>
         internal static float LandingOffset(int batchIndex) =>
             LandingSpotOffset(LandingSpotIndex(batchIndex));
 
-        /// <summary>
-        /// Quãng đường chờ sau khi khay kết thúc nhả đợt, để cả đoàn lát tách đều đúng khoảng cách SliceSpacing khi xuất phát:
-        /// - spot 0: wait = (batchIndex - 0) * SliceSpacing
-        /// - spot 1: wait = (batchIndex - 1) * SliceSpacing
-        /// - spot 2: wait = (batchIndex - 2) * SliceSpacing
-        /// Tổng quát: (batchIndex - spotIndex) * SliceSpacing
-        /// </summary>
         public static float CalculateReleaseWait(int batchIndex) =>
             (batchIndex - LandingSpotIndex(batchIndex)) * PathTrafficSystem.SliceSpacing;
 
@@ -84,24 +83,19 @@ namespace LoopMaster.Development.Scripts.Game
             Source.IsEmitting && Source.EmissionOrder == BatchOrder;
 
         private bool _returned;
-        private Vector3 _initialScale = Vector3.one;
-        private bool _initialScaleCaptured;
 
         private void Awake()
         {
             CachedTransform = transform;
-            CaptureInitialScale();
+            EnsureScaleConfigInitialized();
+            CachedTransform.localScale = transferBeltScale;
         }
 
-        /// <summary>
-        /// Ghi lại scale chuẩn của lát khi nằm trên ray (lấy từ prefab). Chỉ ghi một lần để các thay đổi
-        /// scale tạm thời (nhảy ra ray, nhảy vào khay, tween undo) không làm hỏng giá trị chuẩn.
-        /// </summary>
-        private void CaptureInitialScale()
+        private void EnsureScaleConfigInitialized()
         {
-            if (_initialScaleCaptured) return;
-            _initialScale = CachedTransform.localScale;
-            _initialScaleCaptured = true;
+            if (jumpPower <= 0f) jumpPower = DefaultJumpPower;
+            if (transferBeltScale.sqrMagnitude < 0.0001f) transferBeltScale = DefaultTransferBeltScale;
+            if (boxScale.sqrMagnitude < 0.0001f) boxScale = DefaultBoxScale;
         }
 
         public void OnRent() => _returned = false;
@@ -109,23 +103,21 @@ namespace LoopMaster.Development.Scripts.Game
         {
             ResetMotion();
             ResetState();
-            CachedTransform.localScale = _initialScale;
+            EnsureScaleConfigInitialized();
+            CachedTransform.localScale = transferBeltScale;
             _returned = true;
         }
 
         internal void BeginEmission(int type, Box source, int slotIndex)
         {
             ResetMotion();
-            // Bật object trước khi đổi scale: nếu Awake chưa chạy (prefab đang inactive) thì Awake sẽ chụp
-            // đúng scale của prefab làm _initialScale, thay vì chụp nhầm scale tạm của khay.
             gameObject.SetActive(true);
-            CaptureInitialScale();
-            CachedTransform.localScale = Vector3.one;
+            EnsureScaleConfigInitialized();
+            CachedTransform.localScale = boxScale;
             Type = type;
             Source = source;
             Target = null;
             Path = source.Path;
-            // Đợt được chia ra 3 điểm đáp theo thứ tự 3 - 3 - 4 từ xa nhất ra gần nhất.
             BatchIndex = source.EmittedInBatch++;
             Distance = Path.Wrap(source.PortDistance + LandingOffset(BatchIndex));
             ReleaseWait = CalculateReleaseWait(BatchIndex);
@@ -139,7 +131,8 @@ namespace LoopMaster.Development.Scripts.Game
         internal void BeginReceive(Box target)
         {
             ResetMotion();
-            CachedTransform.localScale = _initialScale;
+            EnsureScaleConfigInitialized();
+            CachedTransform.localScale = transferBeltScale;
             Target = target;
             SlotIndex = target.ReserveSlice(ColorId);
             Distance = target.PortDistance;
@@ -150,9 +143,8 @@ namespace LoopMaster.Development.Scripts.Game
         internal void Deactivate()
         {
             ResetState();
-            // Trả scale về chuẩn của ray để lát không mang scale dở dang (tween undo bị hủy, pha nhảy dở)
-            // sang lần tái sử dụng sau.
-            if (_initialScaleCaptured) CachedTransform.localScale = _initialScale;
+            EnsureScaleConfigInitialized();
+            CachedTransform.localScale = transferBeltScale;
             gameObject.SetActive(false);
         }
 
@@ -176,11 +168,10 @@ namespace LoopMaster.Development.Scripts.Game
         }
 
         /// <summary>
-        /// Quỹ đạo chuyển động Parabol 3D (DOParabolaJumpTo):
+        /// Quỹ đạo chuyển động Parabol 3D chuẩn DOJump:
         /// - X và Z nội suy đều (Linear) giữa start và target.
-        /// - Đỉnh parabol: apexY = max(start.y, target.y) + jumpHeight.
-        /// - Nửa thời gian đầu (progress 0 -> 0.5): phóng vút lên đỉnh theo OutQuad.
-        /// - Nửa thời gian sau (progress 0.5 -> 1.0): rơi xuống đích theo InQuad.
+        /// - Y tính theo cung nảy Parabol vật lý: y = Lerp(start.y, target.y, t) + 4 * jumpHeight * t * (1 - t).
+        /// Đảm bảo đường cong mượt tuyệt đối, không gãy góc tại đỉnh, khớp 100% với hàm DOJump của DG.Tweening.
         /// </summary>
         public static Vector3 EvaluateParabola(Vector3 start, Vector3 target, float jumpHeight, float progress)
         {
@@ -188,38 +179,20 @@ namespace LoopMaster.Development.Scripts.Game
             float x = Mathf.Lerp(start.x, target.x, progress);
             float z = Mathf.Lerp(start.z, target.z, progress);
 
-            float apexY = Mathf.Max(start.y, target.y) + jumpHeight;
-            float y;
-            if (progress <= 0.5f)
-            {
-                float u = progress * 2f;
-                float easeOut = u * (2f - u);
-                y = Mathf.Lerp(start.y, apexY, easeOut);
-            }
-            else
-            {
-                float v = (progress - 0.5f) * 2f;
-                float easeIn = v * v;
-                y = Mathf.Lerp(apexY, target.y, easeIn);
-            }
+            float parabolaY = 4f * jumpHeight * progress * (1f - progress);
+            float y = Mathf.Lerp(start.y, target.y, progress) + parabolaY;
 
             return new Vector3(x, y, z);
         }
 
-        /// <summary>
-        /// Khởi tạo trạng thái đưa lát nhảy từ khay nguồn ra đường ray.
-        /// </summary>
         internal void JumpToRoad(int type, Box source, int slotIndex) => BeginEmission(type, source, slotIndex);
-
-        /// <summary>
-        /// Khởi tạo trạng thái đưa lát nhảy từ đường ray vào khay đích.
-        /// </summary>
         internal void JumpToBox(Box target) => BeginReceive(target);
 
         /// <summary>
-        /// Xử lý cập nhật vị trí, góc quay và scale khi đưa lát nhảy từ khay nguồn ra đường ray:
-        /// - Quỹ đạo Parabol bay vút từ khay ra ray.
-        /// - Scale thu nhỏ dần từ kích thước trong khay (Vector3.one = 1.0) xuống kích thước ray (_initialScale = 0.7).
+        /// Thực hiện đưa Slice từ Box ra băng chuyền (Jump to Transfer / JumpToRoad):
+        /// - Quỹ đạo Parabol chuẩn DOJump (jumpPower = 2.2f, sliceJumpTime = 0.4s).
+        /// - Xoay theo hướng ray bằng Ease.InQuad (tăng tốc xoay khi cắm xuống ray).
+        /// - Biến dạng Squash & Stretch: dẹt ngang và thuôn dài theo ray với Ease.OutQuad (mặc định DOScale của DG.Tweening).
         /// </summary>
         public void JumpToRoad(MapBuilder layout)
         {
@@ -234,30 +207,35 @@ namespace LoopMaster.Development.Scripts.Game
 
         private void ApplyRoadPose(MapBuilder layout, float progress)
         {
+            EnsureScaleConfigInitialized();
             Path.GetPose(Distance, out Vector3 position, out Vector3 tangent);
             Vector3 roadLocalPosition = position + Vector3.up * offsetY;
             tangent.y = 0;
             Quaternion roadLocalRotation = tangent.sqrMagnitude > .00001f
                 ? Quaternion.LookRotation(tangent, Vector3.up) : Quaternion.identity;
 
+            // 1. Quỹ đạo nảy Parabol chuẩn DOJump
             Vector3 start = layout.GeneratedRoot.InverseTransformPoint(layout.GetSliceWorldPosition(Source, SlotIndex));
-            Vector3 localPosition = EvaluateParabola(start, roadLocalPosition, EmissionJumpHeight, progress);
+            Vector3 localPosition = EvaluateParabola(start, roadLocalPosition, jumpPower, progress);
 
+            // 2. Xoay theo tiếp tuyến ray với Ease.InQuad (gia tốc xoay khi cắm xuống mặt ray)
             Quaternion startRotation = Quaternion.Inverse(layout.GeneratedRoot.rotation) * Source.transform.rotation;
-            Quaternion localRotation = Quaternion.Slerp(startRotation, roadLocalRotation, progress);
+            float rotationEase = progress * progress;
+            Quaternion localRotation = Quaternion.Slerp(startRotation, roadLocalRotation, rotationEase);
 
             CachedTransform.SetLocalPositionAndRotation(localPosition, localRotation);
-            // Kết thúc pha nhảy (progress = 1) phải chạm đúng scale chuẩn của ray, không để lại sai số
-            // do deltaTime của frame cuối.
+            // 3. Biến dạng Squash & Stretch: dẹt ngang, thuôn dài theo ray (Ease.OutQuad theo mặc định DOScale của DG.Tweening)
+            float scaleEase = progress * (2f - progress);
             CachedTransform.localScale = progress >= 1f
-                ? _initialScale
-                : Vector3.Lerp(Vector3.one, _initialScale, Mathf.SmoothStep(0f, 1f, progress));
+                ? transferBeltScale
+                : Vector3.Lerp(boxScale, transferBeltScale, scaleEase);
         }
 
         /// <summary>
-        /// Xử lý cập nhật vị trí, góc quay và scale khi đưa lát nhảy từ đường ray vào khay đích:
-        /// - Quỹ đạo Parabol bay vút từ ray vào khay.
-        /// - Scale phóng to dần từ kích thước ray (_initialScale = 0.7) lên kích thước đầy đặn của Cube trong khay (Vector3.one = 1.0).
+        /// Thực hiện đưa Slice từ băng chuyền vào Box (Jump to Box):
+        /// - Quỹ đạo Parabol nảy vào hộp chuẩn DOJump (jumpPower = 2.2f, sliceJumpTime = 0.4s).
+        /// - Xoay theo góc hộp bằng Ease.OutQuad (hãm tốc khi chuẩn bị chạm miệng hộp).
+        /// - Khôi phục kích thước ban đầu với Ease.OutQuad (transferBeltScale -> boxScale = 1, 1, 1).
         /// </summary>
         public void JumpToBox(MapBuilder layout)
         {
@@ -272,27 +250,36 @@ namespace LoopMaster.Development.Scripts.Game
 
         private void ApplyBoxPose(MapBuilder layout, float progress)
         {
+            EnsureScaleConfigInitialized();
             Path.GetPose(Distance, out Vector3 position, out Vector3 tangent);
             Vector3 roadLocalPosition = position + Vector3.up * offsetY;
             tangent.y = 0;
             Quaternion roadLocalRotation = tangent.sqrMagnitude > .00001f
                 ? Quaternion.LookRotation(tangent, Vector3.up) : Quaternion.identity;
 
+            // 1. Quỹ đạo nảy vào hộp chuẩn DOJump
             Vector3 target = layout.GeneratedRoot.InverseTransformPoint(layout.GetSliceWorldPosition(Target, SlotIndex));
-            Vector3 localPosition = EvaluateParabola(roadLocalPosition, target, ReceiveJumpHeight, progress);
+            Vector3 localPosition = EvaluateParabola(roadLocalPosition, target, jumpPower, progress);
 
+            // 2. Xoay theo góc hộp bằng Ease.OutQuad (hãm tốc khi chuẩn bị chạm miệng hộp)
             Quaternion targetRotation = Quaternion.Inverse(layout.GeneratedRoot.rotation) * Target.transform.rotation;
-            Quaternion localRotation = Quaternion.Slerp(roadLocalRotation, targetRotation, progress);
+            float rotationEase = progress * (2f - progress);
+            Quaternion localRotation = Quaternion.Slerp(roadLocalRotation, targetRotation, rotationEase);
 
             CachedTransform.SetLocalPositionAndRotation(localPosition, localRotation);
-            // Kết thúc pha nhảy (progress = 1) phải chạm đúng scale đầy đủ trong khay.
+            // 3. Khôi phục kích thước ban đầu trong hộp (0.68, 0.60, 1.20 -> 1, 1, 1).
+            float scaleEase = progress * (2f - progress);
             CachedTransform.localScale = progress >= 1f
-                ? Vector3.one
-                : Vector3.Lerp(_initialScale, Vector3.one, Mathf.SmoothStep(0f, 1f, progress));
+                ? boxScale
+                : Vector3.Lerp(transferBeltScale, boxScale, scaleEase);
         }
 
-        /// <summary>Ép ngay scale về đúng kích thước chuẩn của ray (kết thúc pha nhảy ra ray).</summary>
-        internal void SnapToRoadScale() => CachedTransform.localScale = _initialScale;
+        /// <summary>Ép ngay scale về đúng kích thước chuẩn của băng chuyền (kết thúc pha nhảy ra ray).</summary>
+        internal void SnapToRoadScale()
+        {
+            EnsureScaleConfigInitialized();
+            CachedTransform.localScale = transferBeltScale;
+        }
 
         internal void UpdatePose(MapBuilder layout)
         {
@@ -310,8 +297,6 @@ namespace LoopMaster.Development.Scripts.Game
                 return;
             }
 
-            // Lát đã đáp xuống ray: giữ nguyên scale (đã được SnapToRoadScale chốt lúc chuyển sang OnPath).
-            // Không ghi localScale ở đây vì undo đang chạy tween fade-out scale trên chính các lát này.
             Path.GetPose(Distance, out Vector3 position, out Vector3 tangent);
             Vector3 localPosition = position + Vector3.up * offsetY;
             tangent.y = 0;

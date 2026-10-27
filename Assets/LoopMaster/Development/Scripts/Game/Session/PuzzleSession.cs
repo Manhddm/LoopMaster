@@ -28,8 +28,16 @@ namespace LoopMaster.Development.Scripts.Game.Session
         #region Hằng số và trường dữ liệu
 
         public const float PathSpeed = 3.5f;
-        public const float ReceiveDuration = 0.25f;
-        public const float EmissionDuration = 0.15f;
+        /// <summary>Thời gian bay cố định của Slice (0.4s) cho cả nhảy ra băng chuyền và nhảy vào hộp.</summary>
+        public const float SliceJumpTime = 0.4f;
+        public const float ReceiveDuration = SliceJumpTime;
+        public const float EmissionDuration = SliceJumpTime/2.0f;
+        /// <summary>Khoảng cách thời gian giữa 2 lát khi nhả ở tốc độ thường (50ms).</summary>
+        public const float NormalSliceInterval = 0.025f;
+        /// <summary>Khoảng cách thời gian giữa 2 lát khi ở chế độ Speed-Up (32ms).</summary>
+        public const float SpeedUpSliceInterval = 0.032f;
+        /// <summary>Độ trễ chờ ổn định sau khi lát cuối cùng ra khỏi hộp (300ms).</summary>
+        public const float PostReleaseDelay = 0.15f;
         public const float SliceSpacing = PathTrafficSystem.SliceSpacing;
         /// <summary>
         /// Thời gian chậm dần rồi dừng hẳn khi đã nhận diện thua, trước khi chốt state Failed.
@@ -78,6 +86,18 @@ namespace LoopMaster.Development.Scripts.Game.Session
         /// <see cref="PuzzleState.Playing"/> cho tới khi dừng hẳn. Mọi thao tác đều bị chặn trong pha này.
         /// </summary>
         public ReadOnlyReactiveProperty<bool> IsLosing => _isLosing;
+
+        /// <summary>
+        /// Bắn ra khi một lát bắt đầu nhảy từ khay ra băng chuyền (JumpToTransfer).
+        /// Dùng cho âm thanh pop-out và rung phản hồi ở lớp trình bày.
+        /// </summary>
+        public event Action SliceEmitted;
+
+        /// <summary>
+        /// Bắn ra khi một lát bắt đầu nhảy từ băng chuyền vào khay nhận (JumpToBox),
+        /// kèm chỉ số combo (0, 1, 2...) để tăng pitch âm thanh pop-in và kích hoạt rung.
+        /// </summary>
+        public event Action<int> SliceReceiving;
 
         /// <summary>
         /// Bắn ra khi một lát được chốt xong vào khay nhận (một lần/lát, không phải mỗi frame).
@@ -317,6 +337,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
             source.EmissionOrder = ++_emissionOrder;
             source.EmittedInBatch = 0;
             source.EmissionCooldown = 0;
+            source.PostReleaseCooldown = 0;
             _road.Reserve(path, amount);
             _conveyor.SelectEmittingBoxForEachPath(_road, _boxes);
             return MoveResult.Accepted;
@@ -359,12 +380,12 @@ namespace LoopMaster.Development.Scripts.Game.Session
             _conveyor.CommitFinishedReceivingSlices(deltaTime, ReceiveDuration, _cubeFactory, _layout, _undo, box =>
             {
                 _rules.CompleteBoxesThatAreReady(box, _boxes, _publisher);
-                SliceCommitted?.Invoke();
+                SliceCommitted?.Invoke(); 
             });
             _traffic.CalculateAllowedSliceTravel(_conveyor.Slices, _road, deltaTime * PathSpeed);
-            _conveyor.MoveSlicesAlongPathOrBeginReceiving(_traffic, _road, _boxes);
+            _conveyor.MoveSlicesAlongPathOrBeginReceiving(_traffic, _road, _boxes, comboCount => SliceReceiving?.Invoke(comboCount));
             _conveyor.FinishSlicesEnteringPath(deltaTime, EmissionDuration, _road);
-            _conveyor.StartNextSliceEmissionOnEachPath(deltaTime, PathSpeed, EmissionDuration, _road, _traffic, _sliceFactory, _undo);
+            _conveyor.StartNextSliceEmissionOnEachPath(deltaTime, PathSpeed, EmissionDuration, _road, _traffic, _sliceFactory, _undo, () => SliceEmitted?.Invoke());
             EvaluateWinOrLoss();
         }
 

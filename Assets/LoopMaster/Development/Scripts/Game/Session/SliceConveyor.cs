@@ -73,7 +73,8 @@ namespace LoopMaster.Development.Scripts.Game.Session
         public void MoveSlicesAlongPathOrBeginReceiving(
             PathTrafficSystem traffic,
             RoadLedger road,
-            IReadOnlyList<Box> boxes)
+            IReadOnlyList<Box> boxes,
+            Action<int> onSliceReceiving = null)
         {
             // Lát gặp khay nhận cùng màu thì rời ray; nếu không, tiến theo khoảng đã tính.
             for (int i = 0; i < _slices.Length; i++)
@@ -87,6 +88,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
                 {
                     road.ReleaseOccupied(slice.Path);
                     slice.BeginReceive(receiver);
+                    onSliceReceiving?.Invoke(Math.Max(0, receiver.ReceiveComboCount - 1));
                 }
                 else
                 {
@@ -193,7 +195,9 @@ namespace LoopMaster.Development.Scripts.Game.Session
             RoadLedger road,
             PathTrafficSystem traffic,
             ISliceFactory sliceFactory,
-            PuzzleUndoService undo)
+            PuzzleUndoService undo,
+            Action onSliceEmitted = null,
+            bool isSpeedUp = false)
         {
             // Chỉ phát lát tiếp theo khi hết cooldown và còn khoảng trống ở miệng ray.
             for (int p = 0; p < road.LaneCount; p++)
@@ -202,9 +206,10 @@ namespace LoopMaster.Development.Scripts.Game.Session
                 if (lane.EmittingBox == null) continue;
                 var source = lane.EmittingBox;
                 source.EmissionCooldown = Math.Max(0, source.EmissionCooldown - deltaTime);
+                source.PostReleaseCooldown = Math.Max(0, source.PostReleaseCooldown - deltaTime);
                 if (source.PendingEmission == 0 || source.EmissionCooldown > PathTrafficSystem.DistanceTolerance ||
                     !HasSpaceToEmitNextSlice(source, pathSpeed, emissionDuration, road, traffic)) continue;
-                StartEmittingNextSlice(source, pathSpeed, sliceFactory, undo);
+                StartEmittingNextSlice(source, sliceFactory, undo, onSliceEmitted, isSpeedUp);
             }
         }
 
@@ -267,9 +272,10 @@ namespace LoopMaster.Development.Scripts.Game.Session
 
         private void StartEmittingNextSlice(
             Box source,
-            float pathSpeed,
             ISliceFactory sliceFactory,
-            PuzzleUndoService undo)
+            PuzzleUndoService undo,
+            Action onSliceEmitted,
+            bool isSpeedUp)
         {
             // Lấy một lát rảnh từ pool; khối nguồn chỉ rời khay khi đã phát hết 10 lát.
             int free = 0;
@@ -281,9 +287,15 @@ namespace LoopMaster.Development.Scripts.Game.Session
             sliceFactory.Configure(slice, cube.Type);
             slice.BeginEmission(cube.Type, source, slot);
             undo.TrackActiveSlice(slice, source);
-            source.EmissionCooldown = (PathTrafficSystem.SliceSpacing / pathSpeed) * 0.7f;
+            source.EmissionCooldown = isSpeedUp
+                ? PuzzleSession.SpeedUpSliceInterval
+                : PuzzleSession.NormalSliceInterval;
             var emptiedCube = source.PopSlice();
+            // Lát cuối cùng rời khỏi hộp: đặt độ trễ ổn định postReleaseDelay (300ms).
+            if (source.PendingEmission == 0)
+                source.PostReleaseCooldown = PuzzleSession.PostReleaseDelay;
             if (emptiedCube != null) emptiedCube.ReturnToPool();
+            onSliceEmitted?.Invoke();
         }
 
         public static Box FindNearestBoxThatCanReceiveColor(

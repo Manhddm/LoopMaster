@@ -268,6 +268,12 @@ namespace Core.Presentation.Gameplay
             if (_subscribable != null) UnmapRoutes();
         }
 
+        protected override UniTask Cleanup(Memory<object> args, GameplayScreenState state, GameplayScreen view)
+        {
+            UnmapRoutes();
+            return UniTask.CompletedTask;
+        }
+
         public override void Dispose()
         {
             if (IsDisposed) return;

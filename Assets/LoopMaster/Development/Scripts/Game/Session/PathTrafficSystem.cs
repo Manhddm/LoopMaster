@@ -13,7 +13,7 @@ namespace LoopMaster.Development.Scripts.Game.Session
     /// </summary>
     public sealed class PathTrafficSystem
     {
-        public const float SliceSpacing = 0.1f;
+        public const float SliceSpacing = 0.12f;
         public const float DistanceTolerance = 0.00001f;
         public const float SameColorCatchUpMultiplier = 1.5f;
 

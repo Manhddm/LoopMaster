@@ -99,7 +99,8 @@ You usually cannot click the Editor yourself. If Unity MCP doesn't respond, ask 
 - `Awake` = own references, `Start` = depends on others, `OnEnable/OnDisable` = subscribe/unsubscribe.
 - **Async: UniTask only.** Never `IEnumerator`/`StartCoroutine`. `async UniTaskVoid` for fire-and-forget, `async UniTask` when awaited, always pass a `CancellationToken` (`this.GetCancellationTokenOnDestroy()` on MonoBehaviours).
 - Tweens: LitMotion. Don't add DOTween usage in gameplay code.
-- Null-check critical references; `Debug.LogWarning` for unusual cases, `Debug.LogError` for real errors; remove stray `Debug.Log` before committing.
+- **Fail-Fast (Tuyệt đối không giấu bug bằng null-check):** Không bọc các UI event binding / subscriber bắt buộc trong `if (btn != null) ...` để nuốt lỗi cấu hình Inspector. Hãy để ném `NullReferenceException` hoặc `Debug.Assert` ngay khi thiếu reference để phát hiện bug sớm. Chỉ dùng `if (x != null)` cho các thành phần thực sự **Optional** (kèm comment giải thích lý do).
+- Null-check critical runtime references; `Debug.LogWarning` for unusual cases, `Debug.LogError` for real errors; remove stray `Debug.Log` before committing.
 - Use `!= null` on Unity objects, never `?.` / `??` (fake null).
 
 ### Unity pitfalls (always true)

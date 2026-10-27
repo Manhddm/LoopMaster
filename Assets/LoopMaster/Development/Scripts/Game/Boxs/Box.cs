@@ -24,6 +24,10 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
         // Số lát đã nhả ra trong đợt gửi hiện tại; dùng để xếp vị trí đáp lần lượt trên ray.
         internal int EmittedInBatch;
         internal float EmissionCooldown;
+        // Độ trễ chờ sau khi lát cuối cùng ra khỏi hộp (postReleaseDelay = 0.3s).
+        internal float PostReleaseCooldown;
+        // Số lát đã bắt đầu nhảy vào khay trong chuỗi nhận liên tiếp hiện tại (dùng tính pitch combo).
+        internal int ReceiveComboCount;
         public PathRuntime Path { get; private set; }
         public float PortDistance { get; private set; }
         public int LockColor { get => lockColorId; internal set => lockColorId = value; }
@@ -35,7 +39,7 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
         public bool IsCompleted { get; private set; }
         public int CompletedColor { get; private set; }
         public bool IsLocked => LockColor != 0 || NumLock > 0;
-        public bool IsEmitting => PendingEmission > 0 || EmittingSlices > 0;
+        public bool IsEmitting => PendingEmission > 0 || EmittingSlices > 0 || PostReleaseCooldown > 0f;
         public int AvailableSlices => Capacity * Slice.PerCube - StoredSlices - ReservedSlices;
         public Cube TopCube => Count > 0 ? Cubes[Count - 1] : null;
         public BoxState State => IsCompleted ? BoxState.Completed : IsEmitting ? BoxState.OnPopup :
@@ -105,6 +109,7 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
             int slot = StoredSlices + ReservedSlices;
             ReservedSlices++;
             ReservedColor = color;
+            ReceiveComboCount++;
             return slot;
         }
 
@@ -201,7 +206,11 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
             TopCube.SetSliceCount(TopCube.SliceCount + 1);
             StoredSlices++;
             ReservedSlices--;
-            if (ReservedSlices == 0) ReservedColor = 0;
+            if (ReservedSlices == 0)
+            {
+                ReservedColor = 0;
+                ReceiveComboCount = 0;
+            }
         }
 
         /// <summary>
@@ -211,6 +220,7 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
         {
             int cancelled = PendingEmission;
             PendingEmission = 0;
+            PostReleaseCooldown = 0;
             return cancelled;
         }
 
@@ -221,6 +231,8 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
         {
             if (EmittingSlices > 0)
                 EmittingSlices--;
+            if (EmittingSlices == 0)
+                PostReleaseCooldown = 0;
         }
 
         /// <summary>
@@ -232,7 +244,10 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
             {
                 ReservedSlices--;
                 if (ReservedSlices == 0)
+                {
                     ReservedColor = 0;
+                    ReceiveComboCount = 0;
+                }
             }
         }
 
@@ -257,7 +272,10 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
                 }
             }
             if (ReservedSlices == 0)
+            {
                 ReservedColor = 0;
+                ReceiveComboCount = 0;
+            }
         }
 
         /// <summary>
@@ -330,10 +348,13 @@ namespace LoopMaster.Development.Scripts.Game.Boxs
 
         internal void ResetState()
         {
+            transform.localScale = Vector3.one;
             StoredSlices = ReservedSlices = ReservedColor = PendingEmission = EmittingSlices = CompletedColor = 0;
             EmissionOrder = 0;
             EmittedInBatch = 0;
             EmissionCooldown = 0;
+            PostReleaseCooldown = 0;
+            ReceiveComboCount = 0;
             Path = null;
             PortDistance = 0;
             LockColor = 0;

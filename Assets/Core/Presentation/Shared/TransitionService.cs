@@ -248,6 +248,7 @@ namespace Core.Presentation.Shared
             {
                 if (_currencyEndGamePresenter != null || (_activityContainer != null && _activityContainer.TryGet("CurrencyEndgameActivity", out _)))
                 {
+                    _currencyEndGamePresenter.Dispose();
                     _currencyEndGamePresenter = null;
                     await _activityContainer.HideAsync("CurrencyEndgameActivity", playAnimation);
                 }

@@ -50,11 +50,18 @@ namespace LoopMaster.Development.Scripts.Game.Map
 
         private const int DefaultLayer = 0;
         private const int HighlightLayer = 6; // Khớp với CullingMask = 64 của TopCamera trong Gameplay.unity
+        private const string VibrationPlayerPrefsKey = "Setting_Vibration";
         private bool _isSelectingSwap;
         private Action<Boxs.Box> _onSwapBoxSelected;
         private readonly ICommandPublisher _publisher;
         private int _matchSoundToggle;
         private int _blastSoundToggle;
+
+#if UNITY_ANDROID && !UNITY_EDITOR
+        private static AndroidJavaObject _cachedVibrator;
+        private static bool _vibratorInitialized;
+        private static bool _hasVibrator;
+#endif
 
         public bool IsSelectingSwap => _isSelectingSwap;
 
@@ -73,6 +80,8 @@ namespace LoopMaster.Development.Scripts.Game.Map
             _machine = machine;
             _publisher = publisher;
             _session.RoadOccupied.Subscribe(value => RoadOccupied.Value = value).AddTo(ref _bag);
+            _session.SliceEmitted += HandleSliceEmitted;
+            _session.SliceReceiving += HandleSliceReceiving;
             _session.SliceCommitted += HandleSliceCommitted;
             _session.IsLosing.Where(losing => losing)
                 .Subscribe(_ => PlaySfx(LoopMasterAudioSounds.fail))
@@ -309,7 +318,6 @@ namespace LoopMaster.Development.Scripts.Game.Map
             var result = _session.TrySend(box);
             if (result == MoveResult.Accepted)
             {
-                PlaySfx(LoopMasterAudioSounds.pop);
                 return result;
             }
             return Reject(box, result);
@@ -465,6 +473,27 @@ namespace LoopMaster.Development.Scripts.Game.Map
             }
         }
 
+        /// <summary>
+        /// Phản hồi tức thì khi từng lát nhảy từ Box ra băng chuyền (JumpToTransfer):
+        /// phát âm thanh pop-out ở basePitch = 1.0f và kích hoạt xung rung 20ms.
+        /// </summary>
+        private void HandleSliceEmitted()
+        {
+            PlaySfxWithPitch(LoopMasterAudioSounds.pop, 1.0f);
+            TriggerHapticPulse();
+        }
+
+        /// <summary>
+        /// Phản hồi tức thì khi từng lát nhảy từ băng chuyền vào Box (JumpToBox):
+        /// phát âm thanh pop-in với pitch tăng dần theo combo (1.0 -> 1.5) và kích hoạt xung rung 20ms.
+        /// </summary>
+        private void HandleSliceReceiving(int comboCount)
+        {
+            float comboPitch = Mathf.Clamp(1.0f + (comboCount * 0.05f), 1.0f, 1.5f);
+            PlaySfxWithPitch(LoopMasterAudioSounds.pop_in, comboPitch);
+            TriggerHapticPulse();
+        }
+
         private void HandleSliceCommitted()
         {
             PlaySfx((_matchSoundToggle++ & 1) == 0
@@ -480,9 +509,54 @@ namespace LoopMaster.Development.Scripts.Game.Map
             if (AudioManager.Instance != null) AudioManager.PlaySound(sound);
         }
 
+        private static void PlaySfxWithPitch(LoopMasterAudioSounds sound, float pitch)
+        {
+            if (AudioManager.Instance == null) return;
+            var helper = AudioManager.PlaySound(sound);
+            if (helper != null && helper.AudioSource != null)
+            {
+                helper.AudioSource.pitch = pitch;
+            }
+        }
+
+        /// <summary>
+        /// Kích hoạt xung rung micro 18ms trên Android (tôn trọng cài đặt Setting_Vibration).
+        /// Cache đối tượng vibrator để không cấp phát JNI lặp lại ở nhịp 50ms/lát.
+        /// </summary>
+        private static void TriggerHapticPulse()
+        {
+            if (PlayerPrefs.GetInt(VibrationPlayerPrefsKey, 1) == 0) return;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            try
+            {
+                if (!_vibratorInitialized)
+                {
+                    _vibratorInitialized = true;
+                    using var unityPlayer = new AndroidJavaClass("com.unity3d.player.UnityPlayer");
+                    using var currentActivity = unityPlayer.GetStatic<AndroidJavaObject>("currentActivity");
+                    if (currentActivity != null)
+                    {
+                        _cachedVibrator = currentActivity.Call<AndroidJavaObject>("getSystemService", "vibrator");
+                        _hasVibrator = _cachedVibrator != null && _cachedVibrator.Call<bool>("hasVibrator");
+                    }
+                }
+                if (_hasVibrator && _cachedVibrator != null)
+                {
+                    _cachedVibrator.Call("vibrate", 18L); // Xung rung micro 18ms theo chuẩn game gốc
+                }
+            }
+            catch
+            {
+                _hasVibrator = false;
+            }
+#endif
+        }
+
         public void Dispose()
         {
             if (_disposed) return;
+            _session.SliceEmitted -= HandleSliceEmitted;
+            _session.SliceReceiving -= HandleSliceReceiving;
             _session.SliceCommitted -= HandleSliceCommitted;
             _bag.Dispose();
             _disposed = true;

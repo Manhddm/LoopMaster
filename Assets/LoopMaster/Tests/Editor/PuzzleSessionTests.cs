@@ -491,6 +491,47 @@ namespace LoopMaster.Tests.Editor
             _session.ValidateInvariants();
         }
 
+        [Test]
+        public void SliceFeel_AppliesSquashStretchScaleAndComboEvents()
+        {
+            Assert.AreEqual(0.4f, PuzzleSession.SliceJumpTime, 0.0001f);
+            Assert.AreEqual(0.4f, PuzzleSession.EmissionDuration, 0.0001f);
+            Assert.AreEqual(0.4f, PuzzleSession.ReceiveDuration, 0.0001f);
+            Assert.AreEqual(0.05f, PuzzleSession.NormalSliceInterval, 0.0001f);
+            Assert.AreEqual(0.032f, PuzzleSession.SpeedUpSliceInterval, 0.0001f);
+            Assert.AreEqual(0.3f, PuzzleSession.PostReleaseDelay, 0.0001f);
+            Assert.AreEqual(2.2f, Slice.DefaultJumpPower, 0.0001f);
+
+            var path = new PathRuntime(CreateClosedSpline());
+            var paths = new[] { path };
+            var box0 = CreateBox(0, BoxType.Normal, new[] { 1 });
+            var box1 = CreateBox(1, BoxType.Normal, Array.Empty<int>());
+            var boxes = new[] { box0, box1 };
+            var routes = new[] { new BoxRoute(0, 0f), new BoxRoute(0, 10f) };
+            var level = CreateLevel(5,
+                (BoxType.Normal, new[] { 1 }, 0),
+                (BoxType.Normal, Array.Empty<int>(), 0)
+            );
+
+            int emittedCount = 0;
+            var receivingCombos = new List<int>();
+            _session.SliceEmitted += () => emittedCount++;
+            _session.SliceReceiving += combo => receivingCombos.Add(combo);
+
+            _session.Initialize(level, paths, routes, boxes);
+            Assert.AreEqual(MoveResult.Accepted, _session.TrySend(0));
+
+            StepSimulationUntil(() => _session.RoadOccupied.Value == 10);
+            Assert.AreEqual(10, emittedCount);
+            Assert.AreEqual(Slice.DefaultTransferBeltScale, _session.Slices[0].CachedTransform.localScale);
+
+            StepSimulationUntil(() => box1.StoredSlices == 10);
+            Assert.AreEqual(10, receivingCombos.Count);
+            for (int i = 0; i < 10; i++)
+                Assert.AreEqual(i, receivingCombos[i]);
+            _session.ValidateInvariants();
+        }
+
         private class FakeCubeFactory : ICubeFactory
         {
             private readonly List<GameObject> _tracked;
