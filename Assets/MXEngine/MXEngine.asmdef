@@ -1,0 +1,22 @@
+{
+    "name": "MXEngine",
+    "rootNamespace": "MXEngine",
+    "references": [
+        "UniTask",
+        "R3.Unity",
+        "Unity.Addressables",
+        "Unity.ResourceManager",
+        "ZBase.UnityScreenNavigator",
+        "ZBase.UnityScreenNavigator.Editor",
+        "ZBase.UnityScreenNavigator.Tests.PlayMode"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2b15ff60fcf110249b1f95c0fdfe5e8e, type: 3}
+  m_Name: UnityScreenNavigatorSettings
+  m_EditorClassIdentifier: 
+  _screenPushEnterAnimation: {fileID: 11400000, guid: 12de31b2b6553a84f95ec7fbf48abc0e, type: 2}
+  _screenPushExitAnimation: {fileID: 11400000, guid: 12de31b2b6553a84f95ec7fbf48abc0e, type: 2}
+  _screenPopEnterAnimation: {fileID: 11400000, guid: 12de31b2b6553a84f95ec7fbf48abc0e, type: 2}
+  _screenPopExitAnimation: {fileID: 11400000, guid: 12de31b2b6553a84f95ec7fbf48abc0e, type: 2}
+  _modalEnterAnimation: {fileID: 11400000, guid: eaaeb8e97d8abfc40938534a1cce090a, type: 2}
+  _modalExitAnimation: {fileID: 11400000, guid: 04b012730943b7046827cb86859b8254, type: 2}
+  _modalBackdropEnterAnimation: {fileID: 11400000, guid: 7e73651359a528945b7302d703cbd137, type: 2}
+  _modalBackdropExitAnimation: {fileID: 0}
+  _activityEnterAnimation: {fileID: 11400000, guid: 12de31b2b6553a84f95ec7fbf48abc0e, type: 2}
+  _activityExitAnimation: {fileID: 11400000, guid: 12de31b2b6553a84f95ec7fbf48abc0e, type: 2}
+  _sheetEnterAnimation: {fileID: 0}
+  _sheetExitAnimation: {fileID: 0}
+  _modalBackdropPrefab: {fileID: -5245573373654787547, guid: 83389513abd6a654e9063445383ed0f2, type: 3}
+  _assetLoader: {fileID: 11400000, guid: fe308680738beda4f8470dfa651ee5b3, type: 2}
+  _enablePooling: 0
+  _enableInteractionInTransition: 1
+  _disableModalBackdrop: 0
+  _modalBackdropResourcePath: GameModalBackdrop

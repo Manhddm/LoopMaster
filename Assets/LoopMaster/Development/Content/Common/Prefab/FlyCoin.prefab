@@ -1,0 +1,139 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1709254077376921
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 224730242686860875}
+  - component: {fileID: 222724804207875695}
+  - component: {fileID: 114618682377417806}
+  - component: {fileID: 225703437598541787}
+  - component: {fileID: 114884547391421755}
+  m_Layer: 5
+  m_Name: FlyCoin
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &224730242686860875
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1709254077376921}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 0.77962124, y: 0.77962124, z: 0.77962124}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: -0, z: -0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 181.13788, y: -11.098633}
+  m_SizeDelta: {x: 86, y: 86}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!222 &222724804207875695
+CanvasRenderer:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1709254077376921}
+  m_CullTransparentMesh: 1
+--- !u!114 &114618682377417806
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1709254077376921}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fe87c0e1cc204ed48ad3b37840f39efc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  m_Material: {fileID: 0}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_RaycastTarget: 0
+  m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
+  m_Maskable: 1
+  m_OnCullStateChanged:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Sprite: {fileID: 21300000, guid: 2c4062722f350e647a8058644f0d3f9a, type: 2}
+  m_Type: 0
+  m_PreserveAspect: 0
+  m_FillCenter: 1
+  m_FillMethod: 4
+  m_FillAmount: 1
+  m_FillClockwise: 1
+  m_FillOrigin: 0
+  m_UseSpriteMesh: 0
+  m_PixelsPerUnitMultiplier: 1
+--- !u!225 &225703437598541787
+CanvasGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1709254077376921}
+  m_Enabled: 1
+  m_Alpha: 1
+  m_Interactable: 0
+  m_BlocksRaycasts: 0
+  m_IgnoreParentGroups: 0
+--- !u!114 &114884547391421755
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1709254077376921}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 96a2b1306ce2bd319152e14c8f7feec1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  coinImage: {fileID: 114618682377417806}
+  canvasGroup: {fileID: 225703437598541787}
+  sprites:
+  - {fileID: 21300000, guid: 838a9a3a0f26bf848a58f21040a7ce72, type: 2}
+  - {fileID: 21300000, guid: 2c4062722f350e647a8058644f0d3f9a, type: 2}
+  - {fileID: 21300000, guid: 2df85af4fd902b549a35daebaec57a3e, type: 2}
+  - {fileID: 21300000, guid: 86b5e3463e42829459a466c376afe2c9, type: 2}
+  - {fileID: 21300000, guid: fcfb870998b2ace4a8145eb7da24acc7, type: 2}
+  - {fileID: 21300000, guid: 88c5003cf49f8c7439a1815a4dc9a878, type: 2}
+  - {fileID: 21300000, guid: 5555a5bc8b2786049ba8dc789aa4ae61, type: 2}
+  - {fileID: 21300000, guid: 8f9720e8999731b40b98e3bad0a30e37, type: 2}
+  - {fileID: 21300000, guid: 893acdf7abf974c498070519b7a25d0f, type: 2}
+  - {fileID: 21300000, guid: a37a865b521109f4482090015ac3e391, type: 2}
+  - {fileID: 21300000, guid: 4bcec7e2ed8ed6a4ebc56429ea9c21b6, type: 2}
+  - {fileID: 21300000, guid: 24bd74a5a78ca754eb6784ccfd2c9397, type: 2}
+  - {fileID: 21300000, guid: 32f559860e64d514da719e55019c8505, type: 2}
+  - {fileID: 21300000, guid: 99cd87dc26ac6f343a7991484894bbc3, type: 2}
+  - {fileID: 21300000, guid: 7e8b3f11e6b780041bd11cdf53ce3dfb, type: 2}
+  - {fileID: 21300000, guid: 403f3e54e7f6dc54e86c3228b004ed73, type: 2}
+  - {fileID: 21300000, guid: 7063f024a2705704ab34102a35ada67d, type: 2}
+  - {fileID: 21300000, guid: 8def17949a9ad8d4aa5574ce40d351f2, type: 2}
+  - {fileID: 21300000, guid: dba62ed8d27dc7d45af053265afa92ee, type: 2}
+  frameInterval: 0.03
+  scatterRadius: 77
+  scatterDuration: 0.22
+  scatterEase: 11
+  startScale: {x: 0.35, y: 0.35, z: 0.35}
+  scatterScale: {x: 1, y: 1, z: 1}
+  flyDuration: 0.7
+  flyEase: 25
+  endScale: {x: 0.65, y: 0.65, z: 0.65}
+  curveArc: 3
+  staggerDelay: 0.04
+  previewTargetTransform: {fileID: 0}
+  previewTargetOffset: {x: -350, y: 750, z: 0}
+  previewBurstCount: 10

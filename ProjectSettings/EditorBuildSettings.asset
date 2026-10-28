@@ -5,8 +5,24 @@ EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Scenes:
-  - enabled: 1
-    path: Assets/Scenes/SampleScene.unity
+  - enabled: 0
+    path: Assets/LoopMaster/Scenes/LoopMasterPrototype.unity
+    guid: 00d871dd899904249acbbef9937d21e8
+  - enabled: 0
+    path: Assets/LoopMaster/Scenes/Level1Demo.unity
+    guid: 50313294367fd9f418b7b63b80710149
+  - enabled: 0
+    path: Assets/LoopMaster/Scenes/Gameplay.unity
     guid: 99c9720ab356a0642a771bea13969a05
+  - enabled: 1
+    path: Assets/LoopMaster/Development/Scenes/Splash.unity
+    guid: 3d2dcf2a2ff25e8479dc939704b055eb
+  - enabled: 1
+    path: Assets/LoopMaster/Development/Scenes/LobbyScene.unity
+    guid: 61f6bb8b34a12a94aa525299b5d84593
+  - enabled: 1
+    path: Assets/LoopMaster/Development/Scenes/Gameplay.unity
+    guid: 91296b4637aa02b4e94486429363a0f8
   m_configObjects:
+    com.unity.addressableassets: {fileID: 11400000, guid: 627b17dce052b1846b7a35f6217c706c, type: 2}
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}

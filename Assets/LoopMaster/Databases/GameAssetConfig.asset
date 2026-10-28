@@ -1,0 +1,113 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9774855888a94f16b8169529b89ee70c, type: 3}
+  m_Name: GameAssetConfig
+  m_EditorClassIdentifier: 
+  colorMaterials:
+  - Id: 1
+    Material: {fileID: 2100000, guid: a4d832a07976cb64c8760c080ab0e36b, type: 2}
+    Sprite: {fileID: 21300000, guid: 4b787be313c90ad45a01eebee8c46d93, type: 2}
+  - Id: 2
+    Material: {fileID: 2100000, guid: b3b37fbe65aa77848958cef55cb34351, type: 2}
+    Sprite: {fileID: 21300000, guid: 7a7343a8e76dfd349923d81b217e66b8, type: 2}
+  - Id: 3
+    Material: {fileID: 2100000, guid: 240a77169aea83f4ca8ca3c54f2ce060, type: 2}
+    Sprite: {fileID: 21300000, guid: 9df1204019abb1549bcd9e4810064fb1, type: 2}
+  - Id: 4
+    Material: {fileID: 2100000, guid: 56ea5a104325839439b6e05733b80b2a, type: 2}
+    Sprite: {fileID: 21300000, guid: e1f5b5791365ba44190b1442a65071d1, type: 3}
+  - Id: 5
+    Material: {fileID: 2100000, guid: 22fa18a4983002746947aecb70263151, type: 2}
+    Sprite: {fileID: 21300000, guid: 29922a5be504b1d44b38477975ed3fe4, type: 2}
+  - Id: 6
+    Material: {fileID: 2100000, guid: 12da2ec308537334ba5efc2737c7282c, type: 2}
+    Sprite: {fileID: 21300000, guid: 16ca413458dcba048b17c1730f1f18f4, type: 2}
+  - Id: 7
+    Material: {fileID: 2100000, guid: fb06320c2a30b854b8f539d33dab1a9c, type: 2}
+    Sprite: {fileID: 21300000, guid: 885ba656bb80b19448eaeb9cd75cb17d, type: 3}
+  - Id: 8
+    Material: {fileID: 2100000, guid: ec0aef1ef53281d4dab4cec45ebe8854, type: 2}
+    Sprite: {fileID: 21300000, guid: 2ac8601b442817b4fb7432e9e23bf13b, type: 2}
+  - Id: 9
+    Material: {fileID: 2100000, guid: 66483a2def389234abdf8eb3ce941374, type: 2}
+    Sprite: {fileID: 21300000, guid: 63e6b2dd781701e4ea4c2b8a0fd70c1c, type: 2}
+  - Id: 10
+    Material: {fileID: 2100000, guid: 92664582f2cbc1c48b2d92db3f178725, type: 2}
+    Sprite: {fileID: 21300000, guid: 79f3a605b34154743b4d3cdeab210a73, type: 2}
+  - Id: 11
+    Material: {fileID: 2100000, guid: 939fd69950f174644920c6fe0bdb780f, type: 2}
+    Sprite: {fileID: 21300000, guid: eee86bd677517644c96f1738757bbbb0, type: 3}
+  - Id: 12
+    Material: {fileID: 2100000, guid: d6a21e67d118ba84caa6a8320bab5d91, type: 2}
+    Sprite: {fileID: 21300000, guid: dc738a55ccd9b6041bd065db78629277, type: 2}
+  - Id: 13
+    Material: {fileID: 2100000, guid: 390f9f69b2c781e4cbc54963ef621df6, type: 2}
+    Sprite: {fileID: 21300000, guid: 8d8b8f737c045ab45a347c3a15a57c6a, type: 2}
+  - Id: 14
+    Material: {fileID: 2100000, guid: e0cdbc1b52267b745ab4ec398a934a8b, type: 2}
+    Sprite: {fileID: 21300000, guid: 23a5e6a99c7d8594a8e3f6b68f0ab306, type: 2}
+  - Id: 101
+    Material: {fileID: 2100000, guid: 5db4c2b87bdaa58459f5e933bb3c5e46, type: 2}
+    Sprite: {fileID: 21300000, guid: e8e68522b43f3bc48a7012f875be3b24, type: 2}
+  - Id: 102
+    Material: {fileID: 2100000, guid: 01b3da9fe64cf484c8fb6bc64e0c3ca7, type: 2}
+    Sprite: {fileID: 0}
+  - Id: 103
+    Material: {fileID: 2100000, guid: fff4bad6116f31248aaad6881a3206a4, type: 2}
+    Sprite: {fileID: 0}
+  - Id: 104
+    Material: {fileID: 2100000, guid: 216dc78cc2f7ca943acce8f34a5b53ee, type: 2}
+    Sprite: {fileID: 0}
+  - Id: 105
+    Material: {fileID: 2100000, guid: 65357bfba83237646af48b98238b4743, type: 2}
+    Sprite: {fileID: 0}
+  - Id: 106
+    Material: {fileID: 2100000, guid: 5fa4f5ef4e649c943927b50f936f4e8c, type: 2}
+    Sprite: {fileID: 0}
+  - Id: 107
+    Material: {fileID: 2100000, guid: 69a2e8cd991fcd54097a8a7bad72951c, type: 2}
+    Sprite: {fileID: 0}
+  - Id: 108
+    Material: {fileID: 2100000, guid: 1cbab4c152450af4cbb555a6b443f0e0, type: 2}
+    Sprite: {fileID: 0}
+  - Id: 109
+    Material: {fileID: 2100000, guid: 5eff1a8afa418614bbb1601bfb7c4701, type: 2}
+    Sprite: {fileID: 0}
+  - Id: 110
+    Material: {fileID: 2100000, guid: 0d782ad29f76dce458a8507dfad6cb03, type: 2}
+    Sprite: {fileID: 0}
+  - Id: 111
+    Material: {fileID: 2100000, guid: 0059295477840e24caa57a202c3e33a3, type: 2}
+    Sprite: {fileID: 0}
+  - Id: 112
+    Material: {fileID: 2100000, guid: a1d0f6d507854ee469f966c7e4fb7c76, type: 2}
+    Sprite: {fileID: 0}
+  - Id: 113
+    Material: {fileID: 2100000, guid: 82de7424bf1221a45807ae96cdbd674c, type: 2}
+    Sprite: {fileID: 0}
+  - Id: 114
+    Material: {fileID: 2100000, guid: 83c968552886e754696b9757cd8566fa, type: 2}
+    Sprite: {fileID: 0}
+  - Id: 201
+    Material: {fileID: 2100000, guid: a5c8f3df76c4fe14d9846536a6710013, type: 2}
+    Sprite: {fileID: 0}
+  - Id: 202
+    Material: {fileID: 2100000, guid: 3448526dffd3abb438a52bdf8ddfa84f, type: 2}
+    Sprite: {fileID: 0}
+  - Id: 203
+    Material: {fileID: 2100000, guid: 8a8d7354026994b489c4ecc3de4d5d71, type: 2}
+    Sprite: {fileID: 0}
+  - Id: 204
+    Material: {fileID: 2100000, guid: 6f165b5c1edc51d4a83015d831f2e63b, type: 2}
+    Sprite: {fileID: 0}
+  secretMaterial: {fileID: 2100000, guid: dac1bafb1ae6cee4d81aab930c64a577, type: 2}
+  secretSprite: {fileID: 21300000, guid: d571f4f6444c8d046ad886cf829b6da4, type: 2}

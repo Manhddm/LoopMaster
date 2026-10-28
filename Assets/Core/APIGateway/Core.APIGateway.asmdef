@@ -1,0 +1,8 @@
+{
+  "name": "Core.APIGateway",
+  "references": [
+    "UniTask",
+    "Core.Domain",
+    "Core.Utility"
+  ]
+}

@@ -1,0 +1,111 @@
+
+name: LoopMaster Unity CI
+
+on:
+  push:
+    branches:
+      - develop
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unity-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+  UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+  UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      # 1. Checkout source code
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      # 2. Free disk space before pulling Unity Docker image
+      - name: Free disk space
+        run: |
+          echo "=== Disk space BEFORE cleanup ==="
+          df -h
+
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /usr/local/share/powershell
+          sudo rm -rf /usr/share/swift
+
+          echo "=== Disk space AFTER cleanup ==="
+          df -h
+
+      # 3. Cache Unity Library
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: Library
+          key: Library-Android-${{ runner.os }}-${{ hashFiles('Packages/**', 'ProjectSettings/**') }}
+          restore-keys: |
+            Library-Android-${{ runner.os }}-
+
+      # 4. Build Android APK
+      - name: Build Android APK
+        uses: game-ci/unity-builder@v4
+        with:
+          projectPath: .
+          unityVersion: 2022.3.62f3
+          targetPlatform: Android
+          androidAppBundle: false
+
+
+      # 5. Upload APK artifact
+      - name: Upload Android build
+        id: upload_apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: LoopMaster-Android-${{ github.run_number }}
+          path: build/Android
+          if-no-files-found: error
+          retention-days: 7
+
+      # 6. Discord - Build successful
+      - name: Notify Discord - Success
+        if: success()
+        uses: sarisia/actions-status-discord@v1
+        with:
+          webhook: ${{ secrets.DISCORD_WEBHOOK }}
+          status: Success
+          title: "LoopMaster Build #${{ github.run_number }}"
+          description: |
+            ✅ Android APK built successfully!
+
+            **Branch:** `${{ github.ref_name }}`
+            **Developer:** ${{ github.actor }}
+
+            📦 [Download APK](${{ steps.upload_apk.outputs.artifact-url }})
+
+      # 7. Discord - Build failed
+      - name: Notify Discord - Failure
+        if: failure()
+        uses: sarisia/actions-status-discord@v1
+        with:
+          webhook: ${{ secrets.DISCORD_WEBHOOK }}
+          status: Failure
+          title: "LoopMaster Build #${{ github.run_number }} Failed"
+          description: |
+            ❌ Android build failed!
+
+            **Branch:** `${{ github.ref_name }}`
+            **Developer:** ${{ github.actor }}
+
+            🔍 [View Logs](https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }})
+
